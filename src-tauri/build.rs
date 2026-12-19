@@ -1,0 +1,26 @@
+fn main() {
+    // Declaring the app commands generates one `allow-<command>` permission per
+    // command; nothing is callable from a window unless a capability grants it.
+    tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+            "toast_idle",
+            "quick_input_state",
+            "quick_input_submit",
+            "quick_input_finish",
+            "quick_input_cancel",
+            "quick_input_recall",
+            "quick_input_set_target",
+            "get_settings_view",
+            "save_settings",
+            "check_hotkey",
+            "set_api_key",
+            "clear_api_key",
+            "test_provider",
+            "preview_toast",
+            "accept_disclaimer",
+            "set_paused",
+            "clear_ram_data",
+        ])),
+    )
+    .expect("failed to run tauri-build");
+}

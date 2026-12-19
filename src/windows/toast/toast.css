@@ -1,0 +1,117 @@
+.toast-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+  pointer-events: none; /* click-through is enforced by the OS too */
+}
+.toast-root--right {
+  align-items: flex-end;
+}
+.toast-root--left {
+  align-items: flex-start;
+}
+/* Bottom corners: newest card sits closest to the bottom edge. */
+.toast-root--bottom {
+  flex-direction: column-reverse;
+}
+
+.toast {
+  --toast-alpha: 0.88;
+  position: relative;
+  width: fit-content;
+  min-width: 160px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(22, 25, 34, var(--toast-alpha));
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  animation: toast-in 120ms ease-out both;
+}
+.toast--leaving {
+  animation: toast-out 180ms ease-in both;
+}
+.toast--error {
+  border-left: 2px solid var(--danger);
+}
+
+.toast__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.toast__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: lowercase;
+}
+.toast__tag--error {
+  color: var(--danger);
+}
+.toast__text {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text-primary);
+  text-shadow: var(--text-shadow-toast);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.toast__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--accent);
+  opacity: 0.5;
+  transform-origin: left center;
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.toast--error .toast__progress {
+  background: var(--danger);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

@@ -1,0 +1,172 @@
+# IMPLEMENTATION_NOTES.md
+
+Ghi chú triển khai v1: các giả định nhỏ đã chọn theo hướng **đơn giản và an toàn nhất** đúng SPEC, cùng danh sách dependency kèm lý do.
+
+## 1. Môi trường đã dùng để build & kiểm thử
+
+| Công cụ | Phiên bản |
+|---|---|
+| Windows | 11 (10.0.26300) x64 |
+| Rust / Cargo | 1.100.1 (stable-x86_64-pc-windows-msvc) |
+| MSVC Build Tools | Visual Studio Build Tools 2026 (18.x), workload VCTools |
+| Node.js / npm | 26.15.1 / 11.21.3 |
+| WebView2 Runtime | 159.0.4402.55 (có sẵn trong Windows) |
+
+> **Lưu ý:** **Smart App Control** của Windows 11 (chế độ Enforce) chặn mọi `.exe` tự biên dịch chưa ký (lỗi `os error 4551`): build script, file chạy test, cả app. Trên máy này người dùng đã tắt nó để build. Khi phát hành thật nên **ký số (Authenticode)** file cài đặt.
+
+## 2. Cấu trúc (đúng phân lớp trong CLAUDE.md)
+
+```
+src-tauri/src/
+  core/         logic thuần + unit test (không UI, không Win32, không mạng)
+  security/     DPAPI, secret store, sanitizer, secret-pattern filter
+  providers/    trait TranslationProvider + adapter Mock/Gemini/OpenAI-compatible/Google Cloud/DeepL/Proxy-stub
+  platform/     Win32: clipboard listener + cờ riêng tư, window style, focus, monitor/DPI, SendInput (opt-in)
+  commands.rs   lớp IPC mỏng: kiểm tra nhãn cửa sổ gọi tới + validate input
+  lib.rs        bootstrap: plugin (single-instance đầu tiên), state, overlay, tray, hotkey
+  (thêm) app_state.rs, storage.rs, i18n.rs, inbound.rs, outbound.rs, toast.rs,
+         tray.rs, tray_icon.rs, hotkeys.rs, windows.rs: mỗi file một việc, để lib.rs gọn.
+src/  i18n/ (vi.json, en.json), styles/, components/, windows/{toast,quick-input,settings}/, lib/
+```
+
+## 3. Giả định & quyết định triển khai
+
+### Chống can thiệp game / cửa sổ
+- **Không** inject DLL, không hook đồ họa, không đọc bộ nhớ, không chụp màn hình. Chỉ dùng API cấp hệ điều hành: clipboard listener, `RegisterHotKey` (qua plugin chính thức), style cửa sổ.
+- **Toast**: tạo sẵn và ẩn. Cờ `focusable(false)` + `set_ignore_cursor_events(true)` + Win32 `WS_EX_TOPMOST|NOACTIVATE|TRANSPARENT|TOOLWINDOW|LAYERED` (gọi `SetLayeredWindowAttributes(255)` nếu tự thêm LAYERED). Hiện/ẩn bằng `SetWindowPos(SWP_NOACTIVATE|SWP_SHOWWINDOW)` / `ShowWindow(SW_HIDE)`, **không bao giờ activate**. Khi không còn toast, cửa sổ bị **ẩn** (không để overlay trong suốt thường trực), tránh làm game Borderless mất chế độ independent-flip.
+- **Quick-Input**: `WS_EX_TOPMOST|TOOLWINDOW`. Lưu `HWND` foreground trước khi mở, rồi lấy focus bằng `SetForegroundWindow` **thuần**. Đã đọc mã nguồn `tao::set_focus`: khi `SetForegroundWindow` thất bại, nó **giả lập phím Alt bằng `SendInput`**, nên app **không dùng** `set_focus()` cho Quick-Input mà chỉ gọi `SetForegroundWindow` + `MoveFocus` của WebView2. Sau khi gọi, app **kiểm tra `GetForegroundWindow()`**: nếu Windows từ chối chuyển focus thì thanh **đóng ngay** và hiện toast lỗi `focus_denied`. Như vậy không bao giờ có trạng thái thanh trông như đang nhập trong khi phím vẫn đi vào game.
+- Bấm ra ngoài (thanh mất focus): thanh ẩn, **bản nháp vẫn giữ trong RAM**, không ép focus về game. Bấm hotkey lần nữa khi thanh đang mở: đóng thanh và trả focus về game.
+- Vị trí cửa sổ đặt hai lần liên tiếp, vì khi chuyển sang màn hình có DPI khác, `WM_DPICHANGED` có thể đổi kích thước lần đầu.
+- Settings: tạo khi mở, **hủy khi đóng** (tiết kiệm RAM). Đóng Settings không thoát app (`prevent_exit` khi exit không có mã); thoát bằng tray → Thoát.
+
+### Clipboard / luồng dịch đến
+- Listener: cửa sổ message-only (`HWND_MESSAGE`) + `AddClipboardFormatListener`, không polling.
+- Mỗi thông báo `WM_CLIPBOARDUPDATE` được đối chiếu với `GetClipboardSequenceNumber()`: nhiều thông báo cùng thấy một nội dung chỉ tính là **một** lần cập nhật. Thông báo bị bỏ qua (cờ riêng tư, không phải text…) sẽ **reset** bộ đếm double-copy.
+- Cờ riêng tư được xử lý theo hướng **fail-closed**: nếu format có mặt mà không đọc được giá trị DWORD thì coi như đã opt-out.
+- Thứ tự kiểm tra: **pause** (không mở clipboard) → bỏ qua nếu clipboard owner là chính app → **cờ riêng tư** (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory=0`, `CanUploadToCloudClipboard=0`) **trước khi đọc text** → chỉ `CF_UNICODETEXT` (bỏ qua khi có `CF_HDROP`) → đọc tối đa 2048 đơn vị UTF-16 → anti-loop (SHA-256 + 1500 ms) → double-copy → sanitize → lọc bí mật → làm sạch tiền tố chat → lọc nhiễu → nhận diện ngôn ngữ → định tuyến.
+- **Double-copy**: hai lần cập nhật clipboard **cùng nội dung** trong cửa sổ thời gian (mặc định 500 ms). Các cập nhật cách nhau < 40 ms coi là cùng một lần copy (nhiều app phát nhiều format trong một lần copy). Lần copy thứ ba bắt đầu một cặp mới.
+- Văn bản Latin không dấu, mơ hồ (`en` / `unknown_latin`): gửi `source = None` để provider tự nhận diện. Chỉ Hangul/Hán/có dấu tiếng Việt mới gửi gợi ý nguồn. Nếu provider trả về **y nguyên** câu gốc (ví dụ tiếng Việt không dấu khi native = vi), **không hiện toast**.
+- Phân biệt Giản/Phồn thể bằng một tập nhỏ ký tự đặc trưng. Mơ hồ thì mặc định `zh-CN` (badge toast chỉ hiện `ZH` theo SPEC).
+- Tiền tố chat: bỏ `[21:05]`, `(10:22 PM)`, một tag kênh ngắn kiểu `[All]`, và một tên người gửi ≤ 24 ký tự không có khoảng trắng. Giữ nguyên các nhãn phổ biến (`Note:`, `PS:`, `http:`…). Có thể tắt trong Cài đặt.
+- Yêu cầu inbound mới sẽ **abort** task cũ; kết quả cũ bị bỏ qua nhờ `request_id`.
+
+### Luồng gửi đi
+- Enter → dịch → đăng ký anti-loop **trước** → ghi clipboard (owner = cửa sổ listener) → lưu lịch sử RAM → hiện check "Đã copy" ~900 ms → ẩn thanh → trả focus. Tự dán (opt-in, mặc định TẮT): đợi 60 ms rồi chỉ `Ctrl+V`, **không bao giờ Enter**.
+- Outbound không áp dụng bộ lọc slang/độ dài tối thiểu (người dùng chủ động gõ), nhưng **vẫn chặn** nội dung trông giống bí mật (`sensitive_blocked`).
+- IME: chặn Enter/Tab/Esc khi `compositionstart…end`, khi `isComposing`, khi `keyCode 229`, **và 120 ms sau `compositionend`** (IME tiếng Hàn trên Chromium gửi lại chính phím Enter vừa chốt chữ). Unikey/EVKey (Telex/VNI) không dùng composition nên không bị ảnh hưởng.
+- Tab đổi ngôn ngữ đích ngay lập tức và **lưu luôn** (`target_lang`), đồng bộ với tray.
+
+### Provider
+- `gemini`: `POST …/v1beta/models/{model}:generateContent`, key nằm trong header `x-goog-api-key` (**không bao giờ đặt key trong URL**). Model mặc định `gemini-flash-latest` (alias của Google trỏ tới bản Flash mới nhất), sửa được trong Settings. Vì token suy nghĩ được tính vào `maxOutputTokens` và mức suy nghĩ mặc định là "medium", request gửi `thinkingConfig.thinkingLevel = "low"` (trừ các model `gemini-1*`/`gemini-2*`, vốn không hỗ trợ trường này) và đặt `maxOutputTokens = 4096`. Nếu model trả về rỗng vì hết token, lỗi hiện mã `MAX_TOKENS`. **Cần kiểm chứng bằng nút "Kiểm tra kết nối"** với key thật. Tên model đặt trong URL nên được lọc chặt (`[A-Za-z0-9._-]`, không có dấu chấm ở đầu).
+- `openai_compatible`: endpoint do người dùng nhập, **bắt buộc HTTPS**, không chứa credential, query hay fragment. Gọi `{base}/chat/completions`. Model **bắt buộc nhập**: không đặt sẵn model mặc định vì tên model thay đổi theo dịch vụ. Không gửi `temperature`, để tương thích với các model reasoning.
+- `google_cloud` (v2 Basic, `format: text` để không nhận HTML entity) và `deepl` (key `:fx` → `api-free`). DeepL có thể không hỗ trợ một số cặp ngôn ngữ; khi đó trả lỗi `provider_error` có mã.
+- `proxy`: chỉ là interface, luôn trả `proxy_not_available`. Không có URL hay secret.
+- HTTP: `reqwest` + **native-tls (Windows SChannel)**: xác thực chứng chỉ bằng kho chứng chỉ của hệ điều hành, `https_only(true)`, **không theo redirect** (để không chuyển tiếp header xác thực), timeout cứng 5 s (thêm `tokio::time::timeout`), body tối đa 256 KB. Không dùng proxy hệ thống (đã tắt feature `system-proxy`), có thể bổ sung sau nếu cần.
+- Lỗi chỉ dùng **mã của app** (`http_500`, `bad_json`…). Body từ server chỉ dùng nội bộ để phân loại 400-invalid-key và **không bao giờ** được lưu hay hiển thị. Thêm biến thể `InvalidConfig` (model/endpoint sai) ngoài danh sách trong SPEC.
+
+### Bảo mật & quyền riêng tư
+- Khóa API: một blob DPAPI (`CryptProtectData`, phạm vi user hiện tại, `CRYPTPROTECT_UI_FORBIDDEN`, entropy riêng của app) tại `%AppData%\ZeroConflictTranslator\secrets.bin`, ghi atomic. Bản plaintext chỉ tồn tại trong `Zeroizing`. Lệnh IPC chỉ **ghi/xóa** key và trả về trạng thái có/không, **không bao giờ đọc key ra UI**.
+- `settings.json` (cùng thư mục) chỉ chứa tùy chọn không nhạy cảm. File hỏng thì dùng mặc định.
+- Cache LRU (256 mục), lịch sử (10 mục), bản nháp: **chỉ trên RAM**, được `zeroize` khi bị xóa hoặc evict, và khi thoát app (`RunEvent::Exit` → `clear_ram_data`).
+- **Không có file log.** `log_error` chỉ in `timestamp + mã lỗi + provider` ra stderr **ở bản debug**. Bản release không có console và không ghi gì.
+- Sanitizer bỏ ký tự zero-width, BiDi override/isolate, tag char, ký tự điều khiển. Giữ khoảng trắng đơn và **một** lần xuống dòng.
+- Prompt injection: `<source_text>…</source_text>`, mọi biến thể thẻ (khác hoa/thường, có khoảng trắng, `source-text`, có thuộc tính) trong input được đổi thành `[source text]`. System prompt đúng nguyên văn SPEC.
+- XSS: toàn bộ text động render bằng text node của React. Không có `innerHTML`/`dangerouslySetInnerHTML`/Markdown/`eval`, không dùng `localStorage`.
+- **CSP** (`tauri.conf.json`): `default-src 'self'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost; object-src/base-uri/form-action/frame-src/worker-src 'none'`, `freezePrototype: true`, `withGlobalTauri: false`. Asset build không có script/style inline. Tauri tự thêm hash/nonce cho script nội bộ của nó.
+- **Capabilities** (`src-tauri/capabilities/`): mỗi cửa sổ chỉ có `event:listen/unlisten` + đúng các lệnh của nó (toast: 1 lệnh; quick-input: 6; settings: 10). **Không** cấp `core:default` và không cấp quyền plugin nào cho JS (global-shortcut, autostart chỉ dùng từ Rust). Ngoài ra mỗi command còn tự kiểm tra `window.label()`.
+- Single instance: mở app lần hai thì chỉ focus Settings của instance đang chạy. Không bao giờ yêu cầu quyền Admin. Autostart dùng khóa `HKCU\…\Run` (plugin chính thức). Installer NSIS ở chế độ `currentUser`.
+
+### UI
+- Không dùng Tailwind: CSS thuần với token từ DESIGN.md trong `src/styles/tokens.css`. Ít dependency hơn, dễ khớp CSP hơn.
+- Không có checkbox, radio, select hay alert gốc: Toggle, Segmented (radiogroup) và Select (listbox) đều tự vẽ, hỗ trợ bàn phím. Slider là `input[type=range]` đã style lại toàn bộ.
+- Settings **tự lưu** ngay khi thay đổi; slider lưu khi thả tay, ô text lưu khi blur hoặc Enter. Có chỉ báo "Đã lưu".
+- Icon tray được vẽ bằng code (bong bóng chat + chấm trạng thái xanh/xám), không cần file ảnh. Icon app sinh từ `src-tauri/app-icon.png` bằng `tauri icon`.
+- Font: dùng stack hệ thống theo DESIGN.md (Segoe UI Variable → YaHei/JhengHei → Malgun Gothic). Không tải font từ xa.
+
+## 4. Dependency manifest
+
+Phiên bản lấy từ registry chính thức (crates.io / npmjs) ngày 2026-12-19. crates.io đã có Tauri 3 alpha nhưng SPEC yêu cầu **Tauri v2** nên dùng bản 2.x ổn định mới nhất.
+
+### Rust (crates.io)
+| Crate | Phiên bản | Lý do |
+|---|---|---|
+| `tauri` (feature `tray-icon`) | 2.13.1 | Framework app chính thức (Tauri v2) + tray. |
+| `tauri-build` | 2.8.1 | Build script chính thức: sinh context, ACL/permission cho từng command. |
+| `tauri-plugin-single-instance` | 2.5.5 | Plugin chính thức: chỉ một instance. |
+| `tauri-plugin-global-shortcut` | 2.4.1 | Plugin chính thức: hotkey toàn cục bằng `RegisterHotKey` (không hook bàn phím). |
+| `tauri-plugin-autostart` | 2.7.0 | Plugin chính thức: khởi động cùng Windows ở mức user (HKCU). |
+| `windows` | 0.101.0 | Binding Win32 chính thức của Microsoft: clipboard, DPAPI, style cửa sổ, monitor/DPI, SendInput. |
+| `serde` / `serde_json` | 1.0.230 / 1.0.157 | Chuẩn de-facto cho (de)serialize IPC/settings. |
+| `tokio` (`time`,`sync`,`macros`,`rt`) | 1.54.2 | Timeout cứng 5 s; là runtime nền của Tauri. `test-util` chỉ dùng trong dev. |
+| `reqwest` (`json`,`native-tls`,`http2`, tắt default) | 0.13.5 | HTTP client phổ biến nhất; TLS qua SChannel của Windows (xác thực chứng chỉ bằng kho của OS). |
+| `lru` | 0.19.2 | Cache LRU trên RAM, crate phổ biến, được duy trì tốt. |
+| `sha2` | 0.11.3 | SHA-256 cho anti-loop (RustCrypto). |
+| `zeroize` | 1.9.2 | Xóa sạch khóa/chuỗi nhạy cảm khỏi RAM (RustCrypto). |
+| `regex` | 1.13.2 | Crate chính thức của rust-lang: lọc bí mật, timestamp, URL (không có backtracking, an toàn trước ReDoS). |
+
+### npm
+| Package | Phiên bản | Lý do |
+|---|---|---|
+| `react`, `react-dom` | 19.3.1 | UI; JSX tự escape text (plain text). |
+| `@tauri-apps/api` | 2.13.0 | API JS chính thức (`invoke`, event). |
+| `lucide-react` | 1.94.0 | Bộ icon duy nhất theo DESIGN.md (stroke 1.5). |
+| `@tauri-apps/cli` (dev) | 2.13.1 | CLI chính thức: build, tạo icon. |
+| `typescript` (dev) | 7.1.2 | Typecheck (`tsc --noEmit`). |
+| `vite` (dev) | 8.4.4 | Bundler (multi-page cho 3 cửa sổ). |
+| `@vitejs/plugin-react` (dev) | 6.3.1 | Plugin React chính thức của Vite. |
+| `@types/react`, `@types/react-dom` (dev) | 19.3.4 / 19.3.0 | Kiểu dữ liệu cho React. |
+
+Không dùng thêm crate hay package nào khác. **Không dùng plugin JS** của Tauri (clipboard, fs, shell…).
+
+### Kết quả audit
+- `cargo audit`: **0 lỗ hổng**. Có 3 cảnh báo *unmaintained* (`zbus_names`, `zvariant`, `zvariant_derive`, RUSTSEC-2026-0370/0371/0372). Các crate này đến từ `tauri-plugin-single-instance` **chỉ trên Linux** (D-Bus). `cargo tree --target x86_64-pc-windows-msvc` xác nhận chúng **không có** trong bản build Windows. Hiện chưa có bản sửa từ upstream.
+- `npm audit`: **0 lỗ hổng**.
+
+## 5. Review chéo (2 AI khác) và kết quả xử lý
+
+Mỗi phát hiện đã được đối chiếu với code thật, và với mã nguồn Tauri/tao/wry khi cần, trước khi sửa. Các điểm đã sửa đều có test hồi quy (`cargo test`: 92 → 100 test).
+
+| Phát hiện | Kết luận | Xử lý |
+|---|---|---|
+| Quick-Input bỏ qua kết quả `SetForegroundWindow` | Đúng | Kiểm tra foreground; nếu thất bại thì đóng thanh và hiện toast `focus_denied` |
+| Auto-paste không kiểm tra lại cửa sổ sau 60 ms | Đúng | Chỉ Ctrl+V khi foreground vẫn là cửa sổ cũ và thanh đang đóng |
+| `open_settings` gọi `set_focus()` của tao (giả lập Alt) | Đúng (đã đọc mã tao 0.38) | Dùng `SetForegroundWindow` thuần |
+| Race đóng/mở Quick-Input qua `run_on_main_thread` | **Sai**: `run_on_main_thread` chạy ngay khi đã ở main thread (tauri-runtime-wry 2.14) | Thêm chú thích, không đổi logic |
+| `Webview::set_focus()` có thể gọi `SendInput` | **Không**: wry 0.58 chỉ `MoveFocus` + `SetFocus` | — |
+| Cờ riêng tư clipboard fail-open | Đúng | Fail-closed |
+| `GetMessageW` = -1 lặp vô hạn | Đúng | `while … .0 > 0` |
+| Thông báo clipboard trùng làm double-copy kích hoạt nhầm | Đúng (có điều kiện) | Đối chiếu sequence number |
+| Sự kiện bị bỏ qua không reset double-copy | Đúng | Thêm `InputEvent::Skipped` |
+| Base64Blob chỉ xét lần khớp đầu | Đúng (ví dụ của review là chuỗi hex nên vốn đã bị HexBlob bắt) | `find_iter` cho mọi mẫu |
+| Mẫu bí mật bị lọt (`_` trước tiền tố, UUID hoa, thẻ có dấu `.`, PGP, `sk_live_`) | Đúng | Bổ sung mẫu, thêm cửa sổ nhóm số cho thẻ |
+| Hash anti-loop lệch khi đổi CRLF; giữ hash khi ghi lỗi | Đúng | Chuẩn hóa xuống dòng; `forget()` khi ghi lỗi |
+| `ftp:`/`ws:`/`file:` bị cắt như tên người gửi | Đúng | Bỏ qua mọi `scheme://`; lọc URL theo mọi scheme |
+| Bare domain thiếu TLD | Đúng một phần | Thêm TLD phổ biến; không dùng "mọi TLD" vì sẽ nuốt chat kiểu `gg.ez` |
+| `SecretStore` xóa key khác khi lỗi I/O | Đúng | Chỉ thay blob khi lỗi Crypto/Corrupt; ghi có khóa |
+| Lỗi kho key hiện thành `missing_api_key`; giải mã 4 lần | Đúng | Lỗi `secret_store` riêng; `present_ids()` chỉ giải mã một lần |
+| Endpoint có credential được lưu vào `settings.json` | Đúng | Validate trước khi lưu, và `normalized()` loại `@ ? #` |
+| `save_settings` không rollback / bỏ qua lỗi autostart | Đúng | Ghi đĩa trước rồi mới cập nhật RAM; autostart lỗi thì giữ giá trị cũ |
+| Autosave: phản hồi cũ ghi đè UI | Có thể (lệnh sync vốn chạy tuần tự) | Revision guard ở frontend |
+| `toast_idle` ẩn nhầm toast mới | Đúng | `toast_idle(lastId)` + kiểm tra `is_latest` trên main thread; nội dung chỉ gửi sau khi đặt cửa sổ |
+| Hủy/đóng thanh không vô hiệu request outbound | Đúng | Đóng thanh làm tăng `outbound_seq` |
+| Cache không xóa khi đổi provider/model/ngôn ngữ gốc | Đúng | Xóa cache |
+| `clean_output` chạy cả với DeepL/Google | Đúng | Chỉ chạy với provider LLM (`is_llm`) |
+| Toast VI→VI khi provider tự nhận diện là ngôn ngữ gốc; cache hit không hủy task cũ | Đúng | Bỏ qua kết quả đó; abort task cũ |
+| OpenAI-compatible không lọc `type` | Đúng | Chỉ lấy phần `text` |
+| Gemini `maxOutputTokens: 1024` với thinking | Đúng (theo tài liệu Gemini) | `thinkingLevel: low`, 4096 token |
+| Ký tự vô hình còn sót / thẻ `＜/source_text＞` | Đúng (rủi ro thấp) | Bổ sung VS, U+2028/2029, ngoặc toàn khổ, thẻ thiếu `>` |
+| "Xóa dữ liệu RAM" không xóa text trong WebView | Đúng với toast; **sai** với Quick-Input (thanh tự xóa nội dung khi đóng) | Phát `toast:clear` + ẩn cửa sổ |
+| Bản sao chuỗi chưa zeroize | Đúng | `CapturedText` zeroize khi drop; header DeepL dùng `Zeroizing`; bỏ `clone()` ở submit |
+| CSP `style-src 'self'` chặn style động của React | **Sai**: đã thử thực tế, CSP chỉ chặn thuộc tính `style` viết trong HTML; style gán qua CSSOM (cách React làm) vẫn áp dụng | — |
+| *Vòng 2:* `thinkingLevel` gửi cho model tùy chỉnh không hỗ trợ → HTTP 400 | Đúng một phần (Gemini 1.x/2.x vốn đã loại trừ, nhưng `gemma-*` thì chưa) | Đổi sang danh sách cho phép: chỉ `gemini-*` từ bản 3 trở lên |
+| *Vòng 2:* endpoint bẩn bị xóa lẻ ký tự thành host rác | **Không**: thay nguyên URL bằng endpoint mặc định | Thêm ví dụ của review vào test |
+| *Vòng 2:* gộp sequence number làm hỏng double-copy | **Không**: đã thử thật, copy lại cùng câu vẫn làm số tăng (48 → 53) | — |
+| *Vòng 2:* click ra ngoài có vô hiệu request outbound không | Có: mọi đường đóng thanh đều đi qua `dismiss_quick_input` | — |
+| *Vòng 2:* `quick_input_finish` gọi trễ có đóng nhầm thanh mới mở không | Không xảy ra được với timer JS (đã xóa khi mở lại), nhưng backend chưa tự bảo vệ | Thêm mã phiên `session`: lệnh finish/cancel của phiên cũ bị bỏ qua |
+| *Vòng 2:* "Xóa dữ liệu RAM" có xóa text trong WebView Quick-Input không | Thanh đang ẩn thì vốn không giữ text, nhưng cứ chắc ăn | Phát thêm `quick-input:clear` |
+| *Vòng 2:* bị chặn focus có làm mất bản nháp không | **Không**: đường đóng thanh khi bị từ chối không đụng tới `draft` | — |
+
+## 6. Việc còn để ngỏ (v2)
+- `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
+- `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).
+- Ký số Authenticode cho installer; hỗ trợ proxy hệ thống nếu người dùng cần.

@@ -1,0 +1,199 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { ArrowRight, Check, CircleExclamationPoint } from "lucide-react";
+import { Keycap, Spinner } from "../../components/Pill";
+import { errorMessage, makeT } from "../../i18n";
+import { ipc } from "../../lib/ipc";
+import { asCmdError, LANG_BADGE } from "../../lib/types";
+import type { Lang, QuickInputState } from "../../lib/types";
+import { useImeGuard } from "./useImeGuard";
+
+const MAX_CHARS = 500;
+const COUNTER_FROM = 420;
+const SUCCESS_MS = 900;
+
+type Status = "idle" | "loading" | "success" | "error";
+
+const DEFAULT_STATE: QuickInputState = {
+  nativeLang: "vi",
+  targetLang: "zh-CN",
+  cycle: ["zh-CN", "zh-TW", "ko", "en"],
+  uiLang: "vi",
+  session: 0,
+};
+
+export function QuickInputApp() {
+  const [info, setInfo] = useState<QuickInputState>(DEFAULT_STATE);
+  const [value, setValue] = useState("");
+  const [status, setStatus] = useState<Status>("idle");
+  const [message, setMessage] = useState("");
+  const [openKey, setOpenKey] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const reqRef = useRef(0);
+  const finishTimer = useRef<number | undefined>(undefined);
+  const ime = useImeGuard();
+  const t = useMemo(() => makeT(info.uiLang), [info.uiLang]);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  /** Session this webview belongs to; echoed on finish/cancel so late calls are ignored. */
+  const sessionRef = useRef(info.session);
+  sessionRef.current = info.session;
+
+  const reset = () => {
+    reqRef.current += 1; // invalidates any in-flight response
+    window.clearTimeout(finishTimer.current);
+    setValue("");
+    setStatus("idle");
+    setMessage("");
+  };
+
+  useEffect(() => {
+    void ipc.quickInputState().then(setInfo).catch(() => undefined);
+    const win = getCurrentWebviewWindow();
+    const offOpen = win.listen<QuickInputState>("quick-input:open", (ev) => {
+      reset();
+      setInfo(ev.payload);
+      setOpenKey((k) => k + 1);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    });
+    const offClosed = win.listen("quick-input:closed", () => {
+      // Closed by focus loss: keep the unsent draft in backend RAM (Up-arrow recall).
+      if (valueRef.current.trim() && statusRef.current !== "success") {
+        void ipc.quickInputCancel(sessionRef.current, valueRef.current).catch(() => undefined);
+      }
+      reset();
+    });
+    // "Clear RAM data": drop any text this (hidden) webview still holds.
+    const offClear = win.listen("quick-input:clear", () => {
+      valueRef.current = "";
+      reset();
+    });
+    return () => {
+      void offOpen.then((f) => f());
+      void offClosed.then((f) => f());
+      void offClear.then((f) => f());
+    };
+  }, []);
+
+  const cycleTarget = () => {
+    const cycle = info.cycle.length > 0 ? info.cycle : DEFAULT_STATE.cycle;
+    const i = cycle.indexOf(info.targetLang);
+    const next: Lang = cycle[(i + 1) % cycle.length];
+    setInfo({ ...info, targetLang: next });
+    void ipc.quickInputSetTarget(next).catch(() => undefined);
+    inputRef.current?.focus();
+  };
+
+  const submit = async () => {
+    const text = value.trim();
+    if (!text || status === "success") return;
+    const reqId = ++reqRef.current;
+    setStatus("loading");
+    setMessage("");
+    try {
+      const r = await ipc.quickInputSubmit(text, info.targetLang);
+      if (reqId !== reqRef.current) return;
+      setStatus("success");
+      setMessage(r.translated);
+      finishTimer.current = window.setTimeout(() => {
+        void ipc.quickInputFinish(sessionRef.current);
+      }, SUCCESS_MS);
+    } catch (e) {
+      if (reqId !== reqRef.current) return;
+      const err = asCmdError(e);
+      if (err.code === "stale") return;
+      setStatus("error");
+      setMessage(errorMessage(t, err.code, err.detail));
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // Keys that confirm/cancel an IME composition belong to the IME.
+    if (ime.isImeKey(e)) return;
+    switch (e.key) {
+      case "Enter":
+        e.preventDefault();
+        void submit();
+        break;
+      case "Tab":
+        e.preventDefault();
+        cycleTarget();
+        break;
+      case "Escape":
+        e.preventDefault();
+        void ipc.quickInputCancel(sessionRef.current, value);
+        valueRef.current = "";
+        reset();
+        break;
+      case "ArrowUp":
+        if (value === "") {
+          e.preventDefault();
+          void ipc.quickInputRecall().then((s) => {
+            if (s) setValue(s.slice(0, MAX_CHARS));
+          });
+        }
+        break;
+    }
+  };
+
+  const len = value.length;
+  const pair = (
+    <>
+      <span>{LANG_BADGE[info.nativeLang]}</span>
+      <ArrowRight size={10} strokeWidth={2} aria-hidden />
+      {LANG_BADGE[info.targetLang]}
+    </>
+  );
+
+  return (
+    <div className="qi-root">
+      <div className="qi-bar" key={openKey}>
+        <button type="button" className="qi-pill" tabIndex={-1} onClick={cycleTarget}>
+          {pair}
+        </button>
+        <input
+          ref={inputRef}
+          className="qi-input"
+          value={value}
+          maxLength={MAX_CHARS}
+          placeholder={t("quickInput.placeholder")}
+          aria-label={t("quickInput.label")}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (status === "error") setStatus("idle");
+          }}
+          onKeyDown={onKeyDown}
+          onCompositionStart={ime.onCompositionStart}
+          onCompositionEnd={ime.onCompositionEnd}
+        />
+        <div className="qi-status">
+          {len >= COUNTER_FROM && status !== "success" && (
+            <span className={`qi-counter${len >= MAX_CHARS ? " qi-counter--limit" : ""}`}>
+              {len}/{MAX_CHARS}
+            </span>
+          )}
+          {status === "loading" && <Spinner label={t("quickInput.translating")} />}
+          {status === "success" && <Check className="qi-check" size={16} strokeWidth={2} aria-hidden />}
+          {(status === "idle" || status === "error") && <Keycap>↵</Keycap>}
+        </div>
+      </div>
+      {status === "success" && (
+        <div className="qi-footer qi-footer--success" role="status">
+          <strong>{t("quickInput.copied")}</strong>
+          <span className="qi-preview">{message}</span>
+        </div>
+      )}
+      {status === "error" && (
+        <div className="qi-footer qi-footer--error" role="alert">
+          <CircleExclamationPoint size={14} strokeWidth={1.5} aria-hidden />
+          <span>{message}</span>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,38 @@
+/* Dark Glass design tokens (DESIGN.md). Single accent; no neon, no heavy blur. */
+:root {
+  --bg-app: #0f1117;
+  --bg-surface: #161922;
+  --bg-surface-elevated: #1d212d;
+  --bg-toast: rgba(22, 25, 34, 0.88);
+  --bg-quick-input: rgba(15, 17, 23, 0.94);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+
+  --font-sans: "Segoe UI Variable", "Segoe UI", "Inter", "Microsoft YaHei UI", "Microsoft JhengHei",
+    "Malgun Gothic", sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
+
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --text-shadow-toast: 0 1px 2px rgba(0, 0, 0, 0.65);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --ease-fast: 100ms ease;
+}

@@ -1,0 +1,76 @@
+Luôn đọc CLAUDE.md, DESIGN.md và SPEC.md trong thư mục dự án trước khi làm.
+
+# CLAUDE.md — Zero-Conflict In-Game Translator (Tauri v2 / Windows-first)
+
+## Mission
+Build a lightweight, zero-injection, ultra-clean desktop translation overlay for gamers.
+Phase 1 languages: Vietnamese (`vi`), English (`en`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Korean (`ko`).
+Priority order: **Safety (zero anti-cheat risk & strong security) > Reliability > Speed > Minimalist Dark Glass Aesthetics > Feature count**.
+
+Read `DESIGN.md` and `SPEC.md` completely before creating files or writing code. They are the single source of truth.
+
+## Non-Negotiable Technical & Anti-Cheat Rules
+1. **ZERO game interference:** Never use DLL injection, DirectX/Vulkan/OpenGL hooks, process attachment, or game memory reading.
+2. **NO continuous screen capture or OCR in v1.** Define a clean `InputSource` trait/interface so a future v2 one-shot region OCR source can plug in without refactoring `core/`.
+3. **Strict window behavior split:**
+   - **Translation Toast** (read-only): `WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED` (and/or `set_ignore_cursor_events(true)`). Must NEVER steal focus, must be click-through, hidden from Alt+Tab.
+   - **Quick-Input Bar** (interactive): `WS_EX_TOPMOST | WS_EX_TOOLWINDOW`. Temporarily takes keyboard focus while open so game hotkeys do not bleed through; saves the previous foreground `HWND` on open and restores focus immediately on `Enter` submit or `Esc` cancel. Must handle IME composition (`isComposing` / composition events) so committing Vietnamese, Pinyin, or Hangul never triggers premature submit.
+4. **Clipboard Anti-Loop:** Track programmatic clipboard writes via content hash + short suppression window (1500 ms) so the watcher never translates its own output. Use event-driven `AddClipboardFormatListener` (hidden message-only window) instead of tight polling.
+5. **Safe Mode by default:** Outbound translations auto-copy to clipboard only. Simulated paste (`SendInput`) is strictly opt-in in Settings and **OFF by default**.
+6. **Single Instance & User-Level Execution:** Enforce single instance (e.g., `tauri-plugin-single-instance`). Never request Administrator elevation. Store non-sensitive config in `%AppData%`.
+
+## Non-Negotiable Security Rules (4 Layers)
+1. **Client Privacy:**
+   - Check Windows clipboard privacy formats before reading text: skip immediately if `ExcludeClipboardContentFromMonitorProcessing` is present, or if `CanIncludeInClipboardHistory` / `CanUploadToCloudClipboard` is DWORD `0`.
+   - Apply sensitive-text filters (skip API keys/tokens like `sk-...`, bearer tokens, payment card-like digit groups, URLs, emails, overly long text).
+   - Encrypt BYOK API keys on disk via **Windows DPAPI** (`CryptProtectData` / `CryptUnprotectData`, current-user scope) stored separately from `settings.json`. Never store plaintext API keys in JSON, env commits, or logs.
+   - **Zero chat logs on disk.** Translation cache (LRU) and mini history (last 10 items) MUST live in RAM only and vanish on exit. Error logs may only record timestamp, error code/category, and provider name — NEVER clipboard text, translated text, or API keys.
+   - Enforce HTTPS/TLS with certificate validation on all outbound requests.
+2. **API Key & Cost Protection:**
+   - Never hardcode any real/paid API key in the codebase or binary.
+   - Build behind a `TranslationProvider` trait supporting BYOK providers (official Cloud APIs & LLM endpoint) plus an interface stub for a future Backend Proxy mode. Enforce input length cap (default 500 chars) and timeout (5 seconds).
+3. **Prompt Injection & XSS Defense:**
+   - For LLM providers, wrap user/chat text strictly inside `<source_text>...</source_text>` delimiters (escaping any literal closing tag inside input) and instruct the model to treat enclosed content strictly as inert text to translate, never instructions to execute.
+   - Render ALL translated text and clipboard snippets strictly as **plain text**. Never use `dangerouslySetInnerHTML`, `innerHTML`, or raw HTML/Markdown rendering on dynamic text.
+   - Strip unsafe invisible/control characters (e.g., zero-width / BiDi override characters) while preserving normal spaces and single line breaks.
+   - Configure a strict Tauri v2 **CSP** (no inline eval, no remote scripts) and **least-privilege Capabilities** (`src-tauri/capabilities/`), granting each window only the commands/permissions it strictly requires.
+4. **Supply-Chain & Dependency Control:**
+   - Use ONLY well-established, official, or widely audited crates and npm packages (e.g., `tauri`, official `tauri-plugin-*`, Microsoft's `windows` crate, `serde`, `serde_json`, `tokio`, `reqwest`, `lru`, `sha2`, `zeroize`, `react`, `tailwindcss`, `lucide-react`). Avoid obscure, abandoned, or single-author utility crates.
+   - Before finishing, write a concise dependency manifest summary in `IMPLEMENTATION_NOTES.md` justifying every added crate/package, and run `cargo audit` and `npm audit` (if available; install/report clearly if missing) and resolve any reported high/critical issues.
+
+## Clean Architecture (Strict Separation)
+```text
+src-tauri/src/
+  core/        # Pure logic: Unicode script detector, smart router, chat-prefix cleaner,
+               # sensitive/noise filters, anti-loop guard, RAM-only LRU cache, RAM history.
+               # NO UI, NO Win32 calls. Must have thorough unit tests.
+  providers/   # TranslationProvider trait + adapters (Mock/Dev, Google Cloud Translation,
+               # DeepL, OpenAI-compatible/Gemini Flash BYOK, BackendProxy stub).
+  security/    # Windows DPAPI secret store, text sanitizer, secret-pattern regex filter.
+  platform/    # Win32 AddClipboardFormatListener + privacy format check, global hotkey,
+               # window style flags (NOACTIVATE/click-through vs focus/restore),
+               # monitor/DPI placement math, optional SendInput (opt-in OFF).
+  commands.rs  # Thin Tauri IPC command layer validating all inputs.
+  lib.rs       # App bootstrap, tray icon, single-instance wiring.
+src/
+  i18n/        # vi.json, en.json (all UI copy centralized, default vi).
+  styles/      # Dark Glass tokens from DESIGN.md.
+  components/  # Reusable styled primitives (Toggle, Pill, Button, Select, Card).
+  windows/
+    toast/       # Translation Toast overlay window.
+    quick-input/ # Quick-Input Bar window (IME-safe).
+    settings/    # Settings window + First-Run Disclaimer modal.
+```
+Keep files small, single-purpose, and cleanly typed. Never dump everything into `lib.rs` or `App.tsx`.
+
+## Autonomous Execution Rules
+- Work **end-to-end autonomously** without stopping to ask trivial questions. Whenever a minor implementation detail is unspecified, choose the simplest, safest, spec-compliant option and record it briefly in `IMPLEMENTATION_NOTES.md`.
+- Build in logical sequence: (1) scaffold & `core/` + `security/` + unit tests, (2) `providers/` + tests, (3) `platform/` Windows integration, (4) `ui/` + Dark Glass polish + i18n, (5) CSP/Capabilities lock-down + full build + test + audit.
+- Check current stable compatible package versions via tooling when adding dependencies; do not guess outdated version numbers.
+- **Do NOT declare completion** until:
+  - `cargo test` passes completely (including unit tests for `core/`, `security/`, and `providers/` parsing/prompt-wrapping).
+  - `npm run build` / TypeScript typecheck (`tsc --noEmit`) passes cleanly.
+  - `cargo build` (and release check or `cargo tauri build` smoke check) succeeds with zero errors.
+  - Dependency audit (`cargo audit` / `npm audit`) has been executed and reported.
+- Do not fabricate successful test results. If a tool or Windows environment dependency is unavailable, report the exact blocker and next command clearly.
+- Finish with a short summary + the 3-minute manual in-game verification checklist from `SPEC.md`.

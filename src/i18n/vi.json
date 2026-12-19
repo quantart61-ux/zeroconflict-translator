@@ -1,0 +1,186 @@
+{
+  "app": {
+    "name": "ZeroConflict Translator",
+    "tagline": "Dịch chat trong game, không can thiệp game"
+  },
+  "common": {
+    "save": "Lưu",
+    "saved": "Đã lưu",
+    "saving": "Đang lưu…",
+    "loading": "Đang tải…",
+    "copied": "Đã copy",
+    "active": "Đang chạy",
+    "paused": "Tạm dừng",
+    "version": "Phiên bản",
+    "clear": "Xóa",
+    "retry": "Thử lại",
+    "auto": "Tự nhận"
+  },
+  "langs": {
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "zh-CN": "简体中文",
+    "zh-TW": "繁體中文",
+    "ko": "한국어"
+  },
+  "tray": {
+    "target": "Ngôn ngữ đích",
+    "pause": "Tạm dừng dịch",
+    "resume": "Tiếp tục dịch",
+    "singleCopy": "Chế độ Game (copy 1 lần)",
+    "history": "Lịch sử gần đây",
+    "historyEmpty": "(Trống)",
+    "settings": "Mở Cài đặt",
+    "quit": "Thoát"
+  },
+  "errors": {
+    "missing_api_key": "Chưa cấu hình API key. Mở Cài đặt → Dịch & API.",
+    "invalid_api_key": "API key không hợp lệ hoặc không có quyền.",
+    "rate_limited": "Đã chạm giới hạn lượt gọi. Thử lại sau ít giây.",
+    "timeout": "Dịch quá thời gian chờ. Kiểm tra mạng.",
+    "network_error": "Mất kết nối mạng.",
+    "text_too_long": "Đoạn văn bản vượt quá 500 ký tự.",
+    "invalid_config": "Cấu hình nhà cung cấp chưa hợp lệ. Mở Cài đặt → Dịch & API.",
+    "provider_error": "Nhà cung cấp dịch gặp lỗi (mã: {code}).",
+    "empty": "Hãy nhập nội dung cần dịch.",
+    "sensitive_blocked": "Không dịch nội dung trông giống mật khẩu hoặc khóa bí mật.",
+    "clipboard_failed": "Không ghi được vào clipboard. Thử lại.",
+    "invalid_target": "Ngôn ngữ đích không hợp lệ.",
+    "invalid_key": "Key không hợp lệ (8–512 ký tự, không khoảng trắng).",
+    "secret_store": "Không truy cập được kho khóa mã hóa.",
+    "save_failed": "Không lưu được cài đặt.",
+    "focus_denied": "Windows không cho thanh nhập lấy bàn phím, nên thanh đã đóng để phím không lọt vào game. Bấm phím tắt lần nữa.",
+    "forbidden": "Thao tác không được phép từ cửa sổ này.",
+    "stale": "Yêu cầu cũ đã bị bỏ qua.",
+    "unknown": "Đã xảy ra lỗi. Thử lại.",
+    "config": {
+      "endpoint_not_https": "Endpoint phải dùng https://.",
+      "endpoint_invalid": "Endpoint không hợp lệ (không được chứa ?, # hoặc ký tự lạ).",
+      "endpoint_has_credentials": "Endpoint không được chứa tên đăng nhập hay mật khẩu. Nhập key ở ô API key.",
+      "model_missing": "Chưa nhập tên model.",
+      "model_or_endpoint_not_found": "Không tìm thấy model hoặc endpoint. Kiểm tra lại tên model."
+    }
+  },
+  "toast": {
+    "preview": "Đây là Toast xem trước. Chỉnh góc, độ đục và cỡ chữ trong Cài đặt.",
+    "previewBadge": "XEM THỬ",
+    "error": "Lỗi"
+  },
+  "quickInput": {
+    "placeholder": "Gõ để dịch... · Tab đổi đích · Enter copy",
+    "translating": "Đang dịch…",
+    "copied": "Đã copy",
+    "label": "Ô nhập câu cần dịch"
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "nav": {
+      "langHotkeys": "Ngôn ngữ & Phím tắt",
+      "overlay": "Overlay",
+      "provider": "Dịch & API",
+      "security": "Bảo mật & Giới thiệu"
+    },
+    "lang": {
+      "sectionLanguages": "Ngôn ngữ",
+      "native": "Ngôn ngữ của bạn",
+      "nativeHint": "Ngôn ngữ bạn đọc và viết. Tin nhắn bằng ngôn ngữ này sẽ không bị dịch.",
+      "target": "Ngôn ngữ đích mặc định",
+      "targetHint": "Ngôn ngữ của đồng đội/đối thủ. Nhấn Tab trong thanh dịch nhanh để đổi.",
+      "enabledTargets": "Ngôn ngữ trong vòng Tab",
+      "uiLang": "Ngôn ngữ giao diện",
+      "sectionTrigger": "Dịch tin nhắn đến",
+      "triggerMode": "Cách kích hoạt",
+      "doubleCopy": "Copy 2 lần",
+      "singleCopy": "Copy 1 lần (Game)",
+      "triggerHint": "Copy 2 lần: nhấn Ctrl+C hai lần liên tiếp. Chế độ Game: mọi đoạn văn bản hợp lệ được copy đều được dịch.",
+      "doubleCopyWindow": "Khoảng cách tối đa giữa 2 lần copy",
+      "stripPrefix": "Làm sạch tiền tố chat",
+      "stripPrefixHint": "Bỏ mốc giờ như [21:05] và tên người gửi như \"Player_123: \".",
+      "sectionHotkeys": "Phím tắt & Hệ thống",
+      "hotkeyQuick": "Mở thanh dịch nhanh",
+      "hotkeyPause": "Tạm dừng / Tiếp tục",
+      "hotkeyRecord": "Nhấn tổ hợp phím…",
+      "hotkeyNone": "Chưa gán",
+      "hotkeyChange": "Đổi",
+      "hotkeyUnset": "Bỏ gán",
+      "hotkeyInvalid": "Tổ hợp phím không hợp lệ (cần Ctrl, Alt hoặc Win + một phím).",
+      "hotkeyInUse": "Phím tắt đang được ứng dụng khác sử dụng.",
+      "hotkeyWarnSystem": "Tổ hợp này có thể trùng phím tắt hệ thống của Windows.",
+      "hotkeyWarnEditing": "Tổ hợp này trùng phím chỉnh sửa (copy/dán).",
+      "launchAtStartup": "Khởi động cùng Windows",
+      "launchAtStartupHint": "Chạy ẩn dưới khay hệ thống, không cần quyền Administrator."
+    },
+    "overlay": {
+      "sectionToast": "Toast dịch",
+      "corner": "Vị trí",
+      "corners": {
+        "top-left": "Trên trái",
+        "top-right": "Trên phải",
+        "bottom-left": "Dưới trái",
+        "bottom-right": "Dưới phải"
+      },
+      "opacity": "Độ đục nền",
+      "fontSize": "Cỡ chữ",
+      "margin": "Khoảng cách tới mép màn hình",
+      "maxChars": "Độ dài tối đa được dịch",
+      "preview": "Hiện thử Toast",
+      "previewHint": "Toast xem trước hiện trên màn hình đang dùng, không cần mở game.",
+      "fullscreenNote": "Overlay không can thiệp game nên chỉ hiện trên game chạy Borderless Windowed hoặc Windowed, không hiện trên Exclusive Fullscreen."
+    },
+    "provider": {
+      "sectionProvider": "Nhà cung cấp dịch",
+      "active": "Nhà cung cấp",
+      "names": {
+        "gemini": "Gemini (khuyên dùng)",
+        "openai_compatible": "OpenAI-compatible",
+        "google_cloud": "Google Cloud Translation",
+        "deepl": "DeepL",
+        "mock": "Mock (xem thử, không cần key)"
+      },
+      "model": "Tên model",
+      "geminiModelHint": "Mặc định gemini-flash-latest (dòng Flash nhẹ, nhanh). Có thể đổi sang model khác.",
+      "openaiModelHint": "Bắt buộc. Ví dụ tên model của dịch vụ bạn dùng.",
+      "endpoint": "Endpoint (bắt buộc HTTPS)",
+      "endpointHint": "Đường dẫn gốc, app sẽ gọi …/chat/completions.",
+      "sectionKey": "API key (BYOK)",
+      "keyPlaceholder": "Dán API key…",
+      "keySaved": "Đã có key, đã mã hóa bằng Windows DPAPI.",
+      "keyMissing": "Chưa có key.",
+      "saveKey": "Lưu key",
+      "clearKey": "Xóa key",
+      "keyHint": "Key được mã hóa bằng Windows DPAPI, chỉ tài khoản Windows của bạn giải mã được. Không bao giờ lưu dạng văn bản thường.",
+      "mockHint": "Mock chỉ gắn nhãn ngôn ngữ để xem thử luồng hoạt động, không dịch thật.",
+      "test": "Kiểm tra kết nối",
+      "testOk": "Kết nối OK",
+      "emptyBanner": "Chưa cấu hình API key cho nhà cung cấp này.",
+      "emptyBannerAction": "Nhập key",
+      "sectionOutbound": "Gửi tin nhắn",
+      "autoPaste": "Tự dán sau khi dịch (Ctrl+V giả lập)",
+      "autoPasteWarn": "Anti-cheat nghiêm ngặt có thể không thích input giả lập. Chỉ bật nếu game cho phép. App không bao giờ tự nhấn Enter."
+    },
+    "security": {
+      "sectionPrivacy": "Quyền riêng tư",
+      "p1": "Lịch sử (10 mục) và cache dịch chỉ nằm trên RAM, tự xóa khi thoát app.",
+      "p2": "Tự bỏ qua nội dung clipboard được đánh dấu riêng tư (ví dụ từ trình quản lý mật khẩu).",
+      "p3": "Tự bỏ qua khóa API, token, số thẻ thanh toán, URL và email.",
+      "p4": "Không chèn mã, không đọc bộ nhớ game, không chụp màn hình.",
+      "clearRam": "Xóa dữ liệu RAM ngay",
+      "cleared": "Đã xóa lịch sử và cache",
+      "sectionAbout": "Giới thiệu",
+      "about": "Công cụ dịch chat cho game thủ: overlay hệ điều hành, không can thiệp vào game.",
+      "showDisclaimer": "Xem lại thông báo"
+    }
+  },
+  "disclaimer": {
+    "title": "Trước khi bắt đầu",
+    "b1Title": "Không can thiệp game",
+    "b1": "Ứng dụng không chèn mã (inject), không đọc bộ nhớ game và không chụp màn hình liên tục. Tốt nhất ở chế độ Borderless Windowed / Windowed.",
+    "b2Title": "Quyền riêng tư",
+    "b2": "Lịch sử dịch chỉ lưu tạm trên RAM và tự xóa khi tắt app. Câu bạn chủ động dịch sẽ gửi qua nhà cung cấp dịch bạn chọn (không dịch mật khẩu hoặc thông tin nhạy cảm).",
+    "b3Title": "Chất lượng dịch",
+    "b3": "Bản v1 dùng API dịch sẵn có (BYOK); tiếng lóng hoặc viết tắt đôi khi có thể chưa sát hoàn toàn.",
+    "b4Title": "An toàn tài khoản",
+    "b4": "Tính năng tự dán (Ctrl+V giả lập) mặc định TẮT, chỉ nên bật nếu game bạn chơi cho phép.",
+    "accept": "Đã hiểu & Bắt đầu"
+  }
+}

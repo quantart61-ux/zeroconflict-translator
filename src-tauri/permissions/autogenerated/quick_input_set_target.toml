@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quick-input-set-target"
+description = "Enables the quick_input_set_target command without any pre-configured scope."
+commands.allow = ["quick_input_set_target"]
+
+[[permission]]
+identifier = "deny-quick-input-set-target"
+description = "Denies the quick_input_set_target command without any pre-configured scope."
+commands.deny = ["quick_input_set_target"]

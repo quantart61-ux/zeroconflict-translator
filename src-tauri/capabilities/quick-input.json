@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick-input",
+  "description": "Quick-Input Bar: submit/cancel/recall outbound text and switch the target language only.",
+  "windows": ["quick-input"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-quick-input-state",
+    "allow-quick-input-submit",
+    "allow-quick-input-finish",
+    "allow-quick-input-cancel",
+    "allow-quick-input-recall",
+    "allow-quick-input-set-target"
+  ]
+}

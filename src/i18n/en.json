@@ -1,0 +1,186 @@
+{
+  "app": {
+    "name": "ZeroConflict Translator",
+    "tagline": "In-game chat translation with zero game interference"
+  },
+  "common": {
+    "save": "Save",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "loading": "Loading…",
+    "copied": "Copied",
+    "active": "Active",
+    "paused": "Paused",
+    "version": "Version",
+    "clear": "Clear",
+    "retry": "Retry",
+    "auto": "Auto"
+  },
+  "langs": {
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "zh-CN": "简体中文",
+    "zh-TW": "繁體中文",
+    "ko": "한국어"
+  },
+  "tray": {
+    "target": "Target language",
+    "pause": "Pause translation",
+    "resume": "Resume translation",
+    "singleCopy": "Game Mode (single copy)",
+    "history": "Recent history",
+    "historyEmpty": "(Empty)",
+    "settings": "Open Settings",
+    "quit": "Quit"
+  },
+  "errors": {
+    "missing_api_key": "No API key configured. Open Settings → Translation & API.",
+    "invalid_api_key": "The API key is invalid or lacks permission.",
+    "rate_limited": "Rate limit reached. Try again in a few seconds.",
+    "timeout": "Translation timed out. Check your network.",
+    "network_error": "Network connection lost.",
+    "text_too_long": "Text exceeds 500 characters.",
+    "invalid_config": "Provider settings are invalid. Open Settings → Translation & API.",
+    "provider_error": "The translation provider returned an error (code: {code}).",
+    "empty": "Type something to translate.",
+    "sensitive_blocked": "Text that looks like a password or secret key is never translated.",
+    "clipboard_failed": "Could not write to the clipboard. Try again.",
+    "invalid_target": "Invalid target language.",
+    "invalid_key": "Invalid key (8–512 characters, no spaces).",
+    "secret_store": "Could not access the encrypted key store.",
+    "save_failed": "Could not save settings.",
+    "focus_denied": "Windows did not let the input bar take the keyboard, so it closed to keep keys out of your game. Press the hotkey again.",
+    "forbidden": "This action is not allowed from this window.",
+    "stale": "An outdated request was ignored.",
+    "unknown": "Something went wrong. Try again.",
+    "config": {
+      "endpoint_not_https": "The endpoint must use https://.",
+      "endpoint_invalid": "Invalid endpoint (no ?, # or unusual characters).",
+      "endpoint_has_credentials": "The endpoint must not contain a user name or password. Put the key in the API key field.",
+      "model_missing": "Enter a model name.",
+      "model_or_endpoint_not_found": "Model or endpoint not found. Check the model name."
+    }
+  },
+  "toast": {
+    "preview": "This is a preview toast. Adjust corner, opacity and font size in Settings.",
+    "previewBadge": "PREVIEW",
+    "error": "Error"
+  },
+  "quickInput": {
+    "placeholder": "Type to translate... · Tab switch target · Enter copy",
+    "translating": "Translating…",
+    "copied": "Copied",
+    "label": "Text to translate"
+  },
+  "settings": {
+    "title": "Settings",
+    "nav": {
+      "langHotkeys": "Languages & Hotkeys",
+      "overlay": "Overlay",
+      "provider": "Translation & API",
+      "security": "Security & About"
+    },
+    "lang": {
+      "sectionLanguages": "Languages",
+      "native": "Your language",
+      "nativeHint": "The language you read and write. Messages in this language are never translated.",
+      "target": "Default target language",
+      "targetHint": "Your teammates' / opponents' language. Press Tab in the quick bar to switch.",
+      "enabledTargets": "Languages in the Tab cycle",
+      "uiLang": "Interface language",
+      "sectionTrigger": "Incoming messages",
+      "triggerMode": "Trigger",
+      "doubleCopy": "Double copy",
+      "singleCopy": "Single copy (Game)",
+      "triggerHint": "Double copy: press Ctrl+C twice quickly. Game Mode: every valid copied text is translated.",
+      "doubleCopyWindow": "Max gap between the two copies",
+      "stripPrefix": "Clean chat prefixes",
+      "stripPrefixHint": "Removes timestamps like [21:05] and sender names like \"Player_123: \".",
+      "sectionHotkeys": "Hotkeys & System",
+      "hotkeyQuick": "Open quick translate bar",
+      "hotkeyPause": "Pause / Resume",
+      "hotkeyRecord": "Press a key combination…",
+      "hotkeyNone": "Unassigned",
+      "hotkeyChange": "Change",
+      "hotkeyUnset": "Unassign",
+      "hotkeyInvalid": "Invalid combination (needs Ctrl, Alt or Win + one key).",
+      "hotkeyInUse": "This hotkey is already used by another app.",
+      "hotkeyWarnSystem": "This combination may clash with a Windows system shortcut.",
+      "hotkeyWarnEditing": "This combination clashes with editing shortcuts (copy/paste).",
+      "launchAtStartup": "Launch with Windows",
+      "launchAtStartupHint": "Runs quietly in the system tray, no Administrator rights needed."
+    },
+    "overlay": {
+      "sectionToast": "Translation toast",
+      "corner": "Position",
+      "corners": {
+        "top-left": "Top left",
+        "top-right": "Top right",
+        "bottom-left": "Bottom left",
+        "bottom-right": "Bottom right"
+      },
+      "opacity": "Background opacity",
+      "fontSize": "Font size",
+      "margin": "Distance from screen edge",
+      "maxChars": "Max length to translate",
+      "preview": "Preview toast",
+      "previewHint": "Shows a sample toast on the active monitor, no game needed.",
+      "fullscreenNote": "The overlay never touches the game, so it appears over Borderless Windowed or Windowed games only, not Exclusive Fullscreen."
+    },
+    "provider": {
+      "sectionProvider": "Translation provider",
+      "active": "Provider",
+      "names": {
+        "gemini": "Gemini (recommended)",
+        "openai_compatible": "OpenAI-compatible",
+        "google_cloud": "Google Cloud Translation",
+        "deepl": "DeepL",
+        "mock": "Mock (preview, no key)"
+      },
+      "model": "Model name",
+      "geminiModelHint": "Default gemini-flash-latest (lightweight, fast Flash line). You can change it.",
+      "openaiModelHint": "Required. The model name of the service you use.",
+      "endpoint": "Endpoint (HTTPS required)",
+      "endpointHint": "Base URL; the app calls …/chat/completions.",
+      "sectionKey": "API key (BYOK)",
+      "keyPlaceholder": "Paste API key…",
+      "keySaved": "Key stored, encrypted with Windows DPAPI.",
+      "keyMissing": "No key yet.",
+      "saveKey": "Save key",
+      "clearKey": "Remove key",
+      "keyHint": "Keys are encrypted with Windows DPAPI; only your Windows account can decrypt them. Never stored as plain text.",
+      "mockHint": "Mock only tags text with a language label to preview the flow; it does not translate.",
+      "test": "Test connection",
+      "testOk": "Connection OK",
+      "emptyBanner": "No API key configured for this provider yet.",
+      "emptyBannerAction": "Add key",
+      "sectionOutbound": "Outgoing messages",
+      "autoPaste": "Auto-paste after translating (simulated Ctrl+V)",
+      "autoPasteWarn": "Strict competitive anti-cheats may dislike synthetic input. Enable only if your game allows it. The app never presses Enter."
+    },
+    "security": {
+      "sectionPrivacy": "Privacy",
+      "p1": "History (10 items) and the translation cache live in RAM only and vanish on exit.",
+      "p2": "Clipboard content marked private (e.g. by password managers) is skipped.",
+      "p3": "API keys, tokens, payment card numbers, URLs and emails are skipped.",
+      "p4": "No code injection, no game memory reading, no screen capture.",
+      "clearRam": "Clear RAM data now",
+      "cleared": "History and cache cleared",
+      "sectionAbout": "About",
+      "about": "Chat translation for gamers: an OS-level overlay that never touches the game.",
+      "showDisclaimer": "Show notice again"
+    }
+  },
+  "disclaimer": {
+    "title": "Before you start",
+    "b1Title": "Zero game interference",
+    "b1": "The app never injects code, never reads game memory and never captures the screen continuously. Works best in Borderless Windowed / Windowed mode.",
+    "b2Title": "Privacy",
+    "b2": "Translation history lives in RAM only and is wiped when the app closes. Text you choose to translate is sent to the provider you selected (never passwords or sensitive data).",
+    "b3Title": "Translation quality",
+    "b3": "v1 uses existing translation APIs (BYOK); slang or abbreviations may not always be perfect.",
+    "b4Title": "Account safety",
+    "b4": "Auto-paste (simulated Ctrl+V) is OFF by default. Enable it only if your game allows it.",
+    "accept": "Got it, let's start"
+  }
+}

@@ -1,0 +1,84 @@
+import { useMemo, useState } from "react";
+import { Check } from "lucide-react";
+import { Button } from "../../components/Button";
+import { Banner } from "../../components/Card";
+import { Spinner } from "../../components/Pill";
+import { errorMessage, makeT } from "../../i18n";
+import { ipc } from "../../lib/ipc";
+import { DisclaimerModal } from "./DisclaimerModal";
+import { LanguagePage } from "./pages/LanguagePage";
+import { OverlayPage } from "./pages/OverlayPage";
+import { ProviderPage } from "./pages/ProviderPage";
+import { SecurityPage } from "./pages/SecurityPage";
+import { Sidebar } from "./Sidebar";
+import type { PageId } from "./Sidebar";
+import { useSettings } from "./useSettings";
+
+export function SettingsApp() {
+  const { view, apply, update, saveState, saveError, loadError, reload } = useSettings();
+  const [page, setPage] = useState<PageId>("langHotkeys");
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [accepting, setAccepting] = useState(false);
+  const t = useMemo(() => makeT(view?.settings.ui_lang ?? "vi"), [view?.settings.ui_lang]);
+
+  if (!view) {
+    return (
+      <div className="center-state">
+        {loadError ? (
+          <Banner tone="danger" action={<Button onClick={reload}>{t("common.retry")}</Button>}>
+            {t("errors.unknown")}
+          </Banner>
+        ) : (
+          <Spinner label={t("common.loading")} />
+        )}
+      </div>
+    );
+  }
+
+  const accept = async () => {
+    setAccepting(true);
+    try {
+      apply(await ipc.acceptDisclaimer());
+      setShowDisclaimer(false);
+    } finally {
+      setAccepting(false);
+    }
+  };
+
+  const togglePause = async () => {
+    apply(await ipc.setPaused(!view.paused));
+  };
+
+  const props = { t, view, update, apply };
+
+  return (
+    <div className="settings">
+      <Sidebar t={t} page={page} onPage={setPage} paused={view.paused} onTogglePause={() => void togglePause()}
+        version={view.version} />
+      <main className="content">
+        <header className="content__header">
+          <h1 className="content__title">{t(`settings.nav.${page}`)}</h1>
+          <span className={`save-state save-state--${saveState}`} aria-live="polite">
+            {saveState === "saving" && <Spinner />}
+            {saveState === "saved" && (
+              <>
+                <Check size={14} strokeWidth={2} aria-hidden />
+                {t("common.saved")}
+              </>
+            )}
+            {saveState === "error" && errorMessage(t, saveError?.code ?? "save_failed", saveError?.detail)}
+          </span>
+        </header>
+        <div className="content__body">
+          {page === "langHotkeys" && <LanguagePage {...props} />}
+          {page === "overlay" && <OverlayPage {...props} />}
+          {page === "provider" && <ProviderPage {...props} />}
+          {page === "security" && <SecurityPage {...props} onShowDisclaimer={() => setShowDisclaimer(true)} />}
+        </div>
+      </main>
+      {(!view.settings.disclaimer_accepted || showDisclaimer) && (
+        <DisclaimerModal t={t} onAccept={() => void accept()} busy={accepting} />
+      )}
+    </div>
+  );
+}

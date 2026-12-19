@@ -1,0 +1,12 @@
+//! Windows integration. Everything OS-specific lives here so `core/` stays pure.
+
+#[cfg(windows)]
+pub mod clipboard;
+#[cfg(windows)]
+pub mod focus;
+#[cfg(windows)]
+pub mod monitor;
+#[cfg(windows)]
+pub mod send_input;
+#[cfg(windows)]
+pub mod window_style;

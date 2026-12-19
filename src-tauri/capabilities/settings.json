@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "Settings window: preferences, BYOK key management (write-only; keys are never read back), previews.",
+  "windows": ["settings"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-settings-view",
+    "allow-save-settings",
+    "allow-check-hotkey",
+    "allow-set-api-key",
+    "allow-clear-api-key",
+    "allow-test-provider",
+    "allow-preview-toast",
+    "allow-accept-disclaimer",
+    "allow-set-paused",
+    "allow-clear-ram-data"
+  ]
+}

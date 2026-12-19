@@ -1,0 +1,141 @@
+.qi-root {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 12px 16px;
+}
+
+.qi-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-quick-input);
+  box-shadow: var(--shadow-float);
+  animation: qi-open 110ms ease-out both;
+}
+.qi-bar:focus-within {
+  border-color: var(--border-strong);
+}
+
+.qi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  transition: background var(--ease-fast), border-color var(--ease-fast);
+}
+.qi-pill:hover {
+  background: var(--accent-soft);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+.qi-pill span {
+  color: var(--text-secondary);
+}
+
+.qi-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.qi-input:focus,
+.qi-input:focus-visible {
+  outline: none;
+}
+.qi-input::placeholder {
+  color: var(--text-muted);
+}
+
+.qi-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 20px;
+  justify-content: flex-end;
+}
+.qi-counter {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.qi-counter--limit {
+  color: var(--warning);
+}
+.qi-check {
+  color: var(--success);
+  animation: qi-check 160ms ease-out both;
+}
+
+.qi-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-quick-input);
+  font-size: 12px;
+  color: var(--text-secondary);
+  animation: qi-open 110ms ease-out both;
+}
+.qi-footer--success strong {
+  color: var(--success);
+  font-weight: 600;
+  flex: none;
+}
+.qi-footer--error {
+  border-left: 2px solid var(--danger);
+  color: var(--text-primary);
+}
+.qi-footer--error svg {
+  color: var(--danger);
+  flex: none;
+}
+.qi-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+@keyframes qi-open {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes qi-check {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

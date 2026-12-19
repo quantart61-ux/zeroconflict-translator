@@ -1,0 +1,126 @@
+//! App bootstrap: plugins (single instance first), state, overlays, tray,
+//! hotkeys and the clipboard input source.
+
+pub mod app_state;
+pub mod commands;
+pub mod core;
+pub mod hotkeys;
+pub mod i18n;
+pub mod inbound;
+pub mod outbound;
+pub mod platform;
+pub mod providers;
+pub mod security;
+pub mod storage;
+pub mod toast;
+pub mod tray;
+pub mod tray_icon;
+pub mod windows;
+
+use crate::app_state::{AppState, LockExt};
+use crate::core::input_source::InputSource;
+use crate::platform::clipboard::ClipboardInputSource;
+use crate::security::secret_store::SecretStore;
+use crate::storage::{APP_DIR_NAME, SettingsStore};
+use std::sync::Mutex;
+use tauri::{Manager, RunEvent};
+
+/// Keeps the clipboard listener alive for the app's lifetime.
+struct ClipboardSourceHolder(Mutex<Option<ClipboardInputSource>>);
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.handle().clone();
+
+    // %AppData%\ZeroConflictTranslator\{settings.json, secrets.bin}
+    let dir = app.path().config_dir()?.join(APP_DIR_NAME);
+    let store = SettingsStore::new(dir.clone());
+    let settings = store.load();
+    let http = providers::http::build_client().map_err(|_| "http client init failed")?;
+    app.manage(AppState::new(settings.clone(), store, SecretStore::new(&dir), http));
+
+    windows::create_overlays(&handle)?;
+    tray::create(&handle)?;
+
+    let report = hotkeys::apply(&handle, &settings);
+    *app.state::<AppState>().hotkey_report.guard() = report;
+
+    // Keep the OS autostart entry in sync with the stored preference.
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let al = handle.autolaunch();
+        let enabled = al.is_enabled().unwrap_or(false);
+        if settings.launch_at_startup != enabled {
+            let _ = if settings.launch_at_startup { al.enable() } else { al.disable() };
+        }
+    }
+
+    let paused = app.state::<AppState>().paused.clone();
+    let mut source = ClipboardInputSource::new(paused);
+    let sink_app = handle.clone();
+    source
+        .start(Box::new(move |ev| inbound::on_input(&sink_app, ev)))
+        .map_err(|e| format!("clipboard listener failed: {e:?}"))?;
+    app.manage(ClipboardSourceHolder(Mutex::new(Some(source))));
+
+    // Silent tray start; Settings + Disclaimer only on the very first launch.
+    if !settings.disclaimer_accepted {
+        windows::open_settings(&handle);
+    }
+    Ok(())
+}
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        // Must be first: a second launch just focuses Settings in the running instance.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            windows::open_settings(app);
+        }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkeys::on_shortcut)
+                .build(),
+        )
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--autostart"]),
+        ))
+        .setup(setup)
+        .invoke_handler(tauri::generate_handler![
+            commands::toast_idle,
+            commands::quick_input_state,
+            commands::quick_input_submit,
+            commands::quick_input_finish,
+            commands::quick_input_cancel,
+            commands::quick_input_recall,
+            commands::quick_input_set_target,
+            commands::get_settings_view,
+            commands::save_settings,
+            commands::check_hotkey,
+            commands::set_api_key,
+            commands::clear_api_key,
+            commands::test_provider,
+            commands::preview_toast,
+            commands::accept_disclaimer,
+            commands::set_paused,
+            commands::clear_ram_data,
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build app");
+
+    app.run(|app, event| match event {
+        // Closing Settings must not quit: the tray is the app's anchor.
+        RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
+        RunEvent::Exit => {
+            if let Some(holder) = app.try_state::<ClipboardSourceHolder>()
+                && let Some(mut s) = holder.0.guard().take()
+            {
+                s.stop();
+            }
+            // Wipe RAM-only chat data (zeroized on drop).
+            if let Some(state) = app.try_state::<AppState>() {
+                state.clear_ram_data();
+            }
+        }
+        _ => {}
+    });
+}
