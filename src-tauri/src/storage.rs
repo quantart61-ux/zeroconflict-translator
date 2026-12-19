@@ -1,6 +1,7 @@
 //! `settings.json` persistence (non-sensitive preferences only).
 
 use crate::core::settings::Settings;
+use crate::core::usage::UsageCounter;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -46,10 +47,58 @@ impl SettingsStore {
     }
 }
 
+const USAGE_FILE: &str = "usage.json";
+
+/// `usage.json`: per-day request counts only (no text, no keys). Atomic writes.
+#[derive(Debug)]
+pub struct UsageStore {
+    dir: PathBuf,
+    write_lock: Mutex<()>,
+}
+
+impl UsageStore {
+    pub fn new(dir: PathBuf) -> Self {
+        Self { dir, write_lock: Mutex::new(()) }
+    }
+
+    pub fn load(&self) -> UsageCounter {
+        std::fs::read(self.dir.join(USAGE_FILE))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, u: &UsageCounter) -> std::io::Result<()> {
+        let _w = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
+        std::fs::create_dir_all(&self.dir)?;
+        let json = serde_json::to_vec(u).map_err(std::io::Error::other)?;
+        let tmp = self.dir.join("usage.json.tmp");
+        std::fs::write(&tmp, json)?;
+        std::fs::rename(&tmp, self.dir.join(USAGE_FILE)).inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::core::lang::Lang;
+
+    #[test]
+    fn usage_roundtrip_and_corrupt_fallback() {
+        let dir = std::env::temp_dir().join(format!("zc-usage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = UsageStore::new(dir.clone());
+        assert_eq!(store.load(), UsageCounter::default());
+        let mut u = UsageCounter::default();
+        u.record("gemini", 1_797_700_000);
+        store.save(&u).unwrap();
+        assert_eq!(store.load(), u);
+        std::fs::write(dir.join(USAGE_FILE), b"{oops").unwrap();
+        assert_eq!(store.load(), UsageCounter::default());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn roundtrip_and_corrupt_fallback() {

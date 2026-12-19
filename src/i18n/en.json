@@ -31,14 +31,15 @@
     "history": "Recent history",
     "historyEmpty": "(Empty)",
     "settings": "Open Settings",
-    "quit": "Quit"
+    "quit": "Quit",
+    "leftToday": "{left}/{limit} requests left today"
   },
   "errors": {
     "missing_api_key": "No translation key yet. Open Settings → Translation & API → Get a free key.",
     "invalid_api_key": "The key is invalid, deleted or revoked. Create a new key and paste it in Settings → Translation & API.",
     "rate_limited": "Translation limit reached for now (a free key allows about 15 lines/minute). Wait a minute and try again.",
     "rate_limited_wait": "Translation limit reached for now. It works again in {secs} seconds.",
-    "quota_exhausted": "This key has used up today's translations (about 500/day on a free Gemini key). Try again tomorrow, or enable billing for the key in Google AI Studio.",
+    "quota_exhausted": "This key used up today's quota. Add a connection with another key in Settings → Translation & API to keep going right away.",
     "open_failed": "Could not open the browser. Please open the key page yourself.",
     "timeout": "Translation took over 5 seconds. Check your network, or use the gemini-flash-lite-latest model.",
     "network_error": "Network connection lost.",
@@ -57,11 +58,12 @@
     "stale": "An outdated request was ignored.",
     "unknown": "Something went wrong. Try again.",
     "config": {
-      "endpoint_not_https": "The endpoint must use https://.",
+      "endpoint_not_https": "The endpoint must use https:// (only a gateway on this PC may use http://localhost).",
       "endpoint_invalid": "Invalid endpoint (no ?, # or unusual characters).",
       "endpoint_has_credentials": "The endpoint must not contain a user name or password. Put the key in the API key field.",
       "model_missing": "Enter a model name.",
-      "model_or_endpoint_not_found": "Model or endpoint not found. Check the model name."
+      "model_or_endpoint_not_found": "Model or endpoint not found. Check the model name.",
+      "no_connection": "No API connection is enabled. Open Settings → Translation & API."
     },
     "provider": {
       "blocked": "The translation service refused this text (safety filter). Try wording it differently.",
@@ -71,13 +73,14 @@
       "http_500": "The translation service has a server error. Try again in a few minutes.",
       "http_502": "The translation service has a server error. Try again in a few minutes.",
       "http_503": "The translation service is overloaded. Try again in a few minutes."
-    }
+    },
+    "quota_exhausted_at": "This key used up today's quota; it refills at {time}. To keep going now, add a connection with another key in Settings → Translation & API."
   },
   "health": {
     "missing_api_key": "No translation key yet, click to set up",
     "invalid_api_key": "The key is invalid or revoked",
     "secret_store": "The saved key can't be read, paste it again",
-    "quota_exhausted": "The key has used up today's translations",
+    "quota_exhausted": "Key used up today's quota, add another key to keep going",
     "rate_limited": "Limit reached, works again in {detail} s",
     "network_error": "No connection to the translation service",
     "timeout": "The translation service is responding too slowly",
@@ -86,7 +89,10 @@
     "hotkey_in_use": "A hotkey is taken by another app, pick another",
     "clipboard_unavailable": "Can't watch the clipboard, incoming translation is off",
     "slow": "Translation is slow (avg {detail} s), use a Flash-Lite model",
-    "action": "Open Settings"
+    "action": "Open Settings",
+    "quota_low": "Running low: {detail} requests left today",
+    "connection_down": "Connection \"{detail}\" is failing, using a backup",
+    "no_connection": "No API connection is enabled"
   },
   "toast": {
     "preview": "This is a preview toast. Adjust corner, opacity and font size in Settings.",
@@ -156,7 +162,7 @@
     },
     "provider": {
       "sectionProvider": "Translation provider",
-      "active": "Provider",
+      "active": "Connection type",
       "names": {
         "gemini": "Gemini (recommended)",
         "openai_compatible": "OpenAI-compatible",
@@ -167,15 +173,15 @@
       "model": "Model name",
       "geminiModelHint": "Default gemini-flash-lite-latest (fastest, under 1 s per line). Larger models may exceed the 5 s limit.",
       "openaiModelHint": "Required. The model name of the service you use.",
-      "endpoint": "Endpoint (HTTPS required)",
-      "endpointHint": "Base URL; the app calls …/chat/completions.",
+      "endpoint": "Endpoint (HTTPS, or http://localhost)",
+      "endpointHint": "Base URL; the app calls …/chat/completions. OmniRoute on this PC: http://localhost:20128/v1",
       "sectionKey": "API key (BYOK)",
       "keyPlaceholder": "Paste API key…",
       "keySaved": "Key stored, encrypted with Windows DPAPI.",
       "keyMissing": "No key yet.",
       "saveKey": "Save key",
       "clearKey": "Remove key",
-      "keyHint": "Keys are encrypted with Windows DPAPI; only your Windows account can decrypt them. Never stored as plain text.",
+      "keyHint": "Each key is encrypted with Windows DPAPI; only your Windows account can decrypt it. Never stored as plain text.",
       "mockHint": "Mock only tags text with a language label to preview the flow; it does not translate.",
       "test": "Test connection",
       "testOk": "Connection OK",
@@ -189,7 +195,36 @@
       "emptyBannerAction": "Add key",
       "sectionOutbound": "Outgoing messages",
       "autoPaste": "Auto-paste after translating (simulated Ctrl+V)",
-      "autoPasteWarn": "Strict competitive anti-cheats may dislike synthetic input. Enable only if your game allows it. The app never presses Enter."
+      "autoPasteWarn": "Strict competitive anti-cheats may dislike synthetic input. Enable only if your game allows it. The app never presses Enter.",
+      "omniModelHint": "Required. Copy a model or combo name from the OmniRoute dashboard.",
+      "sectionConnections": "API connections",
+      "connectionsDesc": "Up to 5 connections, used top to bottom. When the first one runs out of quota, has a bad key or fails, the app switches to the next one.",
+      "addConnection": "Add connection",
+      "maxReached": "You have {n} connections, the maximum. Remove one to add another.",
+      "preset": "Connection to add",
+      "presets": {
+        "gemini": "Gemini (free key)",
+        "omniroute": "OmniRoute (on this PC)",
+        "openrouter": "OpenRouter",
+        "openai": "Other OpenAI-compatible",
+        "deepl": "DeepL",
+        "google_cloud": "Google Cloud Translation",
+        "mock": "Mock (demo, no key)"
+      },
+      "label": "Name",
+      "enabled": "Enable connection",
+      "moveUp": "Use earlier",
+      "moveDown": "Use later",
+      "remove": "Remove connection (and its key)",
+      "rolePrimary": "Used first",
+      "roleBackup": "Backup {n}",
+      "ready": "Ready",
+      "disabled": "Off",
+      "dailyLimit": "Requests per day",
+      "dailyLimitHint": "A free Gemini key allows about 500 per day. Use 0 for paid or unlimited keys. Only used to show what is left.",
+      "usage": "Used {used}/{limit} today, {left} left, refills at {time}",
+      "usageNoLimit": "Used {used} today",
+      "keyOptional": "A gateway on this PC needs no key (enter one only if you enabled API keys in OmniRoute)."
     },
     "security": {
       "sectionPrivacy": "Privacy",

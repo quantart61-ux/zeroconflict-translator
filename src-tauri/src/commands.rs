@@ -4,11 +4,13 @@
 use crate::app_state::{AppState, LockExt, RwExt};
 use crate::core::hotkey::{Hotkey, HotkeyError, HotkeyWarning};
 use crate::core::lang::Lang;
-use crate::core::settings::{ProviderKind, Settings};
+use crate::core::health::HealthStatus;
+use crate::core::settings::{Connection, ProviderKind, Settings};
 use crate::hotkeys::{self, HotkeyReport};
 use crate::outbound::{self, OutboundError, SubmitResult};
-use crate::providers::http::validate_https_endpoint;
-use crate::providers::{DEFAULT_TIMEOUT_MS, TranslationRequest, execute};
+use crate::providers::http::validate_endpoint;
+use crate::providers::{DEFAULT_TIMEOUT_MS, TranslationError, TranslationRequest};
+use crate::usage::UsageView;
 use crate::windows::{QUICK_INPUT, QuickInputOpenPayload, SETTINGS, TOAST};
 use crate::{toast, tray, windows};
 use serde::Serialize;
@@ -24,38 +26,64 @@ fn ensure(window: &WebviewWindow, label: &str) -> CmdResult<()> {
     if window.label() == label { Ok(()) } else { Err(OutboundError::new("forbidden")) }
 }
 
+/// Live state of one API connection, next to its settings.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionState {
+    pub has_key: bool,
+    /// The connection works without a key (local gateway).
+    pub key_optional: bool,
+    pub health: HealthStatus,
+    pub usage: UsageView,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsView {
     pub settings: Settings,
-    pub key_status: BTreeMap<String, bool>,
+    /// By connection id.
+    pub connections: BTreeMap<String, ConnectionState>,
     pub paused: bool,
     pub version: String,
     pub hotkeys: HotkeyReport,
-    pub health: crate::core::health::HealthStatus,
+    pub health: HealthStatus,
 }
 
-/// Which providers have a stored key: one DPAPI decrypt for all of them.
-/// An unreadable store reports every key as missing (the UI then offers to re-enter).
-fn key_status(state: &AppState) -> BTreeMap<String, bool> {
-    let present = state.secrets.present_ids().unwrap_or_default();
-    ProviderKind::ALL
-        .into_iter()
-        .filter(|p| p.needs_key())
-        .map(|p| (p.id().to_string(), present.contains(p.id())))
+/// One DPAPI decrypt for all connections. An unreadable store reports every key
+/// as missing (the UI then offers to re-enter).
+fn connection_states(app: &AppHandle, s: &Settings) -> BTreeMap<String, ConnectionState> {
+    let present = app.state::<AppState>().secrets.present_ids().unwrap_or_default();
+    s.connections
+        .iter()
+        .map(|c| {
+            let has_key = present.contains(&c.id);
+            let missing = c.needs_key() && !has_key;
+            let st = ConnectionState {
+                has_key,
+                key_optional: !c.needs_key(),
+                health: crate::health::connection_status(app, c, missing),
+                usage: crate::usage::view(app, c),
+            };
+            (c.id.clone(), st)
+        })
         .collect()
 }
 
 fn view(app: &AppHandle) -> SettingsView {
     let state = app.state::<AppState>();
+    let settings = state.settings_snapshot();
     SettingsView {
-        settings: state.settings_snapshot(),
-        key_status: key_status(&state),
+        connections: connection_states(app, &settings),
+        settings,
         paused: state.paused.load(Ordering::SeqCst),
         version: app.package_info().version.to_string(),
         hotkeys: state.hotkey_report.guard().clone(),
         health: crate::health::status(app),
     }
+}
+
+fn to_cmd_error(e: &TranslationError) -> OutboundError {
+    OutboundError { code: e.code().into(), detail: crate::translate::user_detail(e) }
 }
 
 /// Push fresh state to the Settings window (e.g. after a tray action).
@@ -172,11 +200,10 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     let old = state.settings_snapshot();
     let mut new = settings.normalized();
 
-    // settings.json must never hold credentials: validate a changed endpoint
-    // (https only, no user:pass@, no ?query / #fragment) before it is stored.
-    if new.provider_models.openai_endpoint != old.provider_models.openai_endpoint {
-        validate_https_endpoint(&new.provider_models.openai_endpoint)
-            .map_err(|e| OutboundError { code: e.code().into(), detail: e.detail().map(str::to_string) })?;
+    // settings.json must never hold credentials: every endpoint must be https (or
+    // http to this PC), without user:pass@, ?query or #fragment, before it is stored.
+    for c in new.connections.iter().filter(|c| c.kind == ProviderKind::OpenaiCompatible) {
+        validate_endpoint(&c.endpoint).map_err(|e| to_cmd_error(&e))?;
     }
 
     if new.launch_at_startup != old.launch_at_startup {
@@ -194,10 +221,29 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     if new.hotkey_quick_input != old.hotkey_quick_input || new.hotkey_toggle_pause != old.hotkey_toggle_pause {
         hotkeys::apply_and_report(&app, &new);
     }
-    let provider_changed =
-        new.active_provider != old.active_provider || new.provider_models != old.provider_models;
-    if provider_changed {
-        state.invalidate_provider();
+    // A connection whose provider, model or endpoint changed starts fresh; a removed
+    // one also loses its stored key and its usage count.
+    let same_target = |a: &Connection, b: &Connection| a.kind == b.kind && a.model == b.model && a.endpoint == b.endpoint;
+    let mut provider_changed = false;
+    for o in &old.connections {
+        match new.connection(&o.id) {
+            Some(n) if same_target(o, n) => {}
+            Some(n) => {
+                // A key for one service is useless (and should not be sent) to another.
+                if n.kind != o.kind {
+                    let _ = state.secrets.remove(&o.id);
+                    crate::usage::reset(&app, &o.id);
+                }
+                state.invalidate_connection(&o.id);
+                provider_changed = true;
+            }
+            None => {
+                state.invalidate_connection(&o.id);
+                let _ = state.secrets.remove(&o.id);
+                crate::usage::reset(&app, &o.id);
+                provider_changed = true;
+            }
+        }
     }
     // Cached results belong to one provider/model and one native language.
     if provider_changed || new.native_lang != old.native_lang {
@@ -227,44 +273,49 @@ pub fn check_hotkey(window: WebviewWindow, hotkey: String) -> CmdResult<HotkeyCh
     })
 }
 
-fn keyed_provider(id: &str) -> CmdResult<ProviderKind> {
-    ProviderKind::from_id(id).filter(|p| p.needs_key()).ok_or_else(|| OutboundError::new("invalid_config"))
+/// A saved connection that can hold a key (anything but the offline demo).
+fn keyed_connection(app: &AppHandle, id: &str) -> CmdResult<Connection> {
+    app.state::<AppState>()
+        .settings_snapshot()
+        .connection(id)
+        .filter(|c| c.kind.needs_key())
+        .cloned()
+        .ok_or_else(|| OutboundError::new("invalid_config"))
 }
 
 #[tauri::command]
-pub fn set_api_key(
-    app: AppHandle,
-    window: WebviewWindow,
-    provider: String,
-    key: String,
-) -> CmdResult<BTreeMap<String, bool>> {
+pub fn set_api_key(app: AppHandle, window: WebviewWindow, connection: String, key: String) -> CmdResult<SettingsView> {
     ensure(&window, SETTINGS)?;
     let key = Zeroizing::new(key);
-    let kind = keyed_provider(&provider)?;
+    let conn = keyed_connection(&app, &connection)?;
     let state = app.state::<AppState>();
-    state.secrets.set(kind.id(), &key).map_err(|e| match e {
+    state.secrets.set(&conn.id, &key).map_err(|e| match e {
         crate::security::secret_store::SecretStoreError::InvalidKey => OutboundError::new("invalid_key"),
         _ => OutboundError::new("secret_store"),
     })?;
-    state.invalidate_provider();
-    Ok(key_status(&state))
+    state.invalidate_connection(&conn.id);
+    // A new key comes with its own, untouched daily quota.
+    crate::usage::reset(&app, &conn.id);
+    tray::refresh(&app);
+    Ok(view(&app))
 }
 
 #[tauri::command]
-pub fn clear_api_key(app: AppHandle, window: WebviewWindow, provider: String) -> CmdResult<BTreeMap<String, bool>> {
+pub fn clear_api_key(app: AppHandle, window: WebviewWindow, connection: String) -> CmdResult<SettingsView> {
     ensure(&window, SETTINGS)?;
-    let kind = keyed_provider(&provider)?;
+    let conn = keyed_connection(&app, &connection)?;
     let state = app.state::<AppState>();
-    state.secrets.remove(kind.id()).map_err(|_| OutboundError::new("secret_store"))?;
-    state.invalidate_provider();
-    Ok(key_status(&state))
+    state.secrets.remove(&conn.id).map_err(|_| OutboundError::new("secret_store"))?;
+    state.invalidate_connection(&conn.id);
+    tray::refresh(&app);
+    Ok(view(&app))
 }
 
 /// Open the provider's official key page (fixed allow-list in `platform::key_page`).
 #[tauri::command]
 pub fn open_key_page(window: WebviewWindow, provider: String) -> CmdResult<()> {
     ensure(&window, SETTINGS)?;
-    let kind = keyed_provider(&provider)?;
+    let kind = ProviderKind::from_id(&provider).ok_or_else(|| OutboundError::new("invalid_config"))?;
     if crate::platform::key_page::open_key_page(kind.id()) {
         Ok(())
     } else {
@@ -272,15 +323,13 @@ pub fn open_key_page(window: WebviewWindow, provider: String) -> CmdResult<()> {
     }
 }
 
-/// Translate a fixed sample with the active provider (Settings "Test" button).
+/// Translate a fixed sample with one connection (its "Test" button).
 #[tauri::command]
-pub async fn test_provider(app: AppHandle, window: WebviewWindow) -> CmdResult<String> {
+pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: String) -> CmdResult<String> {
     ensure(&window, SETTINGS)?;
     let state = app.state::<AppState>();
     let s = state.settings_snapshot();
-    let provider = state
-        .provider()
-        .map_err(|e| OutboundError { code: e.code().into(), detail: e.detail().map(str::to_string) })?;
+    let conn = s.connection(&connection).cloned().ok_or_else(|| OutboundError::new("invalid_config"))?;
     let (sample, source) = if s.native_lang.is_chinese() {
         ("Hello team, let's push mid together!", Lang::En)
     } else {
@@ -295,12 +344,9 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow) -> CmdResult<S
     };
     // The explicit test ignores any cooldown, but its outcome still updates health
     // (a successful test clears a stale "key invalid" warning).
-    let started = std::time::Instant::now();
-    let result = execute(provider.as_ref(), &req).await;
-    crate::health::record(&app, result.as_ref().map(|_| started.elapsed()));
-    result
-        .map(|r| r.translated_text)
-        .map_err(|e| OutboundError { code: e.code().into(), detail: e.detail().map(str::to_string) })
+    let result = crate::translate::attempt(&app, &conn, &req).await;
+    notify_settings_changed(&app);
+    result.map(|r| r.translated_text).map_err(|e| to_cmd_error(&e))
 }
 
 #[tauri::command]

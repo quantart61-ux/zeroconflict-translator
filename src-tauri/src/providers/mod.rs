@@ -94,6 +94,12 @@ impl TranslationError {
         }
     }
 
+    /// Another API connection may succeed where this one failed. Only an input
+    /// the app itself refuses (too long) would fail everywhere.
+    pub fn allows_failover(&self) -> bool {
+        !matches!(self, TranslationError::TextTooLong)
+    }
+
     /// Worth one quick retry: a dropped connection or an overloaded server.
     pub fn is_transient(&self) -> bool {
         match self {
@@ -145,6 +151,18 @@ pub async fn execute(
         }
         other => other,
     }
+}
+
+/// Like `execute`, without the retry: used when a backup connection is waiting,
+/// where switching to it is faster than trying the failing one again.
+pub async fn execute_once(
+    provider: &dyn TranslationProvider,
+    req: &TranslationRequest,
+) -> Result<TranslationResponse, TranslationError> {
+    if req.text.chars().count() > MAX_TEXT_CHARS {
+        return Err(TranslationError::TextTooLong);
+    }
+    attempt(provider, req, Duration::from_millis(req.timeout_ms.clamp(500, DEFAULT_TIMEOUT_MS))).await
 }
 
 async fn attempt(
@@ -292,5 +310,9 @@ mod tests {
         // Not enough budget left for a retry.
         let p = Flaky(Default::default(), TranslationError::NetworkError);
         assert_eq!(execute(&p, &req("x y", 1000)).await, Err(TranslationError::NetworkError));
+        // A backup is waiting: no retry, fail over at once.
+        let p = Flaky(Default::default(), TranslationError::NetworkError);
+        assert_eq!(execute_once(&p, &req("x y", 5000)).await, Err(TranslationError::NetworkError));
+        assert_eq!(p.0.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 }

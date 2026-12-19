@@ -65,7 +65,119 @@ impl ProviderKind {
 pub const DEFAULT_GEMINI_MODEL: &str = "gemini-flash-lite-latest";
 pub const DEFAULT_OPENAI_ENDPOINT: &str = "https://api.openai.com/v1";
 
-/// Non-secret model names and HTTPS endpoint overrides.
+/// Up to this many API connections, tried in order (failover).
+pub const MAX_CONNECTIONS: usize = 5;
+pub const DEFAULT_GEMINI_DAILY_LIMIT: u32 = 500;
+pub const MAX_DAILY_LIMIT: u32 = 1_000_000;
+const MAX_LABEL_CHARS: usize = 40;
+const MAX_ID_CHARS: usize = 32;
+
+/// `http://` is accepted only for a gateway on this PC (e.g. OmniRoute on
+/// `http://localhost:20128/v1`): the traffic never leaves the machine.
+pub fn is_loopback_http(endpoint: &str) -> bool {
+    let Some(rest) = endpoint.trim().strip_prefix("http://") else { return false };
+    let authority = rest.split('/').next().unwrap_or_default().to_ascii_lowercase();
+    let (host, port) = match authority.strip_prefix("[::1]") {
+        Some(port) => ("[::1]", port),
+        None => match authority.find(':') {
+            Some(i) => (&authority[..i], &authority[i..]),
+            None => (authority.as_str(), ""),
+        },
+    };
+    let port_ok = port.is_empty()
+        || port.strip_prefix(':').is_some_and(|p| (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()));
+    matches!(host, "localhost" | "127.0.0.1" | "[::1]") && port_ok
+}
+
+/// One API connection: a provider, its non-secret options and its place in the
+/// failover order. The key lives in the DPAPI store under `id`, never here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Connection {
+    /// Stable id (`[a-z0-9_]`, also the key-store entry name).
+    pub id: String,
+    pub kind: ProviderKind,
+    /// User's name for it, e.g. "Gemini key 2" or "OmniRoute".
+    pub label: String,
+    /// Gemini or OpenAI-compatible model name.
+    pub model: String,
+    /// OpenAI-compatible base URL.
+    pub endpoint: String,
+    pub enabled: bool,
+    /// Lines per day the key allows (Gemini free ~500); 0 = unknown/unlimited.
+    /// Only shown to the user ("N left today"), never used to block.
+    pub daily_limit: u32,
+}
+
+impl Default for Connection {
+    fn default() -> Self {
+        Connection::new("gemini", ProviderKind::Gemini)
+    }
+}
+
+impl Connection {
+    pub fn new(id: &str, kind: ProviderKind) -> Self {
+        Self {
+            id: id.into(),
+            kind,
+            label: String::new(),
+            model: match kind {
+                ProviderKind::Gemini => DEFAULT_GEMINI_MODEL.into(),
+                _ => String::new(),
+            },
+            endpoint: if kind == ProviderKind::OpenaiCompatible { DEFAULT_OPENAI_ENDPOINT.into() } else { String::new() },
+            enabled: true,
+            daily_limit: if kind == ProviderKind::Gemini { DEFAULT_GEMINI_DAILY_LIMIT } else { 0 },
+        }
+    }
+
+    /// A local gateway may run without a key; everything else (but Mock) needs one.
+    pub fn needs_key(&self) -> bool {
+        match self.kind {
+            ProviderKind::Mock => false,
+            ProviderKind::OpenaiCompatible => !is_loopback_http(&self.endpoint),
+            _ => true,
+        }
+    }
+
+    fn normalized(mut self) -> Self {
+        self.label = self.label.trim().chars().filter(|c| !c.is_control()).take(MAX_LABEL_CHARS).collect();
+        self.daily_limit = self.daily_limit.min(MAX_DAILY_LIMIT);
+        match self.kind {
+            ProviderKind::Gemini => {
+                self.model = clean_url_model_name(&self.model);
+                if self.model.is_empty() {
+                    self.model = DEFAULT_GEMINI_MODEL.into();
+                }
+                self.endpoint.clear();
+            }
+            ProviderKind::OpenaiCompatible => {
+                self.model = clean_model_name(&self.model);
+                self.endpoint = self.endpoint.trim().chars().take(256).collect();
+                // settings.json holds no secrets: an endpoint that could carry credentials
+                // (user:pass@host, ?api_key=..., #...) is never kept, even if hand-edited.
+                let may_carry_secret = self.endpoint.chars().any(|c| matches!(c, '@' | '?' | '#') || c.is_whitespace());
+                if self.endpoint.is_empty() || may_carry_secret {
+                    self.endpoint = DEFAULT_OPENAI_ENDPOINT.into();
+                }
+            }
+            _ => {
+                self.model.clear();
+                self.endpoint.clear();
+            }
+        }
+        self
+    }
+}
+
+fn clean_id(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_')
+        .take(MAX_ID_CHARS)
+        .collect()
+}
+
+/// Legacy (≤ 0.1.0) single-provider model settings, read only to migrate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProviderModels {
@@ -103,10 +215,15 @@ pub struct Settings {
     pub toast_max_chars: usize,
     pub strip_chat_prefix: bool,
     pub auto_paste_enabled: bool,
-    pub active_provider: ProviderKind,
-    pub provider_models: ProviderModels,
+    /// API connections in failover order (1..=5). The first working one is used.
+    pub connections: Vec<Connection>,
     pub disclaimer_accepted: bool,
     pub launch_at_startup: bool,
+    /// Legacy fields, read once to build `connections`, never written back.
+    #[serde(rename = "active_provider", skip_serializing)]
+    pub legacy_active_provider: Option<ProviderKind>,
+    #[serde(rename = "provider_models", skip_serializing)]
+    pub legacy_provider_models: Option<ProviderModels>,
 }
 
 impl Default for Settings {
@@ -127,10 +244,11 @@ impl Default for Settings {
             toast_max_chars: MAX_TEXT_CHARS,
             strip_chat_prefix: true,
             auto_paste_enabled: false,
-            active_provider: ProviderKind::Gemini,
-            provider_models: ProviderModels::default(),
+            connections: vec![Connection::default()],
             disclaimer_accepted: false,
             launch_at_startup: false,
+            legacy_active_provider: None,
+            legacy_provider_models: None,
         }
     }
 }
@@ -159,6 +277,8 @@ impl Settings {
     /// Clamp every value into its allowed range. Idempotent.
     pub fn normalized(mut self) -> Settings {
         let d = Settings::default();
+        self.migrate_legacy_provider();
+        self.normalize_connections();
         self.double_copy_window_ms = self.double_copy_window_ms.clamp(250, 1000);
         self.toast_opacity = if self.toast_opacity.is_finite() {
             self.toast_opacity.clamp(0.5, 1.0)
@@ -195,21 +315,67 @@ impl Settings {
         if self.hotkey_toggle_pause == self.hotkey_quick_input {
             self.hotkey_toggle_pause.clear();
         }
-
-        let m = &mut self.provider_models;
-        m.gemini_model = clean_url_model_name(&m.gemini_model);
-        if m.gemini_model.is_empty() {
-            m.gemini_model = DEFAULT_GEMINI_MODEL.into();
-        }
-        m.openai_model = clean_model_name(&m.openai_model);
-        m.openai_endpoint = m.openai_endpoint.trim().chars().take(256).collect();
-        // settings.json holds no secrets: an endpoint that could carry credentials
-        // (user:pass@host, ?api_key=..., #...) is never kept, even if hand-edited.
-        let may_carry_secret = m.openai_endpoint.chars().any(|c| matches!(c, '@' | '?' | '#') || c.is_whitespace());
-        if m.openai_endpoint.is_empty() || may_carry_secret {
-            m.openai_endpoint = DEFAULT_OPENAI_ENDPOINT.into();
-        }
         self
+    }
+
+    /// 0.1.0 stored one `active_provider` + `provider_models`. Turn that into the
+    /// first connection, with the provider id as connection id so the key already
+    /// stored under that name keeps working.
+    fn migrate_legacy_provider(&mut self) {
+        let kind = self.legacy_active_provider.take();
+        let models = self.legacy_provider_models.take();
+        if kind.is_none() && models.is_none() {
+            return;
+        }
+        let kind = kind.unwrap_or_default();
+        let m = models.unwrap_or_default();
+        let mut c = Connection::new(kind.id(), kind);
+        match kind {
+            ProviderKind::Gemini => c.model = m.gemini_model,
+            ProviderKind::OpenaiCompatible => {
+                c.model = m.openai_model;
+                c.endpoint = m.openai_endpoint;
+            }
+            _ => {}
+        }
+        self.connections = vec![c];
+    }
+
+    fn normalize_connections(&mut self) {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut out = Vec::new();
+        for (i, c) in std::mem::take(&mut self.connections).into_iter().take(MAX_CONNECTIONS).enumerate() {
+            let mut c = c.normalized();
+            c.id = clean_id(&c.id);
+            if c.id.is_empty() || seen.contains(&c.id) {
+                // Unique fallback id; never reuse another connection's key entry.
+                let mut n = i + 1;
+                while seen.contains(&format!("conn{n}")) {
+                    n += 1;
+                }
+                c.id = format!("conn{n}");
+            }
+            seen.insert(c.id.clone());
+            out.push(c);
+        }
+        if out.is_empty() {
+            out.push(Connection::default());
+        }
+        self.connections = out;
+    }
+
+    /// Enabled connections in failover order.
+    pub fn active_connections(&self) -> impl Iterator<Item = &Connection> {
+        self.connections.iter().filter(|c| c.enabled)
+    }
+
+    /// The connection tried first (shown in the tray, warmed up on open).
+    pub fn primary_connection(&self) -> Option<&Connection> {
+        self.active_connections().next()
+    }
+
+    pub fn connection(&self, id: &str) -> Option<&Connection> {
+        self.connections.iter().find(|c| c.id == id)
     }
 }
 
@@ -230,8 +396,72 @@ mod tests {
         let json = serde_json::to_value(&s).unwrap();
         assert_eq!(json["trigger_mode"], "double_copy");
         assert_eq!(json["toast_corner"], "top-right");
-        assert_eq!(json["active_provider"], "gemini");
+        assert_eq!(json["connections"][0]["kind"], "gemini");
+        assert_eq!(json["connections"][0]["model"], DEFAULT_GEMINI_MODEL);
+        assert!(json.get("active_provider").is_none());
         assert_eq!(json["target_lang"], "zh-CN");
+    }
+
+    #[test]
+    fn legacy_single_provider_becomes_first_connection() {
+        let s: Settings = serde_json::from_str(
+            r#"{"active_provider":"openai_compatible","provider_models":{"openai_endpoint":"https://openrouter.ai/api/v1","openai_model":"x/y"}}"#,
+        )
+        .unwrap();
+        let s = s.normalized();
+        assert_eq!(s.connections.len(), 1);
+        let c = &s.connections[0];
+        // Same id as the old key-store entry: the stored key keeps working.
+        assert_eq!((c.id.as_str(), c.kind), ("openai_compatible", ProviderKind::OpenaiCompatible));
+        assert_eq!((c.endpoint.as_str(), c.model.as_str()), ("https://openrouter.ai/api/v1", "x/y"));
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(!json.contains("active_provider") && !json.contains("provider_models"));
+        assert_eq!(s.clone().normalized(), s);
+    }
+
+    #[test]
+    fn connections_are_capped_unique_and_never_empty() {
+        let mut s = Settings { connections: vec![], ..Default::default() };
+        assert_eq!(s.clone().normalized().connections, vec![Connection::default()]);
+        s.connections = (0..8).map(|_| Connection::new("Gemini!", ProviderKind::Gemini)).collect();
+        let s = s.normalized();
+        assert_eq!(s.connections.len(), MAX_CONNECTIONS);
+        let ids: std::collections::BTreeSet<_> = s.connections.iter().map(|c| c.id.clone()).collect();
+        assert_eq!(ids.len(), MAX_CONNECTIONS, "{ids:?}");
+        assert!(s.connections.iter().all(|c| c.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')));
+        assert_eq!(s.clone().normalized(), s);
+    }
+
+    #[test]
+    fn failover_order_skips_disabled() {
+        let mut a = Connection::new("a", ProviderKind::Gemini);
+        a.enabled = false;
+        let b = Connection::new("b", ProviderKind::Deepl);
+        let s = Settings { connections: vec![a, b], ..Default::default() }.normalized();
+        assert_eq!(s.primary_connection().map(|c| c.id.as_str()), Some("b"));
+        assert_eq!(s.active_connections().count(), 1);
+    }
+
+    #[test]
+    fn local_gateway_over_http_needs_no_key() {
+        for ok in ["http://localhost:20128/v1", "http://127.0.0.1:8080/v1", "http://[::1]:20128/v1", "http://LOCALHOST/v1"] {
+            assert!(is_loopback_http(ok), "{ok}");
+        }
+        for bad in [
+            "https://localhost/v1",
+            "http://localhost.evil.com/v1",
+            "http://192.168.1.5:20128/v1",
+            "http://user@localhost/v1",
+            "http://localhost:abc/v1",
+            "http://127.0.0.1.nip.io/v1",
+        ] {
+            assert!(!is_loopback_http(bad), "{bad}");
+        }
+        let mut c = Connection::new("omni", ProviderKind::OpenaiCompatible);
+        c.endpoint = "http://localhost:20128/v1".into();
+        assert!(!c.needs_key());
+        c.endpoint = "https://openrouter.ai/api/v1".into();
+        assert!(c.needs_key());
     }
 
     #[test]
@@ -250,10 +480,7 @@ mod tests {
             double_copy_window_ms: 1,
             target_lang: Lang::Vi, // same as native => fixed
             hotkey_quick_input: "T".into(),
-            provider_models: ProviderModels {
-                gemini_model: "../../evil?x=1".into(),
-                ..Default::default()
-            },
+            connections: vec![Connection { model: "../../evil?x=1".into(), ..Default::default() }],
             ..Default::default()
         }
         .normalized();
@@ -263,7 +490,7 @@ mod tests {
         assert_eq!(s.double_copy_window_ms, 250);
         assert_ne!(s.target_lang, Lang::Vi);
         assert_eq!(s.hotkey_quick_input, "Ctrl+Alt+T");
-        assert_eq!(s.provider_models.gemini_model, "evilx1");
+        assert_eq!(s.connections[0].model, "evilx1");
         assert_eq!(s.clone().normalized(), s);
     }
 
@@ -277,15 +504,22 @@ mod tests {
             // Review round 2: the whole URL must be replaced, never stripped char by char.
             "https://user:SECRET@evil.example/v1?key=SECRET",
         ] {
-            let mut s = Settings::default();
-            s.provider_models.openai_endpoint = bad.into();
-            let s = s.normalized();
-            assert_eq!(s.provider_models.openai_endpoint, DEFAULT_OPENAI_ENDPOINT, "{bad}");
+            let mut c = Connection::new("o", ProviderKind::OpenaiCompatible);
+            c.endpoint = bad.into();
+            let s = Settings { connections: vec![c], ..Default::default() }.normalized();
+            assert_eq!(s.connections[0].endpoint, DEFAULT_OPENAI_ENDPOINT, "{bad}");
             let json = serde_json::to_string(&s).unwrap();
             assert!(!json.contains("SECRET") && !json.contains("evil"), "{bad}");
         }
-        let mut s = Settings::default();
-        s.provider_models.openai_endpoint = "https://openrouter.ai/api/v1".into();
-        assert_eq!(s.normalized().provider_models.openai_endpoint, "https://openrouter.ai/api/v1");
+        // Also in a legacy file being migrated.
+        let s: Settings = serde_json::from_str(
+            r#"{"active_provider":"openai_compatible","provider_models":{"openai_endpoint":"https://u:SECRET@x/v1"}}"#,
+        )
+        .unwrap();
+        assert!(!serde_json::to_string(&s.normalized()).unwrap().contains("SECRET"));
+        let mut c = Connection::new("o", ProviderKind::OpenaiCompatible);
+        c.endpoint = "https://openrouter.ai/api/v1".into();
+        let s = Settings { connections: vec![c], ..Default::default() }.normalized();
+        assert_eq!(s.connections[0].endpoint, "https://openrouter.ai/api/v1");
     }
 }

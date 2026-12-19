@@ -1,6 +1,6 @@
 //! Generic OpenAI-compatible `/chat/completions` adapter (BYOK, HTTPS enforced).
 
-use super::http::{map_reqwest_error, read_json, validate_https_endpoint};
+use super::http::{map_reqwest_error, read_json, validate_endpoint};
 use super::prompt::{system_prompt, wrap_source};
 use super::{BoxFuture, TranslationError, TranslationProvider, TranslationRequest, TranslationResponse};
 use reqwest::{Client, Url};
@@ -21,7 +21,7 @@ impl OpenAiCompatProvider {
         endpoint: &str,
         model: &str,
     ) -> Result<Self, TranslationError> {
-        let base = validate_https_endpoint(endpoint)?;
+        let base = validate_endpoint(endpoint)?;
         let joined = format!("{}/chat/completions", base.as_str().trim_end_matches('/'));
         let url = Url::parse(&joined).map_err(|_| TranslationError::InvalidConfig("endpoint_invalid".into()))?;
         let model = model.trim();
@@ -82,10 +82,12 @@ impl TranslationProvider for OpenAiCompatProvider {
         req: &'a TranslationRequest,
     ) -> BoxFuture<'a, Result<TranslationResponse, TranslationError>> {
         Box::pin(async move {
-            let resp = self
-                .client
-                .post(self.url.clone())
-                .bearer_auth(self.api_key.as_str())
+            let mut post = self.client.post(self.url.clone());
+            // A gateway on this PC may run without a key.
+            if !self.api_key.is_empty() {
+                post = post.bearer_auth(self.api_key.as_str());
+            }
+            let resp = post
                 .json(&build_body(&self.model, req))
                 .send()
                 .await
@@ -111,6 +113,9 @@ mod tests {
         let p = OpenAiCompatProvider::new(c.clone(), k(), "https://api.openai.com/v1/", "m").unwrap();
         assert_eq!(p.url().as_str(), "https://api.openai.com/v1/chat/completions");
         assert!(OpenAiCompatProvider::new(c.clone(), k(), "http://x.com/v1", "m").is_err());
+        let local = OpenAiCompatProvider::new(c.clone(), Zeroizing::new(String::new()), "http://localhost:20128/v1", "auto")
+            .unwrap();
+        assert_eq!(local.url().as_str(), "http://localhost:20128/v1/chat/completions");
         assert_eq!(
             OpenAiCompatProvider::new(c, k(), "https://x.com/v1", " ").err(),
             Some(TranslationError::InvalidConfig("model_missing".into()))

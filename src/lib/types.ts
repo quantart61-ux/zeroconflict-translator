@@ -9,10 +9,35 @@ export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-rig
 export type ProviderKind = "gemini" | "openai_compatible" | "google_cloud" | "deepl" | "mock";
 export const PROVIDERS: ProviderKind[] = ["gemini", "openai_compatible", "google_cloud", "deepl", "mock"];
 
-export interface ProviderModels {
-  gemini_model: string;
-  openai_endpoint: string;
-  openai_model: string;
+/** Up to 5 API connections, tried in order (mirrors `MAX_CONNECTIONS`). */
+export const MAX_CONNECTIONS = 5;
+
+/** One API connection. Its key lives in the DPAPI store under `id`, never here. */
+export interface Connection {
+  id: string;
+  kind: ProviderKind;
+  label: string;
+  model: string;
+  endpoint: string;
+  enabled: boolean;
+  /** Lines per day the key allows; 0 = unknown / unlimited. */
+  daily_limit: number;
+}
+
+export interface UsageView {
+  used: number;
+  remaining: number | null;
+  limit: number;
+  /** Next daily refill (UTC ms). */
+  resetsAtMs: number;
+}
+
+export interface ConnectionState {
+  hasKey: boolean;
+  /** Works without a key (gateway on this PC). */
+  keyOptional: boolean;
+  health: HealthStatus;
+  usage: UsageView;
 }
 
 export interface Settings {
@@ -31,8 +56,7 @@ export interface Settings {
   toast_max_chars: number;
   strip_chat_prefix: boolean;
   auto_paste_enabled: boolean;
-  active_provider: ProviderKind;
-  provider_models: ProviderModels;
+  connections: Connection[];
   disclaimer_accepted: boolean;
   launch_at_startup: boolean;
 }
@@ -51,7 +75,8 @@ export interface HealthStatus {
 
 export interface SettingsView {
   settings: Settings;
-  keyStatus: Record<string, boolean>;
+  /** Live state by connection id. */
+  connections: Record<string, ConnectionState>;
   paused: boolean;
   version: string;
   hotkeys: HotkeyReport;

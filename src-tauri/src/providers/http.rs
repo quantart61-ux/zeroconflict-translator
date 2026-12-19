@@ -20,6 +20,22 @@ pub fn build_client() -> Result<Client, TranslationError> {
         .map_err(|_| TranslationError::ProviderError("client_init".into()))
 }
 
+/// Client for an AI gateway running on this PC (OmniRoute, LiteLLM, ...) over plain
+/// `http://localhost`. Used only after `validate_endpoint` confirmed a loopback
+/// host; no redirects, so traffic can never be bounced off the machine.
+pub fn build_local_client() -> Result<Client, TranslationError> {
+    Client::builder()
+        .timeout(Duration::from_millis(super::DEFAULT_TIMEOUT_MS))
+        // A server on this PC accepts in milliseconds; when it is not running,
+        // Windows retries a refused connection for seconds. Give up early.
+        .connect_timeout(Duration::from_millis(700))
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .user_agent(concat!("ZeroConflictTranslator/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|_| TranslationError::ProviderError("client_init".into()))
+}
+
 /// Fixed API origin to pre-connect for a provider (no key, no body).
 pub fn warm_up_origin(provider_id: &str) -> Option<&'static str> {
     match provider_id {
@@ -37,9 +53,12 @@ pub async fn warm_up(client: Client, origin: &'static str) {
 
 /// Map transport errors without leaking URLs (which never contain keys anyway).
 pub fn map_reqwest_error(e: &reqwest::Error) -> TranslationError {
-    if e.is_timeout() {
+    // A connect timeout is "can't reach the server", not "server too slow".
+    if e.is_connect() {
+        TranslationError::NetworkError
+    } else if e.is_timeout() {
         TranslationError::Timeout
-    } else if e.is_connect() || e.is_request() {
+    } else if e.is_request() {
         TranslationError::NetworkError
     } else if e.is_decode() || e.is_body() {
         TranslationError::ProviderError("bad_response".into())
@@ -67,11 +86,20 @@ pub async fn read_json(resp: Response) -> Result<serde_json::Value, TranslationE
     serde_json::from_slice(&body).map_err(|_| TranslationError::ProviderError("bad_json".into()))
 }
 
-/// Validate a user-supplied endpoint: HTTPS, has host, no embedded credentials.
-pub fn validate_https_endpoint(raw: &str) -> Result<Url, TranslationError> {
+/// `http://` to this PC only: localhost, 127.0.0.1 or ::1.
+pub fn is_loopback(url: &Url) -> bool {
+    // The URL parser already lower-cases hosts and normalizes IP literals.
+    matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+/// Validate a user-supplied endpoint: HTTPS (or plain HTTP to a gateway on this
+/// PC), has host, no embedded credentials, no query or fragment.
+pub fn validate_endpoint(raw: &str) -> Result<Url, TranslationError> {
     let url = Url::parse(raw.trim()).map_err(|_| TranslationError::InvalidConfig("endpoint_invalid".into()))?;
-    if url.scheme() != "https" {
-        return Err(TranslationError::InvalidConfig("endpoint_not_https".into()));
+    match url.scheme() {
+        "https" => {}
+        "http" if is_loopback(&url) => {}
+        _ => return Err(TranslationError::InvalidConfig("endpoint_not_https".into())),
     }
     if url.host_str().is_none_or(str::is_empty) {
         return Err(TranslationError::InvalidConfig("endpoint_invalid".into()));
@@ -91,20 +119,36 @@ mod tests {
 
     #[test]
     fn endpoint_validation() {
-        assert!(validate_https_endpoint("https://api.openai.com/v1").is_ok());
-        assert!(validate_https_endpoint("https://openrouter.ai/api/v1/").is_ok());
+        assert!(validate_endpoint("https://api.openai.com/v1").is_ok());
+        assert!(validate_endpoint("https://openrouter.ai/api/v1/").is_ok());
         assert_eq!(
-            validate_https_endpoint("http://api.openai.com/v1").unwrap_err(),
+            validate_endpoint("http://api.openai.com/v1").unwrap_err(),
             TranslationError::InvalidConfig("endpoint_not_https".into())
         );
-        assert!(validate_https_endpoint("https://user:pass@host/v1").is_err());
-        assert!(validate_https_endpoint("https://host/v1?key=abc").is_err());
-        assert!(validate_https_endpoint("not a url").is_err());
-        assert!(validate_https_endpoint("file:///c:/x").is_err());
+        assert!(validate_endpoint("https://user:pass@host/v1").is_err());
+        assert!(validate_endpoint("https://host/v1?key=abc").is_err());
+        assert!(validate_endpoint("not a url").is_err());
+        assert!(validate_endpoint("file:///c:/x").is_err());
     }
 
     #[test]
-    fn client_builds() {
+    fn plain_http_only_to_this_pc() {
+        for ok in ["http://localhost:20128/v1", "http://127.0.0.1:20128/v1", "http://[::1]:20128/v1"] {
+            assert!(validate_endpoint(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://192.168.1.10:20128/v1",
+            "http://localhost.evil.com/v1",
+            "http://127.0.0.2/v1",
+            "http://user:pw@localhost:20128/v1",
+        ] {
+            assert!(validate_endpoint(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn clients_build() {
         assert!(build_client().is_ok());
+        assert!(build_local_client().is_ok());
     }
 }

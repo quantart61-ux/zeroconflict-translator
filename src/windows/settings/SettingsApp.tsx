@@ -26,8 +26,9 @@ export function SettingsApp() {
   useEffect(() => {
     if (!view || landed.current) return;
     landed.current = true;
-    const p = view.settings.active_provider;
-    if (p !== "mock" && !view.keyStatus[p]) setPage("provider");
+    const usable = view.settings.connections.some((c) => c.enabled
+      && (c.kind === "mock" || view.connections[c.id]?.hasKey || view.connections[c.id]?.keyOptional));
+    if (!usable) setPage("provider");
   }, [view]);
 
   if (!view) {

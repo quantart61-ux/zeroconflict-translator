@@ -79,6 +79,18 @@ Nguyên tắc: **app không bao giờ được hỏng trong im lặng.** Mỗi k
 | F16 | Cập nhật phiên bản mới | Người dùng phải tự tải lại | Cần tự cập nhật + ký số | ⏳ P1 |
 | F17 | Báo lỗi từ người dùng | Không có cách gửi | Trang "Chẩn đoán" chỉ chứa mã lỗi, không chứa chat, để copy gửi hỗ trợ | ⏳ đợt sau |
 | F18 | Phím tắt được app kia nhả ra sau khi app mình đã mở | Vẫn báo bị chiếm cho tới khi đổi phím hoặc mở lại app | Tự thử đăng ký lại định kỳ | ⏳ đợt sau |
+| F19 | Hết lượt mà không biết dùng được bao lâu | Chỉ biết khi đã hết | Đếm lượt mỗi ngày cho từng kết nối; hiện đã dùng/còn lại/giờ có lượt mới; cảnh báo khi còn ≤ 10 % | ✅ đợt 3 |
+| F20 | Hết lượt thì phải đợi tới hôm sau | Không dịch được | Tối đa 5 kết nối API, tự chuyển sang kết nối tiếp theo; thông báo hết lượt gợi ý thêm key khác | ✅ đợt 3 |
+| F21 | Muốn dùng cổng gộp nhiều nhà cung cấp (OmniRoute) | Chỉ nhận HTTPS | Cho `http://` khi máy chủ là localhost, 127.0.0.1 hoặc ::1, không bắt buộc key | ✅ đợt 3 |
+
+**Kiểm chứng đợt 3** (chạy thật trên bản cài):
+- **Chuyển cài đặt cũ:** key Gemini cũ được nhận ngay, không phải nhập lại.
+- **Cổng local:** dựng một cổng giả kiểu OmniRoute ở `localhost:20128`. Copy câu tiếng Trung thì toast hiện câu trả về từ cổng đó; cổng ghi nhận yêu cầu không kèm key.
+- **Tự chuyển kết nối:** tắt cổng thì câu tiếp theo được dịch bằng Gemini. Cài đặt hiện cảnh báo "Kết nối OmniRoute đang lỗi, đang dịch bằng kết nối dự phòng", và kết nối OmniRoute ghi "Mất kết nối tới máy chủ dịch".
+  - Lần chạy đầu báo nhầm "quá chậm" và mất khoảng 4 s mới chuyển, vì Windows mất ~2 s để báo cổng đóng và app còn thử lại thêm một lần.
+  - Đã sửa: khi có dự phòng thì không thử lại, thời gian chờ kết nối localhost là 700 ms, lỗi kết nối được phân loại trước lỗi quá giờ.
+- **Đếm lượt:** `usage.json` chỉ có `{"day":"2026-12-19","counts":{"gemini":2,"omniroute":2}}`. Trang cài đặt hiện "Hôm nay đã dùng 0/500 câu, còn 500, lượt mới lúc 15:00".
+- **Chưa kiểm được:** chọn loại kết nối trong ô chọn bằng điều khiển nền (ô không mở qua accessibility). Kết nối thử được thêm bằng cách sửa file cài đặt. Người dùng bấm chuột thật thì không bị ảnh hưởng, nhưng nên kiểm lại bằng tay.
 
 **Kiểm chứng đợt này:**
 - **Test tự động:** 109/109 test (thêm test cho thời gian chờ, quota theo ngày, thử lại 1 lần, bộ theo dõi sức khỏe, màu icon), clippy sạch, build bộ cài sạch.

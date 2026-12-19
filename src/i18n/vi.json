@@ -31,14 +31,15 @@
     "history": "Lịch sử gần đây",
     "historyEmpty": "(Trống)",
     "settings": "Mở Cài đặt",
-    "quit": "Thoát"
+    "quit": "Thoát",
+    "leftToday": "Còn {left}/{limit} lượt hôm nay"
   },
   "errors": {
     "missing_api_key": "Chưa có key dịch. Mở Cài đặt → Dịch & API → Lấy key miễn phí.",
     "invalid_api_key": "Key không hợp lệ hoặc đã bị xóa/thu hồi. Tạo key mới rồi dán lại trong Cài đặt → Dịch & API.",
     "rate_limited": "Tạm hết lượt dịch (key miễn phí cho khoảng 15 câu/phút). Đợi 1 phút rồi thử lại.",
     "rate_limited_wait": "Tạm hết lượt dịch. Tự dùng lại được sau {secs} giây.",
-    "quota_exhausted": "Key đã hết lượt dịch của hôm nay (key Gemini miễn phí khoảng 500 câu/ngày). Mai dùng tiếp, hoặc bật thanh toán cho key trong Google AI Studio.",
+    "quota_exhausted": "Key đã hết lượt dịch hôm nay. Thêm kết nối với key khác trong Cài đặt → Dịch & API để dùng tiếp ngay.",
     "open_failed": "Không mở được trình duyệt. Hãy tự mở trang lấy key.",
     "timeout": "Dịch quá 5 giây. Kiểm tra mạng, hoặc dùng model gemini-flash-lite-latest.",
     "network_error": "Mất kết nối mạng.",
@@ -57,11 +58,12 @@
     "stale": "Yêu cầu cũ đã bị bỏ qua.",
     "unknown": "Đã xảy ra lỗi. Thử lại.",
     "config": {
-      "endpoint_not_https": "Endpoint phải dùng https://.",
+      "endpoint_not_https": "Endpoint phải dùng https:// (riêng cổng chạy trên chính máy này được dùng http://localhost).",
       "endpoint_invalid": "Endpoint không hợp lệ (không được chứa ?, # hoặc ký tự lạ).",
       "endpoint_has_credentials": "Endpoint không được chứa tên đăng nhập hay mật khẩu. Nhập key ở ô API key.",
       "model_missing": "Chưa nhập tên model.",
-      "model_or_endpoint_not_found": "Không tìm thấy model hoặc endpoint. Kiểm tra lại tên model."
+      "model_or_endpoint_not_found": "Không tìm thấy model hoặc endpoint. Kiểm tra lại tên model.",
+      "no_connection": "Chưa bật kết nối API nào. Mở Cài đặt → Dịch & API."
     },
     "provider": {
       "blocked": "Máy chủ dịch từ chối nội dung này (bộ lọc an toàn). Thử diễn đạt khác.",
@@ -71,13 +73,14 @@
       "http_500": "Máy chủ dịch đang lỗi. Thử lại sau ít phút.",
       "http_502": "Máy chủ dịch đang lỗi. Thử lại sau ít phút.",
       "http_503": "Máy chủ dịch đang quá tải. Thử lại sau ít phút."
-    }
+    },
+    "quota_exhausted_at": "Key đã hết lượt dịch hôm nay, sẽ có lượt mới lúc {time}. Muốn dùng tiếp ngay: thêm kết nối với key khác trong Cài đặt → Dịch & API."
   },
   "health": {
     "missing_api_key": "Chưa có key dịch, bấm để cài đặt",
     "invalid_api_key": "Key không hợp lệ hoặc đã bị thu hồi",
     "secret_store": "Không đọc được key đã lưu, hãy dán lại",
-    "quota_exhausted": "Key đã hết lượt dịch hôm nay",
+    "quota_exhausted": "Key đã hết lượt hôm nay, thêm key khác để dùng tiếp",
     "rate_limited": "Tạm hết lượt, dùng lại sau {detail} giây",
     "network_error": "Mất kết nối tới máy chủ dịch",
     "timeout": "Máy chủ dịch phản hồi quá chậm",
@@ -86,7 +89,10 @@
     "hotkey_in_use": "Phím tắt đang bị ứng dụng khác dùng, hãy đổi phím",
     "clipboard_unavailable": "Không theo dõi được clipboard, dịch tin đến tạm tắt",
     "slow": "Dịch chậm (trung bình {detail} giây), nên dùng model Flash-Lite",
-    "action": "Mở Cài đặt"
+    "action": "Mở Cài đặt",
+    "quota_low": "Sắp hết lượt: còn {detail} lượt hôm nay",
+    "connection_down": "Kết nối \"{detail}\" đang lỗi, đang dịch bằng kết nối dự phòng",
+    "no_connection": "Chưa bật kết nối API nào"
   },
   "toast": {
     "preview": "Đây là Toast xem trước. Chỉnh góc, độ đục và cỡ chữ trong Cài đặt.",
@@ -156,7 +162,7 @@
     },
     "provider": {
       "sectionProvider": "Nhà cung cấp dịch",
-      "active": "Nhà cung cấp",
+      "active": "Loại kết nối",
       "names": {
         "gemini": "Gemini (khuyên dùng)",
         "openai_compatible": "OpenAI-compatible",
@@ -167,15 +173,15 @@
       "model": "Tên model",
       "geminiModelHint": "Mặc định gemini-flash-lite-latest (nhanh nhất, dưới 1 giây mỗi câu). Model lớn hơn có thể vượt giới hạn 5 giây.",
       "openaiModelHint": "Bắt buộc. Ví dụ tên model của dịch vụ bạn dùng.",
-      "endpoint": "Endpoint (bắt buộc HTTPS)",
-      "endpointHint": "Đường dẫn gốc, app sẽ gọi …/chat/completions.",
+      "endpoint": "Endpoint (HTTPS, hoặc http://localhost)",
+      "endpointHint": "Đường dẫn gốc, app sẽ gọi …/chat/completions. OmniRoute trên máy này: http://localhost:20128/v1",
       "sectionKey": "API key (BYOK)",
       "keyPlaceholder": "Dán API key…",
       "keySaved": "Đã có key, đã mã hóa bằng Windows DPAPI.",
       "keyMissing": "Chưa có key.",
       "saveKey": "Lưu key",
       "clearKey": "Xóa key",
-      "keyHint": "Key được mã hóa bằng Windows DPAPI, chỉ tài khoản Windows của bạn giải mã được. Không bao giờ lưu dạng văn bản thường.",
+      "keyHint": "Mỗi key được mã hóa bằng Windows DPAPI, chỉ tài khoản Windows của bạn giải mã được. Không bao giờ lưu dạng văn bản thường.",
       "mockHint": "Mock chỉ gắn nhãn ngôn ngữ để xem thử luồng hoạt động, không dịch thật.",
       "test": "Kiểm tra kết nối",
       "testOk": "Kết nối OK",
@@ -189,7 +195,36 @@
       "emptyBannerAction": "Nhập key",
       "sectionOutbound": "Gửi tin nhắn",
       "autoPaste": "Tự dán sau khi dịch (Ctrl+V giả lập)",
-      "autoPasteWarn": "Anti-cheat nghiêm ngặt có thể không thích input giả lập. Chỉ bật nếu game cho phép. App không bao giờ tự nhấn Enter."
+      "autoPasteWarn": "Anti-cheat nghiêm ngặt có thể không thích input giả lập. Chỉ bật nếu game cho phép. App không bao giờ tự nhấn Enter.",
+      "omniModelHint": "Bắt buộc. Lấy tên model hoặc tên combo trong trang quản lý của OmniRoute.",
+      "sectionConnections": "Kết nối API",
+      "connectionsDesc": "Tối đa 5 kết nối, dùng theo thứ tự từ trên xuống. Kết nối đầu hết lượt, sai key hoặc lỗi thì app tự chuyển sang kết nối tiếp theo.",
+      "addConnection": "Thêm kết nối",
+      "maxReached": "Đã đủ {n} kết nối. Xóa bớt một kết nối để thêm mới.",
+      "preset": "Loại kết nối muốn thêm",
+      "presets": {
+        "gemini": "Gemini (key miễn phí)",
+        "omniroute": "OmniRoute (chạy trên máy này)",
+        "openrouter": "OpenRouter",
+        "openai": "OpenAI-compatible khác",
+        "deepl": "DeepL",
+        "google_cloud": "Google Cloud Translation",
+        "mock": "Mock (xem thử, không cần key)"
+      },
+      "label": "Tên gợi nhớ",
+      "enabled": "Bật kết nối",
+      "moveUp": "Dùng sớm hơn",
+      "moveDown": "Dùng muộn hơn",
+      "remove": "Xóa kết nối (xóa cả key)",
+      "rolePrimary": "Dùng đầu tiên",
+      "roleBackup": "Dự phòng {n}",
+      "ready": "Sẵn sàng",
+      "disabled": "Đã tắt",
+      "dailyLimit": "Số câu được dịch mỗi ngày",
+      "dailyLimitHint": "Key Gemini miễn phí khoảng 500 câu/ngày. Để 0 nếu key trả phí hoặc không giới hạn. Chỉ dùng để báo còn bao nhiêu lượt.",
+      "usage": "Hôm nay đã dùng {used}/{limit} câu, còn {left}, lượt mới lúc {time}",
+      "usageNoLimit": "Hôm nay đã dùng {used} câu",
+      "keyOptional": "Cổng trên máy này không bắt buộc key (chỉ nhập nếu bạn đã bật API key trong OmniRoute)."
     },
     "security": {
       "sectionPrivacy": "Quyền riêng tư",

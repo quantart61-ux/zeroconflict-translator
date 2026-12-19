@@ -198,6 +198,34 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 - **Không theo dõi được clipboard:** app vẫn chạy (đánh dấu `clipboard_unavailable`), thay vì thoát.
 - **Lỗi khởi tạo** (ví dụ thiếu WebView2): hiện `MessageBoxW` song ngữ vi/en, chỉ kèm tên loại lỗi, rồi thoát.
 
+### Nhiều kết nối API, tự chuyển khi hết lượt, đếm lượt (2026-12-20)
+- **Tối đa 5 kết nối** (`Settings.connections`), dùng theo thứ tự từ trên xuống.
+  - Mỗi kết nối có loại, tên, model, endpoint, bật/tắt và số câu được dịch mỗi ngày.
+  - Key lưu trong DPAPI theo `id` của kết nối.
+  - File cài đặt 0.1.0 (`active_provider` + `provider_models`) tự chuyển thành kết nối #1, giữ `id` = mã provider cũ, nên key đã lưu vẫn dùng được, không phải nhập lại.
+- **Tự chuyển kết nối** (`translate.rs`): khi kết nối trước hết lượt, đang chờ, sai key, thiếu key, mất mạng, quá giờ hoặc lỗi máy chủ, app thử kết nối kế tiếp. Chỉ lỗi "văn bản quá dài" không chuyển.
+  - Tổng thời gian vẫn tối đa 5 s.
+  - Khi còn kết nối dự phòng, kết nối đang thử được tối đa 3,5 s (để lại 1,5 s cho dự phòng) và không thử lại; chuyển sang dự phòng nhanh hơn.
+  - Lỗi báo cho người dùng khi tất cả đều hỏng là lỗi của kết nối #1.
+- **Theo dõi sức khỏe theo từng kết nối:** mỗi kết nối có lỗi và thời gian chờ riêng.
+  - Còn ít nhất một kết nối chạy được: cảnh báo vàng "Kết nối X đang lỗi, đang dịch bằng kết nối dự phòng".
+  - Không kết nối nào chạy được: hiện lỗi của kết nối #1.
+- **Đếm lượt** (`core/usage.rs`, `usage.rs`): đếm số lần dịch thành công của mỗi kết nối trong ngày.
+  - "Ngày" theo giờ Thái Bình Dương (Mỹ), vì quota ngày của Gemini làm mới lúc nửa đêm giờ đó; mùa đông là 15:00 giờ Việt Nam. Có xử lý giờ mùa hè.
+  - Lưu ở `%APPDATA%\ZeroConflictTranslator\usage.json`, chỉ có ngày và số đếm, ghi atomic.
+  - Khi máy chủ báo hết quota ngày, bộ đếm được đặt đầy.
+  - Lưu key mới thì bộ đếm của kết nối đó về 0.
+- **Hiển thị lượt dùng:**
+  - Cài đặt: mỗi kết nối hiện "đã dùng X/Y, còn Z, lượt mới lúc HH:MM" (giờ máy).
+  - Khay: tooltip ghi số lượt còn lại hôm nay của kết nối #1, và cảnh báo khi còn ≤ 10 %.
+  - Toast hết quota: ghi giờ có lượt mới và gợi ý thêm kết nối với key khác.
+  - Giới hạn mỗi ngày do người dùng nhập (mặc định Gemini 500), chỉ để báo, không chặn. Máy chủ vẫn là nơi quyết định.
+- **Cổng chạy trên máy (OmniRoute, LiteLLM…):** endpoint OpenAI-compatible được dùng `http://` nếu máy chủ là `localhost`, `127.0.0.1` hoặc `::1`.
+  - Client riêng: không redirect, không proxy, chờ kết nối tối đa 700 ms.
+  - Key không bắt buộc; nếu không có key thì không gửi header `Authorization`.
+  - Mọi máy chủ khác vẫn bắt buộc HTTPS. Đã test: `http://192.168.x`, `localhost.evil.com`, `127.0.0.2`, `user@localhost` đều bị từ chối.
+- **Xóa kết nối thì xóa luôn key của nó.** Đổi loại kết nối (ví dụ Gemini sang DeepL) cũng xóa key, vì key của dịch vụ này không được gửi sang dịch vụ khác.
+
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).

@@ -6,11 +6,12 @@ use crate::core::double_copy::DoubleCopyDetector;
 use crate::core::health::HealthMonitor;
 use crate::core::history::RamHistory;
 use crate::core::request_seq::RequestSequencer;
-use crate::core::settings::Settings;
+use crate::core::settings::{Connection, Settings};
+use crate::core::usage::UsageCounter;
 use crate::providers::factory::build_provider;
 use crate::providers::{TranslationError, TranslationProvider};
 use crate::security::secret_store::SecretStore;
-use crate::storage::SettingsStore;
+use crate::storage::{SettingsStore, UsageStore};
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
@@ -77,7 +78,11 @@ pub struct AppState {
     pub inbound_seq: RequestSequencer,
     pub outbound_seq: RequestSequencer,
     pub inbound_task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
-    pub provider: Mutex<Option<Arc<dyn TranslationProvider>>>,
+    /// Built providers by connection id.
+    pub providers: Mutex<HashMap<String, Arc<dyn TranslationProvider>>>,
+    /// Requests per connection per quota day (counts only, persisted).
+    pub usage: Mutex<UsageCounter>,
+    pub usage_store: UsageStore,
     pub http: reqwest::Client,
     pub quick_input: Mutex<QuickInputSession>,
     pub hotkeys: Mutex<HashMap<u32, HotkeyAction>>,
@@ -89,6 +94,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(settings: Settings, settings_store: SettingsStore, secrets: SecretStore, http: reqwest::Client) -> Self {
         let window = Duration::from_millis(settings.double_copy_window_ms);
+        let usage_store = UsageStore::new(settings_store.dir().to_path_buf());
         Self {
             settings: RwLock::new(settings),
             settings_store,
@@ -101,7 +107,9 @@ impl AppState {
             inbound_seq: RequestSequencer::default(),
             outbound_seq: RequestSequencer::default(),
             inbound_task: Mutex::new(None),
-            provider: Mutex::new(None),
+            providers: Mutex::new(HashMap::new()),
+            usage: Mutex::new(usage_store.load()),
+            usage_store,
             http,
             quick_input: Mutex::new(QuickInputSession::default()),
             hotkeys: Mutex::new(HashMap::new()),
@@ -115,29 +123,31 @@ impl AppState {
         self.settings.read_safe().clone()
     }
 
-    /// Active provider, built lazily (reads the DPAPI blob once per change).
-    pub fn provider(&self) -> Result<Arc<dyn TranslationProvider>, TranslationError> {
-        let mut slot = self.provider.guard();
-        if let Some(p) = slot.as_ref() {
+    /// Provider of one connection, built lazily (reads the DPAPI blob once per change).
+    pub fn provider_for(&self, conn: &Connection) -> Result<Arc<dyn TranslationProvider>, TranslationError> {
+        if let Some(p) = self.providers.guard().get(&conn.id) {
             return Ok(p.clone());
         }
-        let s = self.settings_snapshot();
-        let key = if s.active_provider.needs_key() {
-            // Unreadable store (I/O, other user's blob, corrupt) is not "no key".
-            self.secrets.get(s.active_provider.id()).map_err(|_| TranslationError::SecretStore)?
+        // Unreadable store (I/O, other user's blob, corrupt) is not "no key".
+        let key = if conn.kind.needs_key() {
+            self.secrets.get(&conn.id).map_err(|_| TranslationError::SecretStore)?
         } else {
             None
         };
-        let p = build_provider(s.active_provider, &s.provider_models, key, self.http.clone())?;
-        *slot = Some(p.clone());
+        let p = build_provider(conn, key, self.http.clone())?;
+        self.providers.guard().insert(conn.id.clone(), p.clone());
         Ok(p)
     }
 
-    /// Call after settings or keys change. Errors and cooldowns of the previous
-    /// key/provider no longer apply.
-    pub fn invalidate_provider(&self) {
-        *self.provider.guard() = None;
-        self.health.guard().clear_errors();
+    /// Call after a connection's key, model or endpoint changed: its old errors
+    /// and cooldowns no longer apply.
+    pub fn invalidate_connection(&self, id: &str) {
+        self.providers.guard().remove(id);
+        self.health.guard().clear_connection(id);
+    }
+
+    pub fn has_key(&self, conn: &Connection) -> bool {
+        !conn.needs_key() || self.secrets.has(&conn.id)
     }
 
     /// Wipe all RAM chat data (cache, history, draft).

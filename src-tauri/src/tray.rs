@@ -44,7 +44,17 @@ fn tooltip(app: &AppHandle, health: &HealthStatus) -> String {
     let status = health_text(s.ui_lang, health)
         .map(|m| format!("⚠ {m}"))
         .unwrap_or_else(|| t(s.ui_lang, if paused { "common.paused" } else { "common.active" }));
-    let text = format!("{} · {} ↔ {} · {}", t(s.ui_lang, "app.name"), s.native_lang.badge(), s.target_lang.badge(), status);
+    let mut text = format!("{} · {} ↔ {} · {}", t(s.ui_lang, "app.name"), s.native_lang.badge(), s.target_lang.badge(), status);
+    // How much of the first connection's daily quota is left.
+    if let Some(c) = s.primary_connection() {
+        let u = crate::usage::view(app, c);
+        if let Some(left) = u.remaining {
+            let line = t(s.ui_lang, "tray.leftToday")
+                .replace("{left}", &left.to_string())
+                .replace("{limit}", &u.limit.to_string());
+            text = format!("{text}\n{line}");
+        }
+    }
     // Windows truncates tray tooltips at 127 characters.
     text.chars().take(127).collect()
 }

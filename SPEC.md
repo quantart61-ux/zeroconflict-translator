@@ -121,12 +121,12 @@ Store ONLY non-sensitive preferences:
 - `hotkey_quick_input` (`"Ctrl+Alt+T"`), `hotkey_toggle_pause` (optional unassigned or `"Ctrl+Alt+P"`)
 - `toast_corner` (`"top-right"`), `toast_opacity` (`0.88`), `toast_font_size` (`15`), `toast_margin_pct` (`3`), `toast_max_chars` (`500`)
 - `strip_chat_prefix` (`true`), `auto_paste_enabled` (`false`)
-- `active_provider` (`"gemini" | "openai_compatible" | "google_cloud" | "deepl" | "mock"`)
-- `provider_models` (non-secret model names & HTTPS endpoint overrides)
+- `connections`: 1–5 API connections tried in order (failover). Each has `id`, `kind` (`"gemini" | "openai_compatible" | "google_cloud" | "deepl" | "mock"`), `label`, `model`, `endpoint` (HTTPS, or `http://` to localhost / 127.0.0.1 / ::1 only), `enabled`, `daily_limit`. (Replaces the 0.1.0 `active_provider` + `provider_models`, which are migrated on load.)
 - `disclaimer_accepted` (`false`)
 - `launch_at_startup` (`false`)
 
-API keys live ONLY in the separate DPAPI-encrypted secret blob (`secrets.bin`).
+API keys live ONLY in the separate DPAPI-encrypted secret blob (`secrets.bin`), one entry per connection `id`.
+`usage.json` holds only per-day request counts per connection id (no text, no keys), so the UI can show "N left today".
 
 ## 8. Unit Tests & Acceptance Criteria
 Required automated unit tests before completion:

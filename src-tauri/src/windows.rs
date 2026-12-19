@@ -207,8 +207,8 @@ pub fn toggle_quick_input(app: &AppHandle) {
 /// Pre-connect to the active provider while the user is still typing.
 fn warm_up_provider(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let id = state.settings_snapshot().active_provider.id();
-    if let Some(origin) = crate::providers::http::warm_up_origin(id) {
+    let Some(kind) = state.settings_snapshot().primary_connection().map(|c| c.kind) else { return };
+    if let Some(origin) = crate::providers::http::warm_up_origin(kind.id()) {
         tauri::async_runtime::spawn(crate::providers::http::warm_up(state.http.clone(), origin));
     }
 }

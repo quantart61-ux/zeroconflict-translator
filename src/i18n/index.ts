@@ -35,6 +35,11 @@ export function errorMessage(t: TFunction, code: string | null | undefined, deta
   const msg = t(`errors.${c}`);
   if (msg === `errors.${c}`) return t("errors.unknown");
   if (c === "rate_limited" && detail && /^\d+$/.test(detail)) return t("errors.rate_limited_wait", { secs: detail });
+  // Detail = next daily refill (UTC ms), shown in the user's local time.
+  if (c === "quota_exhausted" && detail && /^\d{10,}$/.test(detail)) {
+    const time = new Date(Number(detail)).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return t("errors.quota_exhausted_at", { time });
+  }
   if (c === "provider_error") {
     const specific = detail ? t(`errors.provider.${detail}`) : "";
     if (detail && specific !== `errors.provider.${detail}`) return specific;

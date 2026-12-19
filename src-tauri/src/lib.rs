@@ -14,8 +14,10 @@ pub mod providers;
 pub mod security;
 pub mod storage;
 pub mod toast;
+pub mod translate;
 pub mod tray;
 pub mod tray_icon;
+pub mod usage;
 pub mod windows;
 
 use crate::app_state::{AppState, LockExt};
@@ -74,8 +76,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // app is ready to translate. A manual launch (Start menu, desktop icon) always shows
     // Settings, otherwise users see nothing happen and think the app is broken.
     let ready = {
-        let kind = settings.active_provider;
-        settings.disclaimer_accepted && (!kind.needs_key() || app.state::<AppState>().secrets.has(kind.id()))
+        let state = app.state::<AppState>();
+        settings.disclaimer_accepted && settings.active_connections().any(|c| state.has_key(c))
     };
     if !(ready && !hotkey_conflict && launched_by_autostart()) {
         windows::open_settings(&handle);
