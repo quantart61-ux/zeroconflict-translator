@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, PlugZap } from "lucide-react";
+import { Check, ExternalLink, PlugZap } from "lucide-react";
 import { Button } from "../../../components/Button";
 import { Banner, Card, Field } from "../../../components/Card";
 import { Spinner } from "../../../components/Pill";
@@ -13,6 +13,8 @@ import type { PageProps } from "./types";
 
 type Async = { state: "idle" | "loading" | "success" | "error"; text: string };
 const IDLE: Async = { state: "idle", text: "" };
+/** Providers with a fixed official key page (mirrors `platform::key_page`). */
+const KEY_PAGE_PROVIDERS: ProviderKind[] = ["gemini", "deepl", "google_cloud"];
 
 /** Text field that saves on blur / Enter (not on every keystroke). */
 function CommitInput({ value, label, placeholder, onCommit }: {
@@ -53,6 +55,8 @@ export function ProviderPage({ t, view, update, apply }: PageProps) {
       setKeyInput("");
       apply({ ...view, keyStatus: status });
       setKeyOp({ state: "success", text: t("common.saved") });
+      // Confirm right away that the key works, so first-time users don't have to.
+      void runTest();
     } catch (e) {
       const err = asCmdError(e);
       setKeyOp({ state: "error", text: errorMessage(t, err.code, err.detail) });
@@ -82,15 +86,45 @@ export function ProviderPage({ t, view, update, apply }: PageProps) {
     }
   };
 
+  const openKeyPage = async () => {
+    try {
+      await ipc.openKeyPage(p);
+      keyRef.current?.focus();
+    } catch (e) {
+      const err = asCmdError(e);
+      setKeyOp({ state: "error", text: errorMessage(t, err.code, err.detail) });
+    }
+  };
+
+  const hasKeyPage = KEY_PAGE_PROVIDERS.includes(p);
+  const getKeyButton = hasKeyPage && (
+    <Button variant={hasKey ? "outline" : "primary"} icon={<ExternalLink size={16} strokeWidth={1.5} />}
+      onClick={() => void openKeyPage()}>
+      {t(p === "gemini" ? "settings.provider.getKey" : "settings.provider.getKeyPaid")}
+    </Button>
+  );
+
   const providerOpts = PROVIDERS.map((id) => ({ value: id, label: t(`settings.provider.names.${id}`) }));
 
   return (
     <>
       {needsKey && !hasKey && (
-        <Banner action={<Button variant="outline" onClick={() => keyRef.current?.focus()}>
-          {t("settings.provider.emptyBannerAction")}</Button>}>
+        <Banner action={p === "gemini" ? undefined : getKeyButton || (
+          <Button variant="outline" onClick={() => keyRef.current?.focus()}>
+            {t("settings.provider.emptyBannerAction")}</Button>)}>
           {t("settings.provider.emptyBanner")}
         </Banner>
+      )}
+
+      {p === "gemini" && !hasKey && (
+        <Card title={t("settings.provider.guideTitle")}>
+          <ol className="guide-list">
+            <li>{t("settings.provider.guide1")}</li>
+            <li>{t("settings.provider.guide2")}</li>
+            <li>{t("settings.provider.guide3")}</li>
+          </ol>
+          <div className="key-row">{getKeyButton}</div>
+        </Card>
       )}
 
       <Card title={t("settings.provider.sectionProvider")}>
@@ -137,6 +171,7 @@ export function ProviderPage({ t, view, update, apply }: PageProps) {
               {keyOp.state === "loading" ? <Spinner /> : t("settings.provider.saveKey")}
             </Button>
             {hasKey && <Button variant="danger" onClick={() => void clearKey()}>{t("settings.provider.clearKey")}</Button>}
+            {hasKey && getKeyButton}
           </div>
           {keyOp.state === "error" && <div className="status-line status-line--error">{keyOp.text}</div>}
           {keyOp.state === "success" && <div className="status-line status-line--success">{keyOp.text}</div>}

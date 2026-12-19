@@ -200,7 +200,17 @@ pub fn toggle_quick_input(app: &AppHandle) {
         // wry: MoveFocus + SetFocus only (no SendInput).
         let _ = AsRef::<tauri::Webview>::as_ref(&w).set_focus();
         let _ = app2.emit_to(QUICK_INPUT, "quick-input:open", quick_input_payload(&app2));
+        warm_up_provider(&app2);
     });
+}
+
+/// Pre-connect to the active provider while the user is still typing.
+fn warm_up_provider(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let id = state.settings_snapshot().active_provider.id();
+    if let Some(origin) = crate::providers::http::warm_up_origin(id) {
+        tauri::async_runtime::spawn(crate::providers::http::warm_up(state.http.clone(), origin));
+    }
 }
 
 /// Hide the bar; optionally restore focus to the saved window and auto-paste.

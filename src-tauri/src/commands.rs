@@ -258,6 +258,18 @@ pub fn clear_api_key(app: AppHandle, window: WebviewWindow, provider: String) ->
     Ok(key_status(&state))
 }
 
+/// Open the provider's official key page (fixed allow-list in `platform::key_page`).
+#[tauri::command]
+pub fn open_key_page(window: WebviewWindow, provider: String) -> CmdResult<()> {
+    ensure(&window, SETTINGS)?;
+    let kind = keyed_provider(&provider)?;
+    if crate::platform::key_page::open_key_page(kind.id()) {
+        Ok(())
+    } else {
+        Err(OutboundError::new("open_failed"))
+    }
+}
+
 /// Translate a fixed sample with the active provider (Settings "Test" button).
 #[tauri::command]
 pub async fn test_provider(app: AppHandle, window: WebviewWindow) -> CmdResult<String> {

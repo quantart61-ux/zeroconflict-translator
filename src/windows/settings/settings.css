@@ -220,6 +220,13 @@
 }
 
 /* ---------------- Key row / lists ---------------- */
+.guide-list {
+  margin: 0 0 var(--space-3);
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
 .key-row {
   display: flex;
   align-items: center;

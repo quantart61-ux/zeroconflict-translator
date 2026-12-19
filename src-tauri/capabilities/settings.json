@@ -15,6 +15,7 @@
     "allow-preview-toast",
     "allow-accept-disclaimer",
     "allow-set-paused",
-    "allow-clear-ram-data"
+    "allow-clear-ram-data",
+    "allow-open-key-page"
   ]
 }

@@ -20,6 +20,21 @@ pub fn build_client() -> Result<Client, TranslationError> {
         .map_err(|_| TranslationError::ProviderError("client_init".into()))
 }
 
+/// Fixed API origin to pre-connect for a provider (no key, no body).
+pub fn warm_up_origin(provider_id: &str) -> Option<&'static str> {
+    match provider_id {
+        "gemini" => Some("https://generativelanguage.googleapis.com/"),
+        "google_cloud" => Some("https://translation.googleapis.com/"),
+        _ => None,
+    }
+}
+
+/// Open the DNS/TCP/TLS connection ahead of the first translation so it lands in
+/// the client's pool. Sends a bare HEAD without credentials; the result is ignored.
+pub async fn warm_up(client: Client, origin: &'static str) {
+    let _ = client.head(origin).send().await;
+}
+
 /// Map transport errors without leaking URLs (which never contain keys anyway).
 pub fn map_reqwest_error(e: &reqwest::Error) -> TranslationError {
     if e.is_timeout() {

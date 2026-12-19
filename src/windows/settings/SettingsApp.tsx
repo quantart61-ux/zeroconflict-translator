@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Banner } from "../../components/Card";
@@ -20,6 +20,15 @@ export function SettingsApp() {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const t = useMemo(() => makeT(view?.settings.ui_lang ?? "vi"), [view?.settings.ui_lang]);
+
+  // First run: with no key the app cannot translate, so open on the key setup page.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!view || landed.current) return;
+    landed.current = true;
+    const p = view.settings.active_provider;
+    if (p !== "mock" && !view.keyStatus[p]) setPage("provider");
+  }, [view]);
 
   if (!view) {
     return (

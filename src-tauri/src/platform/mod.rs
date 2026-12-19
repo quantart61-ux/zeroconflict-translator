@@ -5,6 +5,8 @@ pub mod clipboard;
 #[cfg(windows)]
 pub mod focus;
 #[cfg(windows)]
+pub mod key_page;
+#[cfg(windows)]
 pub mod monitor;
 #[cfg(windows)]
 pub mod send_input;

@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   HotkeyCheck,
   Lang,
+  ProviderKind,
   QuickInputState,
   Settings,
   SettingsView,
@@ -31,6 +32,7 @@ export const ipc = {
   setApiKey: (provider: string, key: string) => invoke<Record<string, boolean>>("set_api_key", { provider, key }),
   clearApiKey: (provider: string) => invoke<Record<string, boolean>>("clear_api_key", { provider }),
   testProvider: () => invoke<string>("test_provider"),
+  openKeyPage: (provider: ProviderKind) => invoke<void>("open_key_page", { provider }),
   previewToast: () => invoke<void>("preview_toast"),
   acceptDisclaimer: () => invoke<SettingsView>("accept_disclaimer"),
   setPaused: (paused: boolean) => invoke<SettingsView>("set_paused", { paused }),

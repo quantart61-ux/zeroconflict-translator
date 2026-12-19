@@ -20,6 +20,7 @@ fn main() {
             "accept_disclaimer",
             "set_paused",
             "clear_ram_data",
+            "open_key_page",
         ])),
     )
     .expect("failed to run tauri-build");

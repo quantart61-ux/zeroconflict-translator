@@ -44,6 +44,17 @@ Chi tiết từng điểm nằm ở `IMPLEMENTATION_NOTES.md` mục 5. Các nhó
 - Toast và request cũ không ghi đè dữ liệu mới.
 - Lọc bí mật chặt hơn.
 
+### 2.3 Đợt "dễ dùng cho người mới" (2026-12-20)
+
+| # | Vấn đề với người dùng phổ thông | Đã sửa | Kiểm chứng |
+|---|---|---|---|
+| B4 | Mở app từ Start menu không thấy cửa sổ nào (app chạy ngầm ở khay) | Mở tay luôn hiện cửa sổ; chỉ khởi động cùng Windows mới chạy ngầm | Chạy thật: mở với `--autostart` thì không hiện; mở tay thì hiện |
+| B5 | Người mới không biết API key là gì, lấy ở đâu | Lần đầu vào thẳng trang hướng dẫn 3 bước, có nút "Lấy key miễn phí" mở đúng trang Google AI Studio | Chạy thật với máy chưa có key: trang hướng dẫn hiện, nút mở được AI Studio |
+| B6 | Lưu key xong không biết key có dùng được không | Tự kiểm tra kết nối ngay sau khi lưu | Build và typecheck sạch; chưa chạy thật vì mình không được nhập key |
+| B7 | Câu dịch đầu chậm hơn các câu sau | Mở sẵn kết nối khi thanh nhập mở | Build sạch; chưa đo trên thanh nhập vì cần nhấn Enter |
+| B8 | Hết lượt miễn phí chỉ báo chung chung | Báo rõ giới hạn (khoảng 15 câu/phút) và bảo đợi 1 phút | Chuỗi i18n vi/en |
+| — | Chưa có build tự động | CI GitHub Actions: test, clippy, build bộ cài, đính kèm file cài | Chạy trên GitHub sau khi push |
+
 ## 3. Bài học
 
 1. **Test tự động và review không thay được việc chạy thật.** 100 test và 2 vòng review đều pass, nhưng app không dùng được: phím tắt không mở thanh, dịch thì quá giờ. Cài bản thật và bấm thử chỉ mất khoảng 30 phút là lộ ra cả 3 lỗi.

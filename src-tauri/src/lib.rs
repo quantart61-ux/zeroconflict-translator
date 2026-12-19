@@ -25,6 +25,8 @@ use crate::storage::{APP_DIR_NAME, SettingsStore};
 use std::sync::Mutex;
 use tauri::{Manager, RunEvent};
 
+const AUTOSTART_ARG: &str = "--autostart";
+
 /// Keeps the clipboard listener alive for the app's lifetime.
 struct ClipboardSourceHolder(Mutex<Option<ClipboardInputSource>>);
 
@@ -62,11 +64,22 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|e| format!("clipboard listener failed: {e:?}"))?;
     app.manage(ClipboardSourceHolder(Mutex::new(Some(source))));
 
-    // Silent tray start; Settings + Disclaimer only on the very first launch.
-    if !settings.disclaimer_accepted {
+    // Only the Windows login autostart starts silently in the tray, and only once the
+    // app is ready to translate. A manual launch (Start menu, desktop icon) always shows
+    // Settings, otherwise users see nothing happen and think the app is broken.
+    let ready = {
+        let kind = settings.active_provider;
+        settings.disclaimer_accepted && (!kind.needs_key() || app.state::<AppState>().secrets.has(kind.id()))
+    };
+    if !(ready && launched_by_autostart()) {
         windows::open_settings(&handle);
     }
     Ok(())
+}
+
+/// The autostart entry is registered with `--autostart` (see the plugin init below).
+fn launched_by_autostart() -> bool {
+    std::env::args().skip(1).any(|a| a == AUTOSTART_ARG)
 }
 
 pub fn run() {
@@ -82,7 +95,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec!["--autostart"]),
+            Some(vec![AUTOSTART_ARG]),
         ))
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
@@ -103,6 +116,7 @@ pub fn run() {
             commands::accept_disclaimer,
             commands::set_paused,
             commands::clear_ram_data,
+            commands::open_key_page,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build app");

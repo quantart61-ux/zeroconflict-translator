@@ -167,6 +167,18 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 | *Vòng 2:* bị chặn focus có làm mất bản nháp không | **Không**: đường đóng thanh khi bị từ chối không đụng tới `draft` | — |
 | *Chạy thật (bản cài NSIS):* bấm Ctrl+Alt+T không mở được thanh nhập | **Lỗi thật**, gồm 2 nguyên nhân | (1) `SetForegroundWindow` thuần bị khóa foreground từ chối, nên khi thất bại sẽ thử thêm `AttachThreadInput` với luồng đang ở foreground, kích hoạt rồi tách ngay (không phím giả, không chạm vào process khác). (2) `Focused(false)` phát ra cả khi focus chỉ chuyển vào cửa sổ con WebView2, nên trước đây thanh tự đóng ngay sau khi mở. Giờ đợi 120 ms rồi mới đóng nếu foreground thật sự là cửa sổ khác. Đo thực tế: thanh hiện và giữ focus suốt 1,5 s |
 
+### Dễ dùng cho người mới (2026-12-20)
+- **Mở tay luôn hiện cửa sổ.** Chỉ khi Windows tự khởi động app (tham số `--autostart`), và app đã sẵn sàng dịch (đã đồng ý điều khoản, đã có key), thì app mới chạy ngầm ở khay. Trước đây mở từ Start menu không thấy gì xảy ra.
+- **Lần đầu vào thẳng trang "Dịch & API"** khi chưa có key, kèm hướng dẫn lấy key Gemini miễn phí trong 3 bước.
+- **Nút "Lấy key miễn phí"** gọi lệnh `open_key_page(provider)`.
+  - Rust tra URL từ danh sách cố định trong `platform/key_page.rs` (chỉ HTTPS) rồi mở bằng `ShellExecuteW`. Frontend không thể truyền URL tùy ý.
+  - Lệnh này chỉ cấp cho cửa sổ Settings (capability `allow-open-key-page`).
+  - Thêm feature `Win32_UI_Shell` của crate `windows`; không thêm dependency mới.
+- **Lưu key xong tự chạy "Kiểm tra kết nối".**
+- **Mở sẵn kết nối:** khi thanh nhập mở, app gửi một `HEAD` không kèm key tới host của provider, để kết nối TLS nằm sẵn trong pool trước câu dịch đầu.
+- **Thông báo lỗi dễ hiểu hơn:** hết hạn mức (429) nói rõ giới hạn của key miễn phí; quá thời gian chờ gợi ý dùng Flash-Lite.
+- **CI** `.github/workflows/build.yml`: chạy `npm run build`, `cargo test`, clippy `-D warnings`, `tauri build` trên `windows-latest`, rồi đính kèm bộ cài làm artifact. Chỉ dùng action chính chủ của GitHub (`checkout`, `setup-node`, `upload-artifact` v7) và quyền `contents: read`.
+
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).
