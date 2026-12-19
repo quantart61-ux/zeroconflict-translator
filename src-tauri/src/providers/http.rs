@@ -61,7 +61,7 @@ pub async fn read_json(resp: Response) -> Result<serde_json::Value, TranslationE
     }
     if !(200..300).contains(&status) {
         // Only used for classification, never stored or displayed.
-        let hint = String::from_utf8_lossy(&body[..body.len().min(2048)]).to_string();
+        let hint = String::from_utf8_lossy(&body[..body.len().min(8192)]).to_string();
         return Err(map_status(status, &hint));
     }
     serde_json::from_slice(&body).map_err(|_| TranslationError::ProviderError("bad_json".into()))

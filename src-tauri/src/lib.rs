@@ -4,6 +4,7 @@
 pub mod app_state;
 pub mod commands;
 pub mod core;
+pub mod health;
 pub mod hotkeys;
 pub mod i18n;
 pub mod inbound;
@@ -43,8 +44,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     windows::create_overlays(&handle)?;
     tray::create(&handle)?;
 
-    let report = hotkeys::apply(&handle, &settings);
-    *app.state::<AppState>().hotkey_report.guard() = report;
+    // A shortcut taken by another app is flagged in the tray and opens Settings below.
+    let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
 
     // Keep the OS autostart entry in sync with the stored preference.
     {
@@ -65,6 +66,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         app.manage(ClipboardSourceHolder(Mutex::new(Some(source))));
     } else {
         crate::app_state::log_error("clipboard_unavailable", "-");
+        health::set_issue(&handle, "clipboard_unavailable", true);
         app.manage(ClipboardSourceHolder(Mutex::new(None)));
     }
 
@@ -75,7 +77,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let kind = settings.active_provider;
         settings.disclaimer_accepted && (!kind.needs_key() || app.state::<AppState>().secrets.has(kind.id()))
     };
-    if !(ready && launched_by_autostart()) {
+    if !(ready && !hotkey_conflict && launched_by_autostart()) {
         windows::open_settings(&handle);
     }
     Ok(())
@@ -122,8 +124,16 @@ pub fn run() {
             commands::clear_ram_data,
             commands::open_key_page,
         ])
-        .build(tauri::generate_context!())
-        .expect("failed to build app");
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            // Only the error kind, never paths or user data.
+            let kind = format!("{e:?}").split(['(', ' ', '{']).next().unwrap_or("unknown").to_string();
+            platform::dialog::startup_failed(&kind);
+            std::process::exit(1);
+        }
+    };
 
     app.run(|app, event| match event {
         // Closing Settings must not quit: the tray is the app's anchor.

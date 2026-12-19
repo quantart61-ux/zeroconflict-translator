@@ -34,7 +34,12 @@ export function errorMessage(t: TFunction, code: string | null | undefined, deta
   const c = code ?? "unknown";
   const msg = t(`errors.${c}`);
   if (msg === `errors.${c}`) return t("errors.unknown");
-  if (c === "provider_error") return t("errors.provider_error", { code: (detail ?? "unknown").toUpperCase() });
+  if (c === "rate_limited" && detail && /^\d+$/.test(detail)) return t("errors.rate_limited_wait", { secs: detail });
+  if (c === "provider_error") {
+    const specific = detail ? t(`errors.provider.${detail}`) : "";
+    if (detail && specific !== `errors.provider.${detail}`) return specific;
+    return t("errors.provider_error", { code: (detail ?? "unknown").toUpperCase() });
+  }
   if (c === "invalid_config" && detail) {
     // Known detail codes get a precise, fixed message; anything else stays generic.
     const specific = t(`errors.config.${detail}`);

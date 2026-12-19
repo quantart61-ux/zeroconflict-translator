@@ -54,7 +54,11 @@ pub struct TranslationResponse {
 pub enum TranslationError {
     MissingApiKey,
     InvalidApiKey,
-    RateLimited,
+    /// Short-term limit (per minute). Carries the provider's suggested wait in
+    /// whole seconds when it sent one.
+    RateLimited(Option<String>),
+    /// Long-term quota used up (Gemini daily free tier, DeepL monthly characters).
+    QuotaExhausted,
     Timeout,
     NetworkError,
     TextTooLong,
@@ -70,7 +74,8 @@ impl TranslationError {
         match self {
             TranslationError::MissingApiKey => "missing_api_key",
             TranslationError::InvalidApiKey => "invalid_api_key",
-            TranslationError::RateLimited => "rate_limited",
+            TranslationError::RateLimited(_) => "rate_limited",
+            TranslationError::QuotaExhausted => "quota_exhausted",
             TranslationError::Timeout => "timeout",
             TranslationError::NetworkError => "network_error",
             TranslationError::TextTooLong => "text_too_long",
@@ -84,10 +89,25 @@ impl TranslationError {
     pub fn detail(&self) -> Option<&str> {
         match self {
             TranslationError::InvalidConfig(c) | TranslationError::ProviderError(c) => Some(c),
+            TranslationError::RateLimited(secs) => secs.as_deref(),
             _ => None,
         }
     }
+
+    /// Worth one quick retry: a dropped connection or an overloaded server.
+    pub fn is_transient(&self) -> bool {
+        match self {
+            TranslationError::NetworkError => true,
+            TranslationError::ProviderError(c) => matches!(c.as_str(), "http_500" | "http_502" | "http_503"),
+            _ => false,
+        }
+    }
 }
+
+/// Pause before the single retry of a transient failure.
+const RETRY_PAUSE: Duration = Duration::from_millis(250);
+/// Only retry if at least this much of the time budget is left.
+const MIN_RETRY_BUDGET: Duration = Duration::from_millis(1500);
 
 pub trait TranslationProvider: Send + Sync {
     fn id(&self) -> &'static str;
@@ -102,7 +122,9 @@ pub trait TranslationProvider: Send + Sync {
     ) -> BoxFuture<'a, Result<TranslationResponse, TranslationError>>;
 }
 
-/// Run a provider with the mandatory guards: length cap + hard timeout.
+/// Run a provider with the mandatory guards: length cap + hard timeout. A transient
+/// failure (dropped connection, overloaded server) is retried once if the same
+/// overall time budget still allows it; the total never exceeds the timeout.
 pub async fn execute(
     provider: &dyn TranslationProvider,
     req: &TranslationRequest,
@@ -110,7 +132,26 @@ pub async fn execute(
     if req.text.chars().count() > MAX_TEXT_CHARS {
         return Err(TranslationError::TextTooLong);
     }
-    let timeout = Duration::from_millis(req.timeout_ms.clamp(500, DEFAULT_TIMEOUT_MS));
+    let budget = Duration::from_millis(req.timeout_ms.clamp(500, DEFAULT_TIMEOUT_MS));
+    let deadline = tokio::time::Instant::now() + budget;
+    match attempt(provider, req, budget).await {
+        Err(e) if e.is_transient() => {
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if left < MIN_RETRY_BUDGET {
+                return Err(e);
+            }
+            tokio::time::sleep(RETRY_PAUSE).await;
+            attempt(provider, req, left - RETRY_PAUSE).await
+        }
+        other => other,
+    }
+}
+
+async fn attempt(
+    provider: &dyn TranslationProvider,
+    req: &TranslationRequest,
+    timeout: Duration,
+) -> Result<TranslationResponse, TranslationError> {
     match tokio::time::timeout(timeout, provider.translate(req)).await {
         Ok(Ok(mut resp)) => {
             resp.translated_text = if provider.is_llm() {
@@ -214,7 +255,42 @@ mod tests {
         assert_eq!(TranslationError::SecretStore.code(), "secret_store");
         assert_eq!(TranslationError::MissingApiKey.code(), "missing_api_key");
         assert_eq!(TranslationError::ProviderError("http_500".into()).detail(), Some("http_500"));
-        let v = serde_json::to_value(TranslationError::RateLimited).unwrap();
+        let v = serde_json::to_value(TranslationError::RateLimited(None)).unwrap();
         assert_eq!(v["kind"], "rate_limited");
+        assert_eq!(TranslationError::RateLimited(Some("42".into())).detail(), Some("42"));
+        assert_eq!(TranslationError::QuotaExhausted.code(), "quota_exhausted");
+    }
+
+    /// Fails with `first` on the first call, then succeeds.
+    struct Flaky(std::sync::atomic::AtomicU32, TranslationError);
+    impl TranslationProvider for Flaky {
+        fn id(&self) -> &'static str {
+            "flaky"
+        }
+        fn translate<'a>(
+            &'a self,
+            _req: &'a TranslationRequest,
+        ) -> BoxFuture<'a, Result<TranslationResponse, TranslationError>> {
+            Box::pin(async move {
+                if self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    return Err(self.1.clone());
+                }
+                Ok(TranslationResponse { translated_text: "ok".into(), detected_source: None, provider_id: "flaky".into() })
+            })
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn retries_transient_failures_once() {
+        let p = Flaky(Default::default(), TranslationError::ProviderError("http_503".into()));
+        assert_eq!(execute(&p, &req("x y", 5000)).await.unwrap().translated_text, "ok");
+        assert_eq!(p.0.load(std::sync::atomic::Ordering::SeqCst), 2);
+        // Not transient: no retry, error surfaces immediately.
+        let p = Flaky(Default::default(), TranslationError::InvalidApiKey);
+        assert_eq!(execute(&p, &req("x y", 5000)).await, Err(TranslationError::InvalidApiKey));
+        assert_eq!(p.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Not enough budget left for a retry.
+        let p = Flaky(Default::default(), TranslationError::NetworkError);
+        assert_eq!(execute(&p, &req("x y", 1000)).await, Err(TranslationError::NetworkError));
     }
 }

@@ -10,9 +10,9 @@ use crate::core::pipeline::prepare_inbound;
 use crate::core::router::Direction;
 use crate::core::settings::TriggerMode;
 use crate::providers::{DEFAULT_TIMEOUT_MS, TranslationRequest, execute};
-use crate::{toast, tray};
+use crate::{health, toast, tray};
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// Same language group (both Chinese scripts count as one, like the router does).
@@ -78,10 +78,11 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
     let app2 = app.clone();
     let task = tauri::async_runtime::spawn(async move {
         let state = app2.state::<AppState>();
-        let provider = match state.provider() {
+        let provider = match health::check_cooldown(&app2).and_then(|()| state.provider()) {
             Ok(p) => p,
             Err(e) => {
                 log_error(e.code(), s.active_provider.id());
+                health::record(&app2, Err(&e));
                 if state.inbound_seq.is_latest(id) {
                     toast::show_error(&app2, &source_badge, target.badge(), e.code(), e.detail(), s.active_provider.id());
                 }
@@ -95,7 +96,9 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
             game_tone: true,
             timeout_ms: DEFAULT_TIMEOUT_MS,
         };
+        let started = Instant::now();
         let result = execute(provider.as_ref(), &req).await;
+        health::record(&app2, result.as_ref().map(|_| started.elapsed()));
         if !state.inbound_seq.is_latest(id) {
             return; // a newer inbound request superseded this one
         }

@@ -42,12 +42,20 @@ export interface HotkeyReport {
   togglePause: string | null;
 }
 
+/** Service status shown in the tray and Settings (`health.*` i18n codes). */
+export interface HealthStatus {
+  level: "ok" | "warning" | "error";
+  code: string | null;
+  detail: string | null;
+}
+
 export interface SettingsView {
   settings: Settings;
   keyStatus: Record<string, boolean>;
   paused: boolean;
   version: string;
   hotkeys: HotkeyReport;
+  health: HealthStatus;
 }
 
 export interface HotkeyCheck {

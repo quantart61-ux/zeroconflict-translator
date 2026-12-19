@@ -7,7 +7,7 @@ use crate::core::pipeline::prepare_outbound;
 use crate::core::router::{Direction, target_cycle};
 use crate::platform::clipboard;
 use crate::providers::{DEFAULT_TIMEOUT_MS, TranslationRequest, execute};
-use crate::tray;
+use crate::{health, tray};
 use serde::Serialize;
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
@@ -68,8 +68,9 @@ pub async fn submit(app: &AppHandle, text: &str, target: Lang) -> Result<SubmitR
     let translated = if let Some(hit) = cached {
         hit.translated.clone()
     } else {
-        let provider = state.provider().map_err(|e| {
+        let provider = health::check_cooldown(app).and_then(|()| state.provider()).map_err(|e| {
             log_error(e.code(), s.active_provider.id());
+            health::record(app, Err(&e));
             OutboundError { code: e.code().into(), detail: e.detail().map(str::to_string) }
         })?;
         let req = TranslationRequest {
@@ -79,7 +80,10 @@ pub async fn submit(app: &AppHandle, text: &str, target: Lang) -> Result<SubmitR
             game_tone: true,
             timeout_ms: DEFAULT_TIMEOUT_MS,
         };
-        let resp = execute(provider.as_ref(), &req).await.map_err(|e| {
+        let started = Instant::now();
+        let result = execute(provider.as_ref(), &req).await;
+        health::record(app, result.as_ref().map(|_| started.elapsed()));
+        let resp = result.map_err(|e| {
             log_error(e.code(), provider.id());
             OutboundError { code: e.code().into(), detail: e.detail().map(str::to_string) }
         })?;

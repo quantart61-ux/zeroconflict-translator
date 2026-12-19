@@ -78,6 +78,14 @@ Nguyên tắc: **app không bao giờ được hỏng trong im lặng.** Mỗi k
 | F15 | App khác (Ditto, trình quản lý clipboard) ghi clipboard liên tục | Có thể dịch nhầm | Đã có: chế độ copy 2 lần + bỏ qua định dạng riêng tư | ✅ có sẵn |
 | F16 | Cập nhật phiên bản mới | Người dùng phải tự tải lại | Cần tự cập nhật + ký số | ⏳ P1 |
 | F17 | Báo lỗi từ người dùng | Không có cách gửi | Trang "Chẩn đoán" chỉ chứa mã lỗi, không chứa chat, để copy gửi hỗ trợ | ⏳ đợt sau |
+| F18 | Phím tắt được app kia nhả ra sau khi app mình đã mở | Vẫn báo bị chiếm cho tới khi đổi phím hoặc mở lại app | Tự thử đăng ký lại định kỳ | ⏳ đợt sau |
+
+**Kiểm chứng đợt này:**
+- **Test tự động:** 109/109 test (thêm test cho thời gian chờ, quota theo ngày, thử lại 1 lần, bộ theo dõi sức khỏe, màu icon), clippy sạch, build bộ cài sạch.
+- **Chạy thật trên bản cài:**
+  - Cho một tiến trình khác giữ Ctrl+Alt+T rồi mở app ở chế độ khởi động cùng Windows. Cửa sổ Cài đặt tự hiện kèm cảnh báo "Phím tắt đang bị ứng dụng khác dùng, hãy đổi phím" và nút chuyển tới trang phím tắt.
+  - "Kiểm tra kết nối" vẫn dịch thật OK.
+- **Chưa chạy thật** (cần key hỏng, mạng hỏng hoặc hết lượt thật): đổi màu icon khay, menu khay, chặn gọi API trong lúc chờ. Phần này mới được kiểm bằng unit test.
 
 ## 3. Bài học
 

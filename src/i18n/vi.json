@@ -35,8 +35,10 @@
   },
   "errors": {
     "missing_api_key": "Chưa có key dịch. Mở Cài đặt → Dịch & API → Lấy key miễn phí.",
-    "invalid_api_key": "API key không hợp lệ hoặc không có quyền.",
-    "rate_limited": "Hết lượt dịch miễn phí tạm thời (khoảng 15 câu/phút, 500 câu/ngày với key Gemini miễn phí). Đợi 1 phút rồi thử lại.",
+    "invalid_api_key": "Key không hợp lệ hoặc đã bị xóa/thu hồi. Tạo key mới rồi dán lại trong Cài đặt → Dịch & API.",
+    "rate_limited": "Tạm hết lượt dịch (key miễn phí cho khoảng 15 câu/phút). Đợi 1 phút rồi thử lại.",
+    "rate_limited_wait": "Tạm hết lượt dịch. Tự dùng lại được sau {secs} giây.",
+    "quota_exhausted": "Key đã hết lượt dịch của hôm nay (key Gemini miễn phí khoảng 500 câu/ngày). Mai dùng tiếp, hoặc bật thanh toán cho key trong Google AI Studio.",
     "open_failed": "Không mở được trình duyệt. Hãy tự mở trang lấy key.",
     "timeout": "Dịch quá 5 giây. Kiểm tra mạng, hoặc dùng model gemini-flash-lite-latest.",
     "network_error": "Mất kết nối mạng.",
@@ -48,7 +50,7 @@
     "clipboard_failed": "Không ghi được vào clipboard. Thử lại.",
     "invalid_target": "Ngôn ngữ đích không hợp lệ.",
     "invalid_key": "Key không hợp lệ (8–512 ký tự, không khoảng trắng).",
-    "secret_store": "Không truy cập được kho khóa mã hóa.",
+    "secret_store": "Không đọc được key đã lưu (thường do đổi máy hoặc đổi tài khoản Windows). Dán lại key trong Cài đặt → Dịch & API.",
     "save_failed": "Không lưu được cài đặt.",
     "focus_denied": "Windows không cho thanh nhập lấy bàn phím, nên thanh đã đóng để phím không lọt vào game. Bấm phím tắt lần nữa.",
     "forbidden": "Thao tác không được phép từ cửa sổ này.",
@@ -60,7 +62,31 @@
       "endpoint_has_credentials": "Endpoint không được chứa tên đăng nhập hay mật khẩu. Nhập key ở ô API key.",
       "model_missing": "Chưa nhập tên model.",
       "model_or_endpoint_not_found": "Không tìm thấy model hoặc endpoint. Kiểm tra lại tên model."
+    },
+    "provider": {
+      "blocked": "Máy chủ dịch từ chối nội dung này (bộ lọc an toàn). Thử diễn đạt khác.",
+      "empty_output": "Máy chủ dịch trả về kết quả rỗng. Thử lại.",
+      "no_candidates": "Máy chủ dịch trả về kết quả rỗng. Thử lại.",
+      "max_tokens": "Bản dịch bị cắt giữa chừng. Thử câu ngắn hơn.",
+      "http_500": "Máy chủ dịch đang lỗi. Thử lại sau ít phút.",
+      "http_502": "Máy chủ dịch đang lỗi. Thử lại sau ít phút.",
+      "http_503": "Máy chủ dịch đang quá tải. Thử lại sau ít phút."
     }
+  },
+  "health": {
+    "missing_api_key": "Chưa có key dịch, bấm để cài đặt",
+    "invalid_api_key": "Key không hợp lệ hoặc đã bị thu hồi",
+    "secret_store": "Không đọc được key đã lưu, hãy dán lại",
+    "quota_exhausted": "Key đã hết lượt dịch hôm nay",
+    "rate_limited": "Tạm hết lượt, dùng lại sau {detail} giây",
+    "network_error": "Mất kết nối tới máy chủ dịch",
+    "timeout": "Máy chủ dịch phản hồi quá chậm",
+    "provider_error": "Máy chủ dịch đang gặp lỗi",
+    "invalid_config": "Cấu hình nhà cung cấp chưa đúng",
+    "hotkey_in_use": "Phím tắt đang bị ứng dụng khác dùng, hãy đổi phím",
+    "clipboard_unavailable": "Không theo dõi được clipboard, dịch tin đến tạm tắt",
+    "slow": "Dịch chậm (trung bình {detail} giây), nên dùng model Flash-Lite",
+    "action": "Mở Cài đặt"
   },
   "toast": {
     "preview": "Đây là Toast xem trước. Chỉnh góc, độ đục và cỡ chữ trong Cài đặt.",

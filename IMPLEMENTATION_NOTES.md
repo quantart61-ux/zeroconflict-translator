@@ -179,6 +179,25 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 - **Thông báo lỗi dễ hiểu hơn:** hết hạn mức (429) nói rõ giới hạn của key miễn phí; quá thời gian chờ gợi ý dùng Flash-Lite.
 - **CI** `.github/workflows/build.yml`: chạy `npm run build`, `cargo test`, clippy `-D warnings`, `tauri build` trên `windows-latest`, rồi đính kèm bộ cài làm artifact. Chỉ dùng action chính chủ của GitHub (`checkout`, `setup-node`, `upload-artifact` v7) và quyền `contents: read`.
 
+### Chống hỏng im lặng (2026-12-20)
+- **`core/health.rs`** (logic thuần, có test) gom mọi kết quả gọi provider thành một trạng thái `ok | warning | error` kèm mã `health.*`.
+  - Chỉ lưu mã lỗi, không bao giờ lưu nội dung chat.
+  - Lỗi phía đầu vào (quá dài, nhạy cảm, yêu cầu cũ, không lấy được focus) bị bỏ qua, vì không nói lên việc dịch vụ có hoạt động hay không.
+- **`health.rs`** (lớp app) ghi nhận kết quả của mọi lần dịch: dịch đến, dịch đi và "Kiểm tra kết nối".
+  - Khi trạng thái đổi: vẽ lại icon khay, tooltip và menu khay, đồng thời đẩy sang Cài đặt.
+  - Icon khay: chấm xanh khi ổn, xám khi tạm dừng, vàng khi có cảnh báo, đỏ khi lỗi. Lỗi luôn hiện, kể cả lúc đang tạm dừng.
+- **Hết lượt:**
+  - 429 đọc `retryDelay` của Google (lấy số giây, giới hạn 1–3600).
+  - Nếu quota id chứa `PerDay` thì coi là `quota_exhausted`. DeepL 456 cũng là `quota_exhausted`.
+  - Trong thời gian chờ, app không gọi mạng (mặc định 30 s; hết quota ngày thì 5 phút) và trả lỗi ngay. "Kiểm tra kết nối" bỏ qua thời gian chờ.
+  - Đổi key hoặc provider thì xóa lỗi và thời gian chờ cũ.
+  - Đọc tối đa 8 KB thân phản hồi lỗi để phân loại; không lưu, không hiển thị.
+- **Thử lại 1 lần** với lỗi tạm thời (mất kết nối, HTTP 500/502/503), sau 250 ms, chỉ khi còn ít nhất 1,5 s. Tổng thời gian vẫn không vượt 5 s.
+- **Chậm kéo dài:** nếu trung bình 5 lần gần nhất ≥ 3 s (cần tối thiểu 3 mẫu) thì cảnh báo và gợi ý dùng Flash-Lite.
+- **Phím tắt bị chiếm khi khởi động:** đánh dấu `hotkey_in_use` và luôn mở Cài đặt, kể cả khi khởi động cùng Windows.
+- **Không theo dõi được clipboard:** app vẫn chạy (đánh dấu `clipboard_unavailable`), thay vì thoát.
+- **Lỗi khởi tạo** (ví dụ thiếu WebView2): hiện `MessageBoxW` song ngữ vi/en, chỉ kèm tên loại lỗi, rồi thoát.
+
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).

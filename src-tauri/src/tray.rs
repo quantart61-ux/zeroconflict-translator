@@ -3,9 +3,10 @@
 use crate::app_state::{AppState, LockExt, RwExt};
 use crate::core::lang::Lang;
 use crate::core::router::{Direction, target_cycle};
-use crate::core::settings::TriggerMode;
+use crate::core::health::{HealthStatus, Level};
+use crate::core::settings::{TriggerMode, UiLang};
 use crate::i18n::t;
-use crate::tray_icon;
+use crate::tray_icon::{self, Dot};
 use crate::windows::open_settings;
 use std::sync::atomic::Ordering;
 use tauri::image::Image;
@@ -16,16 +17,36 @@ use tauri::{AppHandle, Manager, Wry};
 pub const TRAY_ID: &str = "main";
 const ICON_SIZE: u32 = 32;
 
-fn icon(active: bool) -> Image<'static> {
-    Image::new_owned(tray_icon::render(ICON_SIZE, active), ICON_SIZE, ICON_SIZE)
+fn icon(dot: Dot) -> Image<'static> {
+    Image::new_owned(tray_icon::render(ICON_SIZE, dot), ICON_SIZE, ICON_SIZE)
 }
 
-fn tooltip(app: &AppHandle) -> String {
+/// Problems win over "paused": a broken key must show even while paused.
+fn dot(app: &AppHandle, health: &HealthStatus) -> Dot {
+    match health.level {
+        Level::Error => Dot::Error,
+        Level::Warning => Dot::Warning,
+        Level::Ok if app.state::<AppState>().paused.load(Ordering::SeqCst) => Dot::Paused,
+        Level::Ok => Dot::Active,
+    }
+}
+
+/// One-line, user-facing description of a health problem (`health.*` in i18n).
+pub fn health_text(ui: UiLang, health: &HealthStatus) -> Option<String> {
+    let code = health.code.as_deref()?;
+    Some(t(ui, &format!("health.{code}")).replace("{detail}", health.detail.as_deref().unwrap_or("")))
+}
+
+fn tooltip(app: &AppHandle, health: &HealthStatus) -> String {
     let state = app.state::<AppState>();
     let s = state.settings_snapshot();
     let paused = state.paused.load(Ordering::SeqCst);
-    let status = t(s.ui_lang, if paused { "common.paused" } else { "common.active" });
-    format!("{} · {} ↔ {} · {}", t(s.ui_lang, "app.name"), s.native_lang.badge(), s.target_lang.badge(), status)
+    let status = health_text(s.ui_lang, health)
+        .map(|m| format!("⚠ {m}"))
+        .unwrap_or_else(|| t(s.ui_lang, if paused { "common.paused" } else { "common.active" }));
+    let text = format!("{} · {} ↔ {} · {}", t(s.ui_lang, "app.name"), s.native_lang.badge(), s.target_lang.badge(), status);
+    // Windows truncates tray tooltips at 127 characters.
+    text.chars().take(127).collect()
 }
 
 fn preview(text: &str, max: usize) -> String {
@@ -37,7 +58,7 @@ fn preview(text: &str, max: usize) -> String {
     }
 }
 
-fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+fn build_menu(app: &AppHandle, health: &HealthStatus) -> tauri::Result<Menu<Wry>> {
     let state = app.state::<AppState>();
     let s = state.settings_snapshot();
     let ui = s.ui_lang;
@@ -98,18 +119,38 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
 
-    Menu::with_items(
-        app,
-        &[&target_menu, &sep1, &pause, &single, &history_menu, &sep2, &settings, &quit],
-    )
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = Vec::new();
+    // A problem is the first thing in the menu; clicking it opens Settings.
+    let problem = match health_text(ui, health) {
+        Some(msg) => Some((
+            MenuItem::with_id(app, "health", format!("⚠ {msg}"), true, None::<&str>)?,
+            PredefinedMenuItem::separator(app)?,
+        )),
+        None => None,
+    };
+    if let Some((item, sep)) = &problem {
+        items.push(item);
+        items.push(sep);
+    }
+    items.extend([
+        &target_menu as &dyn tauri::menu::IsMenuItem<Wry>,
+        &sep1,
+        &pause,
+        &single,
+        &history_menu,
+        &sep2,
+        &settings,
+        &quit,
+    ]);
+    Menu::with_items(app, &items)
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let active = !app.state::<AppState>().paused.load(Ordering::SeqCst);
+    let health = crate::health::status(app);
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon(active))
-        .tooltip(tooltip(app))
-        .menu(&build_menu(app)?)
+        .icon(icon(dot(app, &health)))
+        .tooltip(tooltip(app, &health))
+        .menu(&build_menu(app, &health)?)
         .show_menu_on_left_click(false)
         .on_menu_event(handle_menu)
         .on_tray_icon_event(|tray, ev| {
@@ -124,12 +165,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 /// Rebuild menu/icon/tooltip after any state change.
 pub fn refresh(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
-    let active = !app.state::<AppState>().paused.load(Ordering::SeqCst);
-    if let Ok(menu) = build_menu(app) {
+    let health = crate::health::status(app);
+    if let Ok(menu) = build_menu(app, &health) {
         let _ = tray.set_menu(Some(menu));
     }
-    let _ = tray.set_icon(Some(icon(active)));
-    let _ = tray.set_tooltip(Some(tooltip(app)));
+    let _ = tray.set_icon(Some(icon(dot(app, &health))));
+    let _ = tray.set_tooltip(Some(tooltip(app, &health)));
 }
 
 pub fn toggle_pause(app: &AppHandle) {
@@ -186,7 +227,7 @@ fn handle_menu(app: &AppHandle, ev: MenuEvent) {
             refresh(app);
             crate::commands::notify_settings_changed(app);
         }
-        "open_settings" => open_settings(app),
+        "open_settings" | "health" => open_settings(app),
         "quit" => app.exit(0),
         other => {
             if let Some(code) = other.strip_prefix("target:") {

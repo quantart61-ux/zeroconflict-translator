@@ -72,7 +72,11 @@ pub fn clean_output(raw: &str) -> String {
 pub fn map_status(status: u16, body_hint: &str) -> TranslationError {
     match status {
         401 | 403 => TranslationError::InvalidApiKey,
-        429 | 456 => TranslationError::RateLimited,
+        // DeepL 456 = monthly character quota used up.
+        456 => TranslationError::QuotaExhausted,
+        // Gemini names a per-day quota id ("...PerDay...") when the daily free limit is hit.
+        429 if body_hint.contains("PerDay") => TranslationError::QuotaExhausted,
+        429 => TranslationError::RateLimited(retry_delay_secs(body_hint).map(|s| s.to_string())),
         400 if body_hint.contains("API_KEY_INVALID") || body_hint.contains("API key not valid") => {
             TranslationError::InvalidApiKey
         }
@@ -82,9 +86,36 @@ pub fn map_status(status: u16, body_hint: &str) -> TranslationError {
     }
 }
 
+/// Seconds from a Google `RetryInfo` (`"retryDelay": "41s"` or `"41.5s"`), 1..=3600.
+/// Only the number is extracted; the body itself is never kept.
+pub fn retry_delay_secs(body_hint: &str) -> Option<u64> {
+    let start = body_hint.find("\"retryDelay\"")? + "\"retryDelay\"".len();
+    let rest = body_hint[start..].trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+    let num: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    if !rest[num.len()..].starts_with('s') {
+        return None;
+    }
+    let secs = num.parse::<f64>().ok()?.ceil();
+    (secs.is_finite() && secs >= 0.0).then(|| (secs as u64).clamp(1, 3600))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_retry_delay_and_daily_quota() {
+        let per_minute = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[
+            {"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},
+            {"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay": "41.2s"}]}}"#;
+        assert_eq!(map_status(429, per_minute), TranslationError::RateLimited(Some("42".into())));
+        let per_day = per_minute.replace("PerMinute", "PerDay");
+        assert_eq!(map_status(429, &per_day), TranslationError::QuotaExhausted);
+        assert_eq!(retry_delay_secs(r#""retryDelay":"7s""#), Some(7));
+        assert_eq!(retry_delay_secs(r#""retryDelay":"99999s""#), Some(3600));
+        assert_eq!(retry_delay_secs(r#""retryDelay":"abc""#), None);
+        assert_eq!(retry_delay_secs("no info"), None);
+    }
 
     #[test]
     fn strips_quotes_and_whitespace() {
@@ -108,8 +139,8 @@ mod tests {
     fn maps_statuses() {
         assert_eq!(map_status(401, ""), TranslationError::InvalidApiKey);
         assert_eq!(map_status(403, ""), TranslationError::InvalidApiKey);
-        assert_eq!(map_status(429, ""), TranslationError::RateLimited);
-        assert_eq!(map_status(456, ""), TranslationError::RateLimited);
+        assert_eq!(map_status(429, ""), TranslationError::RateLimited(None));
+        assert_eq!(map_status(456, ""), TranslationError::QuotaExhausted);
         assert_eq!(map_status(400, "reason: API_KEY_INVALID"), TranslationError::InvalidApiKey);
         assert_eq!(map_status(500, "secret token xyz"), TranslationError::ProviderError("http_500".into()));
         // Raw body never leaks into the error.

@@ -5,6 +5,7 @@ pub mod cache;
 pub mod detector;
 pub mod double_copy;
 pub mod filters;
+pub mod health;
 pub mod history;
 pub mod hotkey;
 pub mod input_source;

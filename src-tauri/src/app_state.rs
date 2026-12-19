@@ -3,6 +3,7 @@
 use crate::core::anti_loop::AntiLoopGuard;
 use crate::core::cache::TranslationCache;
 use crate::core::double_copy::DoubleCopyDetector;
+use crate::core::health::HealthMonitor;
 use crate::core::history::RamHistory;
 use crate::core::request_seq::RequestSequencer;
 use crate::core::settings::Settings;
@@ -82,6 +83,7 @@ pub struct AppState {
     pub hotkeys: Mutex<HashMap<u32, HotkeyAction>>,
     pub hotkey_report: Mutex<crate::hotkeys::HotkeyReport>,
     pub toast_seq: RequestSequencer,
+    pub health: Mutex<HealthMonitor>,
 }
 
 impl AppState {
@@ -105,6 +107,7 @@ impl AppState {
             hotkeys: Mutex::new(HashMap::new()),
             hotkey_report: Mutex::new(Default::default()),
             toast_seq: RequestSequencer::default(),
+            health: Mutex::new(HealthMonitor::default()),
         }
     }
 
@@ -130,9 +133,11 @@ impl AppState {
         Ok(p)
     }
 
-    /// Call after settings or keys change.
+    /// Call after settings or keys change. Errors and cooldowns of the previous
+    /// key/provider no longer apply.
     pub fn invalidate_provider(&self) {
         *self.provider.guard() = None;
+        self.health.guard().clear_errors();
     }
 
     /// Wipe all RAM chat data (cache, history, draft).

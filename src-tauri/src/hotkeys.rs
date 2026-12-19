@@ -42,6 +42,16 @@ fn register_one(app: &AppHandle, raw: &str, action: HotkeyAction) -> Option<Stri
     }
 }
 
+/// Register, store the report and flag a conflict in health (tray + Settings),
+/// so a shortcut taken by another app never fails silently. Returns true on conflict.
+pub fn apply_and_report(app: &AppHandle, s: &Settings) -> bool {
+    let report = apply(app, s);
+    let conflict = report.quick_input.is_some() || report.toggle_pause.is_some();
+    *app.state::<AppState>().hotkey_report.guard() = report;
+    crate::health::set_issue(app, "hotkey_in_use", conflict);
+    conflict
+}
+
 /// (Re)register every configured hotkey.
 pub fn apply(app: &AppHandle, s: &Settings) -> HotkeyReport {
     let _ = app.global_shortcut().unregister_all();

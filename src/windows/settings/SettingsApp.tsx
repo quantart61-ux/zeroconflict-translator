@@ -59,6 +59,12 @@ export function SettingsApp() {
   };
 
   const props = { t, view, update, apply };
+  const health = view.health;
+  // Where the user can fix the current problem.
+  const healthPage: PageId | null =
+    health.code === "hotkey_in_use" ? "langHotkeys"
+      : health.code === "clipboard_unavailable" ? null
+        : health.code ? "provider" : null;
 
   return (
     <div className="settings">
@@ -79,6 +85,14 @@ export function SettingsApp() {
           </span>
         </header>
         <div className="content__body">
+          {health.level !== "ok" && health.code && !(health.code === "missing_api_key" && page === "provider") && (
+            <Banner tone={health.level === "error" ? "danger" : undefined}
+              action={healthPage && healthPage !== page
+                ? <Button variant="outline" onClick={() => setPage(healthPage)}>{t(`settings.nav.${healthPage}`)}</Button>
+                : undefined}>
+              {t(`health.${health.code}`, { detail: health.detail ?? "" })}
+            </Banner>
+          )}
           {page === "langHotkeys" && <LanguagePage {...props} />}
           {page === "overlay" && <OverlayPage {...props} />}
           {page === "provider" && <ProviderPage {...props} />}

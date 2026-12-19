@@ -35,8 +35,10 @@
   },
   "errors": {
     "missing_api_key": "No translation key yet. Open Settings → Translation & API → Get a free key.",
-    "invalid_api_key": "The API key is invalid or lacks permission.",
-    "rate_limited": "Free translation quota used up for now (about 15 lines/minute, 500/day on a free Gemini key). Wait a minute and try again.",
+    "invalid_api_key": "The key is invalid, deleted or revoked. Create a new key and paste it in Settings → Translation & API.",
+    "rate_limited": "Translation limit reached for now (a free key allows about 15 lines/minute). Wait a minute and try again.",
+    "rate_limited_wait": "Translation limit reached for now. It works again in {secs} seconds.",
+    "quota_exhausted": "This key has used up today's translations (about 500/day on a free Gemini key). Try again tomorrow, or enable billing for the key in Google AI Studio.",
     "open_failed": "Could not open the browser. Please open the key page yourself.",
     "timeout": "Translation took over 5 seconds. Check your network, or use the gemini-flash-lite-latest model.",
     "network_error": "Network connection lost.",
@@ -48,7 +50,7 @@
     "clipboard_failed": "Could not write to the clipboard. Try again.",
     "invalid_target": "Invalid target language.",
     "invalid_key": "Invalid key (8–512 characters, no spaces).",
-    "secret_store": "Could not access the encrypted key store.",
+    "secret_store": "The saved key could not be read (usually after moving to another PC or Windows account). Paste the key again in Settings → Translation & API.",
     "save_failed": "Could not save settings.",
     "focus_denied": "Windows did not let the input bar take the keyboard, so it closed to keep keys out of your game. Press the hotkey again.",
     "forbidden": "This action is not allowed from this window.",
@@ -60,7 +62,31 @@
       "endpoint_has_credentials": "The endpoint must not contain a user name or password. Put the key in the API key field.",
       "model_missing": "Enter a model name.",
       "model_or_endpoint_not_found": "Model or endpoint not found. Check the model name."
+    },
+    "provider": {
+      "blocked": "The translation service refused this text (safety filter). Try wording it differently.",
+      "empty_output": "The translation service returned nothing. Try again.",
+      "no_candidates": "The translation service returned nothing. Try again.",
+      "max_tokens": "The translation was cut off. Try a shorter line.",
+      "http_500": "The translation service has a server error. Try again in a few minutes.",
+      "http_502": "The translation service has a server error. Try again in a few minutes.",
+      "http_503": "The translation service is overloaded. Try again in a few minutes."
     }
+  },
+  "health": {
+    "missing_api_key": "No translation key yet, click to set up",
+    "invalid_api_key": "The key is invalid or revoked",
+    "secret_store": "The saved key can't be read, paste it again",
+    "quota_exhausted": "The key has used up today's translations",
+    "rate_limited": "Limit reached, works again in {detail} s",
+    "network_error": "No connection to the translation service",
+    "timeout": "The translation service is responding too slowly",
+    "provider_error": "The translation service has a problem",
+    "invalid_config": "Provider settings are incorrect",
+    "hotkey_in_use": "A hotkey is taken by another app, pick another",
+    "clipboard_unavailable": "Can't watch the clipboard, incoming translation is off",
+    "slow": "Translation is slow (avg {detail} s), use a Flash-Lite model",
+    "action": "Open Settings"
   },
   "toast": {
     "preview": "This is a preview toast. Adjust corner, opacity and font size in Settings.",

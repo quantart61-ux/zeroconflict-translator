@@ -1,13 +1,33 @@
 //! Procedurally drawn tray glyph (chat bubble + status dot). No image files needed.
 
-/// RGBA pixels for a `size`x`size` icon. Active = green dot, paused = gray dot.
-pub fn render(size: u32, active: bool) -> Vec<u8> {
+/// Status shown by the dot in the icon's corner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dot {
+    Active,
+    Paused,
+    Warning,
+    Error,
+}
+
+impl Dot {
+    fn rgb(self) -> [u8; 3] {
+        match self {
+            Dot::Active => [52, 211, 153],   // #34D399
+            Dot::Paused => [107, 114, 128],  // #6B7280
+            Dot::Warning => [251, 191, 36],  // #FBBF24
+            Dot::Error => [248, 113, 113],   // #F87171
+        }
+    }
+}
+
+/// RGBA pixels for a `size`x`size` icon with a status dot.
+pub fn render(size: u32, status: Dot) -> Vec<u8> {
     let n = size as f32;
     let s = n / 32.0;
     let mut px = vec![0u8; (size * size * 4) as usize];
     let bubble = [229u8, 231, 235]; // #E5E7EB
     let ink = [29u8, 33, 45]; // #1D212D
-    let dot = if active { [52u8, 211, 153] } else { [107u8, 114, 128] }; // #34D399 / #6B7280
+    let dot = status.rgb();
     let ring = [15u8, 17, 23]; // #0F1117
 
     let rr = |x: f32, y: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32| -> f32 {
@@ -74,12 +94,12 @@ mod tests {
 
     #[test]
     fn renders_expected_size_and_status_color() {
-        let a = render(32, true);
-        let p = render(32, false);
+        let a = render(32, Dot::Active);
         assert_eq!(a.len(), 32 * 32 * 4);
         let i = ((25 * 32 + 25) * 4) as usize;
-        assert_eq!(&a[i..i + 3], &[52, 211, 153]);
-        assert_eq!(&p[i..i + 3], &[107, 114, 128]);
+        for dot in [Dot::Active, Dot::Paused, Dot::Warning, Dot::Error] {
+            assert_eq!(render(32, dot)[i..i + 3], dot.rgb());
+        }
         assert_eq!(a[3], 0, "corner is transparent");
     }
 }

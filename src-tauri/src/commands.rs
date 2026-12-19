@@ -32,6 +32,7 @@ pub struct SettingsView {
     pub paused: bool,
     pub version: String,
     pub hotkeys: HotkeyReport,
+    pub health: crate::core::health::HealthStatus,
 }
 
 /// Which providers have a stored key: one DPAPI decrypt for all of them.
@@ -53,6 +54,7 @@ fn view(app: &AppHandle) -> SettingsView {
         paused: state.paused.load(Ordering::SeqCst),
         version: app.package_info().version.to_string(),
         hotkeys: state.hotkey_report.guard().clone(),
+        health: crate::health::status(app),
     }
 }
 
@@ -190,7 +192,7 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     *state.settings.write_safe() = new.clone();
 
     if new.hotkey_quick_input != old.hotkey_quick_input || new.hotkey_toggle_pause != old.hotkey_toggle_pause {
-        *state.hotkey_report.guard() = hotkeys::apply(&app, &new);
+        hotkeys::apply_and_report(&app, &new);
     }
     let provider_changed =
         new.active_provider != old.active_provider || new.provider_models != old.provider_models;
@@ -291,8 +293,12 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow) -> CmdResult<S
         game_tone: true,
         timeout_ms: DEFAULT_TIMEOUT_MS,
     };
-    execute(provider.as_ref(), &req)
-        .await
+    // The explicit test ignores any cooldown, but its outcome still updates health
+    // (a successful test clears a stale "key invalid" warning).
+    let started = std::time::Instant::now();
+    let result = execute(provider.as_ref(), &req).await;
+    crate::health::record(&app, result.as_ref().map(|_| started.elapsed()));
+    result
         .map(|r| r.translated_text)
         .map_err(|e| OutboundError { code: e.code().into(), detail: e.detail().map(str::to_string) })
 }
