@@ -58,17 +58,43 @@ pub fn create_overlays(app: &AppHandle) -> tauri::Result<()> {
         window_style::apply_quick_input_style(h);
     }
     let handle = app.clone();
+    let bar_hwnd = raw_hwnd(&quick).unwrap_or(0);
     quick.on_window_event(move |ev| {
         // Clicking back into the game closes the bar (draft kept, no focus juggling).
+        // `Focused(false)` also fires when focus merely moves from the frame into the
+        // WebView2 child window, so only close if, a moment later, the foreground
+        // window really is something else.
         if let WindowEvent::Focused(false) = ev {
-            let open = handle.state::<AppState>().quick_input.guard().open;
-            if open {
-                dismiss_quick_input(&handle, false, false);
-            }
+            let state = handle.state::<AppState>();
+            let session = {
+                let qi = state.quick_input.guard();
+                if !qi.open {
+                    return;
+                }
+                qi.session
+            };
+            let app2 = handle.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(BLUR_CHECK_MS));
+                let app3 = app2.clone();
+                let _ = app2.run_on_main_thread(move || {
+                    let state = app3.state::<AppState>();
+                    let still_open = {
+                        let qi = state.quick_input.guard();
+                        qi.open && qi.session == session
+                    };
+                    if still_open && focus::foreground_window() != bar_hwnd {
+                        dismiss_quick_input(&app3, false, false);
+                    }
+                });
+            });
         }
     });
     Ok(())
 }
+
+/// Delay before acting on a Quick-Input blur (see the `Focused(false)` handler above).
+const BLUR_CHECK_MS: u64 = 120;
 
 /// Show the toast window at the configured corner of the active monitor, without
 /// activation, then hand the payload to the webview. Both run in order on the main
@@ -156,10 +182,10 @@ pub fn toggle_quick_input(app: &AppHandle) {
         let p = quick_input_placement(rect, scale);
         window_style::show_at_no_activate(h, p.x, p.y, p.w, p.h);
         window_style::show_at_no_activate(h, p.x, p.y, p.w, p.h);
-        // Plain SetForegroundWindow (no synthetic keystrokes). If Windows refuses the
-        // foreground switch, keystrokes would still go to the game: never present the
-        // bar as an input session in that state. Close it and say so instead.
-        let focused = focus::restore_foreground(h) && focus::foreground_window() == h;
+        // No synthetic keystrokes (see `focus::take_foreground`). If Windows still
+        // refuses the foreground switch, keystrokes would go to the game: never present
+        // the bar as an input session in that state. Close it and say so instead.
+        let focused = focus::take_foreground(h);
         if !focused {
             {
                 let mut qi = state.quick_input.guard();

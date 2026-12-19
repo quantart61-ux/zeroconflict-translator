@@ -165,6 +165,7 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 | *Vòng 2:* `quick_input_finish` gọi trễ có đóng nhầm thanh mới mở không | Không xảy ra được với timer JS (đã xóa khi mở lại), nhưng backend chưa tự bảo vệ | Thêm mã phiên `session`: lệnh finish/cancel của phiên cũ bị bỏ qua |
 | *Vòng 2:* "Xóa dữ liệu RAM" có xóa text trong WebView Quick-Input không | Thanh đang ẩn thì vốn không giữ text, nhưng cứ chắc ăn | Phát thêm `quick-input:clear` |
 | *Vòng 2:* bị chặn focus có làm mất bản nháp không | **Không**: đường đóng thanh khi bị từ chối không đụng tới `draft` | — |
+| *Chạy thật (bản cài NSIS):* bấm Ctrl+Alt+T không mở được thanh nhập | **Lỗi thật**, gồm 2 nguyên nhân | (1) `SetForegroundWindow` thuần bị khóa foreground từ chối, nên khi thất bại sẽ thử thêm `AttachThreadInput` với luồng đang ở foreground, kích hoạt rồi tách ngay (không phím giả, không chạm vào process khác). (2) `Focused(false)` phát ra cả khi focus chỉ chuyển vào cửa sổ con WebView2, nên trước đây thanh tự đóng ngay sau khi mở. Giờ đợi 120 ms rồi mới đóng nếu foreground thật sự là cửa sổ khác. Đo thực tế: thanh hiện và giữ focus suốt 1,5 s |
 
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
