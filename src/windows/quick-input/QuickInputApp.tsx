@@ -29,6 +29,10 @@ export function QuickInputApp() {
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [openKey, setOpenKey] = useState(0);
+  /** Meaning of the last message pasted in (shown while the user types the reply). */
+  const [reading, setReading] = useState<{ from: string; text: string } | null>(null);
+  /** The current text came in by paste: it may be someone else's message to read. */
+  const pastedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const reqRef = useRef(0);
   const finishTimer = useRef<number | undefined>(undefined);
@@ -45,9 +49,11 @@ export function QuickInputApp() {
   const reset = () => {
     reqRef.current += 1; // invalidates any in-flight response
     window.clearTimeout(finishTimer.current);
+    pastedRef.current = false;
     setValue("");
     setStatus("idle");
     setMessage("");
+    setReading(null);
   };
 
   useEffect(() => {
@@ -94,8 +100,19 @@ export function QuickInputApp() {
     setStatus("loading");
     setMessage("");
     try {
-      const r = await ipc.quickInputSubmit(text, info.targetLang);
+      const r = await ipc.quickInputSubmit(text, info.targetLang, pastedRef.current);
       if (reqId !== reqRef.current) return;
+      pastedRef.current = false;
+      if (r.mode === "read") {
+        // Someone else's message: show what it says, stay open for the reply,
+        // which goes out in the sender's language.
+        setInfo((i) => ({ ...i, targetLang: r.targetLang }));
+        setReading({ from: r.sourceBadge, text: r.translated });
+        setValue("");
+        setStatus("idle");
+        inputRef.current?.focus();
+        return;
+      }
       setStatus("success");
       setMessage(r.translated);
       finishTimer.current = window.setTimeout(() => {
@@ -159,7 +176,7 @@ export function QuickInputApp() {
           className="qi-input"
           value={value}
           maxLength={MAX_CHARS}
-          placeholder={t("quickInput.placeholder")}
+          placeholder={t(reading ? "quickInput.replyPlaceholder" : "quickInput.placeholder")}
           aria-label={t("quickInput.label")}
           spellCheck={false}
           autoComplete="off"
@@ -168,6 +185,9 @@ export function QuickInputApp() {
             if (status === "error") setStatus("idle");
           }}
           onKeyDown={onKeyDown}
+          onPaste={() => {
+            pastedRef.current = true;
+          }}
           onCompositionStart={ime.onCompositionStart}
           onCompositionEnd={ime.onCompositionEnd}
         />
@@ -182,6 +202,16 @@ export function QuickInputApp() {
           {(status === "idle" || status === "error") && <Keycap>↵</Keycap>}
         </div>
       </div>
+      {reading && status !== "success" && (
+        <div className="qi-footer qi-footer--read" role="status">
+          <span className="qi-read-pair">
+            {reading.from}
+            <ArrowRight size={10} strokeWidth={2} aria-hidden />
+            {LANG_BADGE[info.nativeLang]}
+          </span>
+          <span className="qi-read-text">{reading.text}</span>
+        </div>
+      )}
       {status === "success" && (
         <div className="qi-footer qi-footer--success" role="status">
           <strong>{t("quickInput.copied")}</strong>

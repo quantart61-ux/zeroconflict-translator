@@ -112,6 +112,32 @@
   color: var(--danger);
   flex: none;
 }
+.qi-footer--read {
+  align-items: flex-start;
+  border-left: 2px solid var(--accent);
+}
+.qi-read-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.qi-read-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .qi-preview {
   overflow: hidden;
   text-overflow: ellipsis;

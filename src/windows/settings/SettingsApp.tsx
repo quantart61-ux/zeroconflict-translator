@@ -6,6 +6,7 @@ import { Spinner } from "../../components/Pill";
 import { errorMessage, makeT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import { DisclaimerModal } from "./DisclaimerModal";
+import { GuidePage } from "./pages/GuidePage";
 import { LanguagePage } from "./pages/LanguagePage";
 import { OverlayPage } from "./pages/OverlayPage";
 import { ProviderPage } from "./pages/ProviderPage";
@@ -16,7 +17,8 @@ import { useSettings } from "./useSettings";
 
 export function SettingsApp() {
   const { view, apply, update, saveState, saveError, loadError, reload } = useSettings();
-  const [page, setPage] = useState<PageId>("langHotkeys");
+  // Opens on the guide: most people open Settings to learn how to use the app.
+  const [page, setPage] = useState<PageId>("guide");
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const t = useMemo(() => makeT(view?.settings.ui_lang ?? "vi"), [view?.settings.ui_lang]);
@@ -94,6 +96,7 @@ export function SettingsApp() {
               {t(`health.${health.code}`, { detail: health.detail ?? "" })}
             </Banner>
           )}
+          {page === "guide" && <GuidePage {...props} onGo={setPage} />}
           {page === "langHotkeys" && <LanguagePage {...props} />}
           {page === "overlay" && <OverlayPage {...props} />}
           {page === "provider" && <ProviderPage {...props} />}

@@ -118,6 +118,7 @@ pub async fn quick_input_submit(
     window: WebviewWindow,
     text: String,
     target: Lang,
+    pasted: bool,
 ) -> CmdResult<SubmitResult> {
     ensure(&window, QUICK_INPUT)?;
     let mut text = text;
@@ -126,7 +127,7 @@ pub async fn quick_input_submit(
         text.zeroize();
         return Err(OutboundError::new("text_too_long"));
     }
-    let result = outbound::submit(&app, &text, target).await;
+    let result = outbound::submit(&app, &text, target, pasted).await;
     text.zeroize();
     result
 }
@@ -245,8 +246,8 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
             }
         }
     }
-    // Cached results belong to one provider/model and one native language.
-    if provider_changed || new.native_lang != old.native_lang {
+    // Cached results belong to one provider/model, one native language and one game.
+    if provider_changed || new.native_lang != old.native_lang || new.game_name != old.game_name {
         state.cache.guard().clear();
     }
     if new.trigger_mode != old.trigger_mode {
@@ -340,6 +341,7 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: St
         source_lang: Some(source),
         target_lang: s.native_lang,
         game_tone: true,
+        game: String::new(),
         timeout_ms: DEFAULT_TIMEOUT_MS,
     };
     // The explicit test ignores any cooldown, but its outcome still updates health

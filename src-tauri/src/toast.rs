@@ -14,6 +14,8 @@ use tauri::{AppHandle, Emitter, Manager};
 #[serde(rename_all = "snake_case")]
 pub enum ToastKind {
     Translation,
+    /// A message the user just copied for sending, with its back-translation.
+    Sent,
     Error,
     Preview,
 }
@@ -26,6 +28,8 @@ pub struct ToastPayload {
     pub source_badge: String,
     pub target_badge: String,
     pub text: String,
+    /// `Sent`: the message translated back into the user's language.
+    pub subtext: Option<String>,
     pub provider: String,
     pub error_code: Option<String>,
     pub error_detail: Option<String>,
@@ -42,7 +46,7 @@ fn emit(app: &AppHandle, mut payload: ToastPayload) {
     payload.id = state.toast_seq.next();
     payload.font_size = s.toast_font_size;
     payload.opacity = s.toast_opacity;
-    payload.corner = s.toast_corner;
+    payload.corner = s.toast_custom.map_or(s.toast_corner, |p| p.corner());
     payload.ui_lang = s.ui_lang;
     place_and_show_toast(app, payload);
 }
@@ -61,6 +65,7 @@ fn base(kind: ToastKind, source_badge: &str, target_badge: &str, text: String, p
         target_badge: target_badge.into(),
         duration_ms: toast_duration_ms(&text),
         text,
+        subtext: None,
         provider: provider.into(),
         error_code: None,
         error_detail: None,
@@ -73,6 +78,14 @@ fn base(kind: ToastKind, source_badge: &str, target_badge: &str, text: String, p
 
 pub fn show_translation(app: &AppHandle, source_badge: &str, target_badge: &str, text: &str, provider: &str) {
     emit(app, base(ToastKind::Translation, source_badge, target_badge, text.to_string(), provider));
+}
+
+/// "Copied: <translation>" plus what it says in the user's language.
+pub fn show_sent(app: &AppHandle, native_badge: &str, target_badge: &str, text: &str, back: Option<&str>) {
+    let mut p = base(ToastKind::Sent, native_badge, target_badge, text.to_string(), "");
+    p.duration_ms = toast_duration_ms(&format!("{text}{}", back.unwrap_or_default()));
+    p.subtext = back.map(str::to_string);
+    emit(app, p);
 }
 
 pub fn show_error(app: &AppHandle, source_badge: &str, target_badge: &str, code: &str, detail: Option<&str>, provider: &str) {

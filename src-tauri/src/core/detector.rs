@@ -91,16 +91,24 @@ fn chinese_variant(text: &str) -> Lang {
     if trad > simp { Lang::ZhTw } else { Lang::ZhCn }
 }
 
-fn looks_like_unaccented_vi(text: &str) -> bool {
-    let tokens: Vec<String> = text
-        .split(|c: char| !c.is_ascii_alphanumeric())
+fn latin_tokens(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|t| !t.is_empty())
         .map(|t| t.to_ascii_lowercase())
-        .collect();
+        .collect()
+}
+
+/// How many words of `text` are typical unaccented Vietnamese chat words.
+pub fn vi_shorthand_markers(text: &str) -> usize {
+    latin_tokens(text).iter().filter(|t| VI_SHORTHAND.contains(&t.as_str())).count()
+}
+
+fn looks_like_unaccented_vi(text: &str) -> bool {
+    let tokens = latin_tokens(text);
     if tokens.is_empty() {
         return false;
     }
-    let markers = tokens.iter().filter(|t| VI_SHORTHAND.contains(&t.as_str())).count();
+    let markers = vi_shorthand_markers(text);
     markers >= 2 && markers * 2 >= tokens.len()
 }
 

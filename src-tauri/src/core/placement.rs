@@ -12,6 +12,32 @@ pub enum ToastCorner {
     BottomRight,
 }
 
+/// A spot the user picked for the toast, in percent of the screen (0..=100 each).
+/// The card's nearest corner sits on that spot, so the card stays on screen and
+/// grows away from the screen edge (e.g. upwards from a chat box at the bottom).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ToastPoint {
+    pub x_pct: f64,
+    pub y_pct: f64,
+}
+
+impl ToastPoint {
+    pub fn normalized(self) -> Option<ToastPoint> {
+        (self.x_pct.is_finite() && self.y_pct.is_finite())
+            .then(|| ToastPoint { x_pct: self.x_pct.clamp(0.0, 100.0), y_pct: self.y_pct.clamp(0.0, 100.0) })
+    }
+
+    /// Which corner of the card is pinned to the spot.
+    pub fn corner(self) -> ToastCorner {
+        match (self.x_pct >= 50.0, self.y_pct >= 50.0) {
+            (false, false) => ToastCorner::TopLeft,
+            (true, false) => ToastCorner::TopRight,
+            (false, true) => ToastCorner::BottomLeft,
+            (true, true) => ToastCorner::BottomRight,
+        }
+    }
+}
+
 /// A monitor work area in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -34,15 +60,14 @@ pub const TOAST_WIDTH_DIP: f64 = 380.0;
 /// Toast window height in DIPs: room for 2 stacked cards (each <= 4 lines) + gap.
 pub const TOAST_WINDOW_HEIGHT_DIP: f64 = 320.0;
 pub const QUICK_INPUT_WIDTH_DIP: f64 = 520.0;
-/// Bar (52) + footer strip + shadow room.
-pub const QUICK_INPUT_HEIGHT_DIP: f64 = 120.0;
+/// Bar (52) + a footer of up to 4 lines (the meaning of a pasted message) + shadow.
+pub const QUICK_INPUT_HEIGHT_DIP: f64 = 200.0;
 
 fn clamp_scale(scale: f64) -> f64 {
     if scale.is_finite() { scale.clamp(0.5, 5.0) } else { 1.0 }
 }
 
-/// Place the toast window in one of four corners of the work area.
-pub fn toast_placement(work: Rect, scale: f64, corner: ToastCorner, margin_pct: f64) -> Placement {
+fn toast_size(work: Rect, scale: f64) -> (i32, i32) {
     let scale = clamp_scale(scale);
     let max_w = (work.w as f64 * 0.32).floor();
     let w = (TOAST_WIDTH_DIP * scale).min(max_w).max(1.0).round() as i32;
@@ -50,6 +75,29 @@ pub fn toast_placement(work: Rect, scale: f64, corner: ToastCorner, margin_pct: 
         .min(work.h as f64 * 0.6)
         .max(1.0)
         .round() as i32;
+    (w, h)
+}
+
+/// Place the toast window with its pinned corner on the user's spot, kept fully
+/// inside the work area.
+pub fn toast_placement_at(work: Rect, scale: f64, point: ToastPoint) -> Placement {
+    let (w, h) = toast_size(work, scale);
+    let px = work.x + (work.w as f64 * point.x_pct.clamp(0.0, 100.0) / 100.0).round() as i32;
+    let py = work.y + (work.h as f64 * point.y_pct.clamp(0.0, 100.0) / 100.0).round() as i32;
+    let (x, y) = match point.corner() {
+        ToastCorner::TopLeft => (px, py),
+        ToastCorner::TopRight => (px - w, py),
+        ToastCorner::BottomLeft => (px, py - h),
+        ToastCorner::BottomRight => (px - w, py - h),
+    };
+    let x = x.clamp(work.x, (work.x + work.w - w).max(work.x));
+    let y = y.clamp(work.y, (work.y + work.h - h).max(work.y));
+    Placement { x, y, w, h }
+}
+
+/// Place the toast window in one of four corners of the work area.
+pub fn toast_placement(work: Rect, scale: f64, corner: ToastCorner, margin_pct: f64) -> Placement {
+    let (w, h) = toast_size(work, scale);
     let pct = if margin_pct.is_finite() { margin_pct.clamp(0.0, 10.0) } else { 3.0 };
     let margin = (work.w.min(work.h) as f64 * pct / 100.0).round() as i32;
 
@@ -118,6 +166,29 @@ mod tests {
         let p = toast_placement(second, 1.25, ToastCorner::TopRight, 3.0);
         assert!(p.x >= second.x && p.x + p.w <= second.x + second.w);
         assert!(p.y >= second.y);
+    }
+
+    #[test]
+    fn custom_spot_pins_the_nearest_corner_and_stays_on_screen() {
+        // Chat box at the bottom left: the card's bottom-left corner sits on the spot.
+        let p = toast_placement_at(FHD, 1.0, ToastPoint { x_pct: 5.0, y_pct: 80.0 });
+        assert_eq!((p.x, p.y + p.h), (96, 832));
+        // Top right: the card's top-right corner sits on the spot.
+        let p = toast_placement_at(FHD, 1.0, ToastPoint { x_pct: 90.0, y_pct: 10.0 });
+        assert_eq!((p.x + p.w, p.y), (1728, 104));
+        // Spots at the very edge never push the card off screen.
+        for (x, y) in [(0.0, 0.0), (100.0, 100.0), (0.0, 100.0), (100.0, 0.0), (50.0, 50.0)] {
+            let second = Rect { x: -2560, y: -200, w: 2560, h: 1400 };
+            let p = toast_placement_at(second, 1.5, ToastPoint { x_pct: x, y_pct: y });
+            assert!(p.x >= second.x && p.x + p.w <= second.x + second.w);
+            assert!(p.y >= second.y && p.y + p.h <= second.y + second.h);
+        }
+        assert_eq!(ToastPoint { x_pct: 50.0, y_pct: 49.0 }.corner(), ToastCorner::TopRight);
+        assert_eq!(ToastPoint { x_pct: f64::NAN, y_pct: 1.0 }.normalized(), None);
+        assert_eq!(
+            ToastPoint { x_pct: -5.0, y_pct: 300.0 }.normalized(),
+            Some(ToastPoint { x_pct: 0.0, y_pct: 100.0 })
+        );
     }
 
     #[test]

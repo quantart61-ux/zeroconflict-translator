@@ -41,7 +41,7 @@ pub fn build_body(model: &str, req: &TranslationRequest) -> Value {
         "model": model,
         "n": 1,
         "messages": [
-            { "role": "system", "content": system_prompt(req.target_lang, req.game_tone) },
+            { "role": "system", "content": system_prompt(req.target_lang, req.game_tone, &req.game) },
             { "role": "user", "content": wrap_source(&req.text) }
         ]
     })

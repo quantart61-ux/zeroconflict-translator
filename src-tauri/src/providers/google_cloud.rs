@@ -84,6 +84,7 @@ mod tests {
             source_lang: Some(Lang::ZhCn),
             target_lang: Lang::Vi,
             game_tone: false,
+            game: String::new(),
             timeout_ms: 5000,
         };
         let b = build_body(&req);

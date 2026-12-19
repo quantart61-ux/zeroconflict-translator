@@ -97,13 +97,16 @@
   "toast": {
     "preview": "This is a preview toast. Adjust corner, opacity and font size in Settings.",
     "previewBadge": "PREVIEW",
-    "error": "Error"
+    "error": "Error",
+    "copied": "Copied",
+    "backTitle": "What your message says"
   },
   "quickInput": {
-    "placeholder": "Type to translate... · Tab switch target · Enter copy",
+    "placeholder": "Type to send · paste a message to read it",
     "translating": "Translating…",
     "copied": "Copied",
-    "label": "Text to translate"
+    "label": "Text to translate",
+    "replyPlaceholder": "Type your reply… · Enter to translate and copy"
   },
   "settings": {
     "title": "Settings",
@@ -111,7 +114,8 @@
       "langHotkeys": "Languages & Hotkeys",
       "overlay": "Overlay",
       "provider": "Translation & API",
-      "security": "Security & About"
+      "security": "Security & About",
+      "guide": "Guide"
     },
     "lang": {
       "sectionLanguages": "Languages",
@@ -141,7 +145,15 @@
       "hotkeyWarnSystem": "This combination may clash with a Windows system shortcut.",
       "hotkeyWarnEditing": "This combination clashes with editing shortcuts (copy/paste).",
       "launchAtStartup": "Launch with Windows",
-      "launchAtStartupHint": "Runs quietly in the system tray, no Administrator rights needed."
+      "launchAtStartupHint": "Runs quietly in the system tray, no Administrator rights needed.",
+      "sectionSmart": "Smart translation",
+      "game": "Game you play",
+      "gameHint": "Helps the AI translate the game's slang, champion and item names. Leave empty if not needed.",
+      "gamePlaceholder": "e.g. League of Legends, Valorant",
+      "replyFollows": "Reply in the other player's language",
+      "replyFollowsHint": "After reading a Korean message, your next message is translated into Korean.",
+      "backTranslate": "Translate back to check",
+      "backTranslateHint": "After copying a translation, the popup also shows what it says in your language, so you can check before sending. Uses 1 more request per message."
     },
     "overlay": {
       "sectionToast": "Translation toast",
@@ -150,7 +162,8 @@
         "top-left": "Top left",
         "top-right": "Top right",
         "bottom-left": "Bottom left",
-        "bottom-right": "Bottom right"
+        "bottom-right": "Bottom right",
+        "custom": "Custom"
       },
       "opacity": "Background opacity",
       "fontSize": "Font size",
@@ -158,7 +171,9 @@
       "maxChars": "Max length to translate",
       "preview": "Preview toast",
       "previewHint": "Shows a sample toast on the active monitor, no game needed.",
-      "fullscreenNote": "The overlay never touches the game, so it appears over Borderless Windowed or Windowed games only, not Exclusive Fullscreen."
+      "fullscreenNote": "The overlay never touches the game, so it appears over Borderless Windowed or Windowed games only, not Exclusive Fullscreen.",
+      "spot": "Popup position",
+      "spotHint": "Click or drag to where the game chat is on your screen, then press Preview to check."
     },
     "provider": {
       "sectionProvider": "Translation provider",
@@ -204,7 +219,7 @@
       "preset": "Connection to add",
       "presets": {
         "gemini": "Gemini (free key)",
-        "omniroute": "OmniRoute (on this PC)",
+        "omniroute": "OmniRoute",
         "openrouter": "OpenRouter",
         "openai": "Other OpenAI-compatible",
         "deepl": "DeepL",
@@ -241,6 +256,49 @@
       "diagDesc": "When the app misbehaves, click this and paste it into your message to support. It holds only the version, settings and error codes; no chat, translations or keys.",
       "copyDiag": "Copy diagnostic info",
       "diagCopied": "Copied"
+    },
+    "guide": {
+      "lead": "The app helps you understand players who write in another language and answer them in theirs. You only read and type your own language.",
+      "setupFirst": "The app has no API key yet, so it cannot translate. Follow \"What is an API key?\" below (about 1 minute, free).",
+      "setupAction": "Add a key now",
+      "readTitle": "Read other players' messages",
+      "readWay1": "Option 1: copy twice (Discord, Steam, browsers, games that let you select chat)",
+      "readA1": "Select the message.",
+      "readA2": "Press Ctrl+C twice quickly. The translation shows on screen for a few seconds.",
+      "readWay2": "Option 2: paste into the quick bar",
+      "readB1": "Copy the message (Ctrl+C), then press {hotkey} to open the bar.",
+      "readB2": "Press Ctrl+V to paste, then Enter.",
+      "readB3": "The meaning shows under the bar. Type your reply right there.",
+      "readNote": "Many games (League, Valorant…) don't let you select chat text, so this way of reading doesn't work there yet. Typing replies works in every game.",
+      "sendTitle": "Write to other players",
+      "send1": "Press {hotkey}. The bar opens in the middle of the screen.",
+      "send2": "Type in your language as usual, then press Enter.",
+      "send3": "The translation is copied. Click the game chat and press Ctrl+V.",
+      "send4": "Press Enter in the game to send.",
+      "sendNote": "A small popup shows what was copied and what it says in your language, so you know what you are sending.",
+      "langTitle": "Changing language",
+      "lang1": "The app answers in the language of the last message: after reading Korean, your next message goes out in Korean.",
+      "lang2": "To change it yourself, press Tab in the bar. Pick the languages in the Tab cycle on the Language & Hotkeys page.",
+      "keyTitle": "What is an API key, and where do I get one?",
+      "keyWhat": "The app sends text to an AI translation service. An API key is your own pass for that service. Google Gemini keys are free.",
+      "key1": "Click \"Open the Gemini key page\" below and sign in with Google.",
+      "key2": "Click \"Create API key\", then the Copy button next to the key.",
+      "key3": "On the Translation & API page, paste it into \"Paste API key…\" and click \"Save key\".",
+      "key4": "Click \"Test connection\". A green line means you are done.",
+      "keyOpen": "Open the Gemini key page",
+      "keyGoSettings": "Go to Translation & API",
+      "quotaTitle": "How much can I use?",
+      "quota1": "A free Gemini key translates about 500 messages a day. The Translation & API page shows used, left, and when it refills (midnight US Pacific time).",
+      "quota2": "Out of requests: click \"Add connection\" and paste another key (up to 5). When the first one runs out or fails, the app moves on to the next.",
+      "gatewayTitle": "Using OmniRoute or your own API gateway",
+      "gateway1": "Add an \"OmniRoute\" connection. Paste its address (on this PC: http://localhost:20128/v1; on a server: your https:// address), its key if it has one, and the model or combo name from the OmniRoute dashboard.",
+      "keySafe": "Keys are encrypted on your PC and only sent to the service you chose. Chat text is never saved to disk.",
+      "tipsTitle": "Tips",
+      "tip1": "Enter your game's name on the Language & Hotkeys page so the AI gets its slang right.",
+      "tip2": "Put the translation popup next to the game chat on the Overlay page (choose \"Custom\").",
+      "tip3": "In the bar: Esc closes it, ↑ brings back a message you did not send.",
+      "tip4": "Press {pause} to pause or resume the app.",
+      "tip5": "Exclusive fullscreen games can hide the popup. Use Borderless or Windowed mode in the game settings."
     }
   },
   "disclaimer": {

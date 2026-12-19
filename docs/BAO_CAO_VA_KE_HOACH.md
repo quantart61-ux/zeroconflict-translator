@@ -81,6 +81,11 @@ Nguyên tắc: **app không bao giờ được hỏng trong im lặng.** Mỗi k
 | F18 | Phím tắt được app kia nhả ra sau khi app mình đã mở | Vẫn báo bị chiếm cho tới khi đổi phím hoặc mở lại app | Cứ 15 s thử đăng ký lại phím bị chiếm; lấy lại được thì tự hết cảnh báo | ✅ đợt 4 |
 | F19 | Hết lượt mà không biết dùng được bao lâu | Chỉ biết khi đã hết | Đếm lượt mỗi ngày cho từng kết nối; hiện đã dùng/còn lại/giờ có lượt mới; cảnh báo khi còn ≤ 10 % | ✅ đợt 3 |
 | F20 | Hết lượt thì phải đợi tới hôm sau | Không dịch được | Tối đa 5 kết nối API, tự chuyển sang kết nối tiếp theo; thông báo hết lượt gợi ý thêm key khác | ✅ đợt 3 |
+| F22 | Muốn hiểu tin người khác phải tự đổi chiều dịch | Rườm rà | Thanh dịch 2 chiều: dán tin nước ngoài thì thấy nghĩa, gõ tiếng mình thì dịch đi; tự trả lời bằng tiếng người vừa nhắn | ✅ đợt 5 (chưa chạy thật bằng phím) |
+| F23 | Không đọc được tiếng nước ngoài nên không biết mình gửi gì | Gửi nhầm ý | Dịch ngược câu vừa chép, hiện trong popup | ✅ đợt 5 (chưa chạy thật bằng phím) |
+| F24 | AI dịch sai từ lóng của game | "打野" thành "đánh ngoài hoang" | Ô "Game đang chơi" đưa tên game vào hướng dẫn cho AI | ✅ đợt 5 |
+| F25 | Popup ở góc, xa khung chat | Phải đảo mắt | Chọn vị trí popup trên bản đồ màn hình | ✅ đợt 5 |
+| F26 | Người mới không biết dùng, không biết API key là gì | Bỏ app | Trang Hướng dẫn trong app + README | ✅ đợt 5 |
 | F21 | Muốn dùng cổng gộp nhiều nhà cung cấp (OmniRoute) | Chỉ nhận HTTPS | Cho `http://` khi máy chủ là localhost, 127.0.0.1 hoặc ::1, không bắt buộc key | ✅ đợt 3 |
 
 **Kiểm chứng đợt 3** (chạy thật trên bản cài):

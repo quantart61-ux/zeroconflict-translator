@@ -52,6 +52,7 @@ mod tests {
             source_lang: None,
             target_lang: Lang::Vi,
             game_tone: true,
+            game: String::new(),
             timeout_ms: 5000,
         };
         assert_eq!(

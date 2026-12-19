@@ -1,12 +1,18 @@
-//! Flow B (outbound): Quick-Input text -> provider -> clipboard (anti-loop registered).
+//! Flow B: the Quick-Input bar, both ways.
+//! - Send: the user's own message -> provider -> clipboard (anti-loop registered),
+//!   then (optional) a back-translation shown in the toast so the user can check it.
+//! - Read: someone else's message pasted into the bar -> its meaning in the user's
+//!   language, shown in the bar; the reply language follows the sender's.
 
 use crate::app_state::{AppState, LockExt};
+use crate::core::cache::CachedTranslation;
 use crate::core::filters::SkipReason;
 use crate::core::lang::Lang;
-use crate::core::pipeline::prepare_outbound;
-use crate::core::router::{Direction, target_cycle};
+use crate::core::pipeline::{Prepared, prepare_outbound};
+use crate::core::router::{BarMode, Direction, bar_mode, reply_lang, route_inbound, target_cycle};
+use crate::core::settings::Settings;
 use crate::platform::clipboard;
-use crate::{translate, tray};
+use crate::{toast, translate, tray};
 use serde::Serialize;
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
@@ -25,11 +31,25 @@ impl OutboundError {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SubmitMode {
+    /// Translated and copied, ready to paste into the game.
+    Sent,
+    /// A pasted message, translated into the user's language (nothing copied).
+    Read,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubmitResult {
+    pub mode: SubmitMode,
     pub translated: String,
+    /// Language of the text translated (`Read`: the sender's).
+    pub source_badge: String,
     pub target_badge: String,
+    /// Target for the next message (after `Read`, possibly the sender's language).
+    pub target_lang: Lang,
 }
 
 /// Register in the anti-loop guard FIRST, then write the clipboard. If the write
@@ -43,10 +63,42 @@ pub fn copy_with_guard(app: &AppHandle, text: &str) -> Result<(), OutboundError>
     })
 }
 
+fn to_error(e: &crate::providers::TranslationError) -> OutboundError {
+    OutboundError { code: e.code().into(), detail: translate::user_detail(e) }
+}
+
+/// Translate with the RAM cache in front. Returns (text, detected source).
+async fn cached_translate(
+    app: &AppHandle,
+    text: &str,
+    source: Option<Lang>,
+    target: Lang,
+) -> Result<(String, Option<Lang>), OutboundError> {
+    let state = app.state::<AppState>();
+    let hit = state.cache.guard().get(text, target).map(|h| (h.translated.clone(), h.detected_source));
+    if let Some((t, d)) = hit {
+        return Ok((t, d.or(source)));
+    }
+    let resp = translate::translate(app, text, source, target).await.map_err(|e| to_error(&e))?;
+    let detected = resp.detected_source.or(source);
+    state.cache.guard().put(
+        text,
+        target,
+        CachedTranslation {
+            translated: resp.translated_text.clone(),
+            detected_source: detected,
+            provider_id: resp.provider_id.clone(),
+        },
+    );
+    Ok((resp.translated_text.clone(), detected))
+}
+
 /// `text` is borrowed: the caller owns (and wipes) the only copy of the raw input.
-/// The bar closing (Esc, click-away) bumps `outbound_seq`, so a response that
-/// arrives afterwards is "stale" and touches neither the clipboard nor the draft.
-pub async fn submit(app: &AppHandle, text: &str, target: Lang) -> Result<SubmitResult, OutboundError> {
+/// `pasted`: the text arrived by paste (helps tell a pasted English message from
+/// the user typing). The bar closing (Esc, click-away) bumps `outbound_seq`, so a
+/// response that arrives afterwards is "stale" and touches neither the clipboard
+/// nor the draft.
+pub async fn submit(app: &AppHandle, text: &str, target: Lang, pasted: bool) -> Result<SubmitResult, OutboundError> {
     let state = app.state::<AppState>();
     let s = state.settings_snapshot();
     if !target_cycle(&s.enabled_target_langs, s.native_lang).contains(&target) {
@@ -58,29 +110,19 @@ pub async fn submit(app: &AppHandle, text: &str, target: Lang) -> Result<SubmitR
         SkipReason::Sensitive(_) => OutboundError::new("sensitive_blocked"),
         _ => OutboundError::new("unknown"),
     })?;
+    match bar_mode(&prepared.text, prepared.detected, s.native_lang, pasted) {
+        BarMode::Read => read(app, &s, &prepared, target).await,
+        BarMode::Send => send(app, &s, &prepared, target).await,
+    }
+}
+
+async fn send(app: &AppHandle, s: &Settings, prepared: &Prepared, target: Lang) -> Result<SubmitResult, OutboundError> {
+    let state = app.state::<AppState>();
     if target != s.target_lang {
         tray::set_target(app, target);
     }
     let id = state.outbound_seq.next();
-
-    let cached = state.cache.guard().get(&prepared.text, target);
-    let translated = if let Some(hit) = cached {
-        hit.translated.clone()
-    } else {
-        let resp = translate::translate(app, &prepared.text, prepared.route.source, target)
-            .await
-            .map_err(|e| OutboundError { code: e.code().into(), detail: translate::user_detail(&e) })?;
-        state.cache.guard().put(
-            &prepared.text,
-            target,
-            crate::core::cache::CachedTranslation {
-                translated: resp.translated_text.clone(),
-                detected_source: Some(s.native_lang),
-                provider_id: resp.provider_id.clone(),
-            },
-        );
-        resp.translated_text.clone()
-    };
+    let (translated, _) = cached_translate(app, &prepared.text, prepared.route.source, target).await?;
     if !state.outbound_seq.is_latest(id) {
         return Err(OutboundError::new("stale"));
     }
@@ -92,5 +134,59 @@ pub async fn submit(app: &AppHandle, text: &str, target: Lang) -> Result<SubmitR
         .push(Direction::Outbound, s.native_lang.badge(), target, &prepared.text, &translated);
     state.quick_input.guard().draft.zeroize();
     tray::refresh(app);
-    Ok(SubmitResult { translated, target_badge: target.badge().into() })
+    if s.back_translate {
+        spawn_back_translation(app, translated.clone(), target, s.native_lang);
+    }
+    Ok(SubmitResult {
+        mode: SubmitMode::Sent,
+        translated,
+        source_badge: s.native_lang.badge().into(),
+        target_badge: target.badge().into(),
+        target_lang: target,
+    })
+}
+
+async fn read(app: &AppHandle, s: &Settings, prepared: &Prepared, target: Lang) -> Result<SubmitResult, OutboundError> {
+    let state = app.state::<AppState>();
+    let native = s.native_lang;
+    // Same source hint as a copied message: only script-certain languages.
+    let source = route_inbound(prepared.detected, native).ok().and_then(|r| r.source);
+    let id = state.outbound_seq.next();
+    let (meaning, detected) = cached_translate(app, &prepared.text, source, native).await?;
+    if !state.outbound_seq.is_latest(id) {
+        return Err(OutboundError::new("stale"));
+    }
+    let detected = detected.or(prepared.detected.confident_lang());
+    let badge = detected.map_or(prepared.detected.badge(), Lang::badge);
+    state.history.guard().push(Direction::Inbound, badge, native, &prepared.text, &meaning);
+
+    let mut next = target;
+    if s.reply_follows_sender
+        && let Some(l) = reply_lang(detected, &target_cycle(&s.enabled_target_langs, native))
+    {
+        next = l;
+        if l != s.target_lang {
+            tray::set_target(app, l);
+        }
+    }
+    state.quick_input.guard().draft.zeroize();
+    tray::refresh(app);
+    Ok(SubmitResult {
+        mode: SubmitMode::Read,
+        translated: meaning,
+        source_badge: badge.into(),
+        target_badge: next.badge().into(),
+        target_lang: next,
+    })
+}
+
+/// Translate the copied message back into the user's language and show both in
+/// the toast. Runs after the bar has closed, so sending is never slowed down.
+/// Costs one more request (cached for repeats).
+fn spawn_back_translation(app: &AppHandle, translated: String, from: Lang, native: Lang) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let back = cached_translate(&app, &translated, Some(from), native).await.ok().map(|(t, _)| t);
+        toast::show_sent(&app, native.badge(), from.badge(), &translated, back.as_deref());
+    });
 }

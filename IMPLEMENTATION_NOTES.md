@@ -240,6 +240,32 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
   - **Không có:** nội dung chat, bản dịch, key, tên gợi nhớ do người dùng đặt, đường dẫn endpoint.
   - Đi qua bộ chống vòng lặp clipboard, nên app không tự dịch báo cáo mình vừa sao chép.
 
+### Thanh dịch 2 chiều, dịch ngược, tên game, vị trí popup, hướng dẫn (2026-12-20)
+- **Thanh dịch nhanh hai chiều** (`core::router::bar_mode`):
+  - Chữ khác hệ chữ của người dùng (Trung, Hàn; hoặc tiếng Việt có dấu khi ngôn ngữ của bạn không phải tiếng Việt) được coi là tin nhắn của người khác. App dịch sang ngôn ngữ của bạn, hiện ngay dưới thanh, **không chép** vào clipboard, và để thanh mở để gõ trả lời.
+  - Chữ Latinh thì khó đoán: có thể là tiếng Anh, tiếng Việt không dấu, hay "go mid". App chỉ coi là tin của người khác khi nó được **dán** vào (thanh báo `pasted`) và không có từ viết tắt tiếng Việt. Gõ tay thì luôn là câu của bạn để gửi.
+- **Trả lời bằng tiếng người kia** (`reply_follows_sender`, mặc định bật):
+  - Sau khi đọc một tin (copy 2 lần hoặc dán vào thanh), ngôn ngữ đích chuyển sang ngôn ngữ của tin đó, nếu nó có trong vòng Tab.
+  - Tiếng Trung phồn thể khi vòng Tab chỉ có giản thể thì vẫn trả lời bằng tiếng Trung (`reply_lang`).
+- **Dịch ngược** (`back_translate`, mặc định bật):
+  - Sau khi chép câu đã dịch, app dịch câu đó về ngôn ngữ của bạn và hiện cả hai trong popup ("Đã chép" + nghĩa).
+  - Chạy sau khi thanh đã đóng, nên không làm chậm việc gửi. Tốn thêm một lượt mỗi câu (có cache). Lỗi khi dịch ngược thì popup chỉ hiện câu đã chép.
+- **Tên game** (`game_name`):
+  - Đưa vào hướng dẫn cho AI thành một dòng: "The players are playing the video game X…". DeepL nhận qua tham số `context`.
+  - `clean_game_name` chỉ giữ chữ cái (mọi hệ chữ), số, khoảng trắng và `-:.'&+`, tối đa 40 ký tự. Không có dấu ngoặc kép, `<>` hay xuống dòng, nên không thể chèn lệnh hay thẻ `<source_text>` vào prompt. Có test.
+  - Đổi tên game thì xóa cache dịch.
+- **Vị trí popup tự chọn** (`toast_custom`):
+  - Bản đồ màn hình thu nhỏ trong trang Overlay: bấm, kéo, hoặc dùng phím mũi tên.
+  - Góc gần nhất của popup đặt đúng điểm đã chọn, và popup luôn nằm trong màn hình (`toast_placement_at`, có test).
+  - Popup vẫn click-through, NOACTIVATE như cũ. Không có chế độ kéo popup trực tiếp, vì như vậy phải tạm bỏ cờ click-through.
+- **Thanh dịch nhanh cao 200 DIP** (trước là 120): đủ chỗ cho nghĩa dài tối đa 4 dòng. Vùng thêm vào trong suốt.
+- **Trang "Hướng dẫn"** là trang mở đầu của Cài đặt:
+  - Đọc tin, nhắn tin, đổi ngôn ngữ.
+  - API key là gì và lấy ở đâu; dùng được bao nhiêu; hết lượt thì sao; OmniRoute.
+  - Phím tắt lấy từ cài đặt thật.
+  - Thêm `README.md` cho người dùng.
+- **Ô "Game đang chơi"** cũng tự lưu sau 0,8 s ngừng gõ (`CommitInput.autoCommitMs`), để gõ xong đóng cửa sổ ngay vẫn không mất. Các ô endpoint vẫn chỉ lưu khi rời ô, để không báo lỗi khi địa chỉ mới gõ dở.
+
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).

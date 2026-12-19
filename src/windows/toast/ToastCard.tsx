@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ArrowRight, CircleExclamationPoint } from "lucide-react";
+import { ArrowRight, Check, CircleExclamationPoint, Undo2 } from "lucide-react";
 import { Pill } from "../../components/Pill";
 import { errorMessage, makeT } from "../../i18n";
 import type { ToastPayload } from "../../lib/types";
@@ -50,11 +50,22 @@ export function ToastCard({ toast, leaving }: Props) {
             <CircleExclamationPoint size={14} strokeWidth={1.5} aria-hidden />
             {t("toast.error")}
           </span>
+        ) : toast.kind === "sent" ? (
+          <span className="toast__tag toast__tag--sent">
+            <Check size={12} strokeWidth={2} aria-hidden />
+            {t("toast.copied")}
+          </span>
         ) : (
           <span className="toast__tag">{PROVIDER_TAG[toast.provider] ?? ""}</span>
         )}
       </div>
       <p className="toast__text">{text}</p>
+      {toast.kind === "sent" && toast.subtext && (
+        <p className="toast__back" title={t("toast.backTitle")}>
+          <Undo2 size={12} strokeWidth={1.5} aria-hidden />
+          <span>{toast.subtext}</span>
+        </p>
+      )}
       <div className="toast__progress" style={{ animationDuration: `${toast.durationMs}ms` }} />
     </div>
   );

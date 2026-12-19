@@ -2,7 +2,7 @@
 //! hand-off), Settings (normal window, created lazily and destroyed on close).
 
 use crate::app_state::{AppState, LockExt};
-use crate::core::placement::{quick_input_placement, toast_placement};
+use crate::core::placement::{quick_input_placement, toast_placement, toast_placement_at};
 use crate::core::router::target_cycle;
 use crate::i18n::t;
 use crate::platform::{focus, monitor, send_input, window_style};
@@ -107,7 +107,10 @@ pub fn place_and_show_toast<T: Serialize + Clone + Send + 'static>(app: &AppHand
         let s = app2.state::<AppState>().settings_snapshot();
         let fg = focus::foreground_window();
         let (rect, scale) = monitor::monitor_for_window(fg);
-        let p = toast_placement(rect, scale, s.toast_corner, s.toast_margin_pct);
+        let p = match s.toast_custom {
+            Some(point) => toast_placement_at(rect, scale, point),
+            None => toast_placement(rect, scale, s.toast_corner, s.toast_margin_pct),
+        };
         // Twice: moving across monitors triggers a DPI change that may resize the window.
         window_style::show_at_no_activate(h, p.x, p.y, p.w, p.h);
         window_style::show_at_no_activate(h, p.x, p.y, p.w, p.h);

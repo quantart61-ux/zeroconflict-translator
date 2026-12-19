@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CircleX, Info, TriangleExclamationPoint } from "lucide-react";
 
-export function Card({ title, desc, children }: { title?: string; desc?: string; children: ReactNode }) {
+export function Card({ title, desc, children }: { title?: ReactNode; desc?: string; children: ReactNode }) {
   return (
     <section className="card">
       {title && <h2 className="card__title">{title}</h2>}

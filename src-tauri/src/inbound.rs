@@ -7,7 +7,7 @@ use crate::core::cache::{CachedTranslation, normalize};
 use crate::core::input_source::{CapturedText, InputEvent};
 use crate::core::lang::Lang;
 use crate::core::pipeline::prepare_inbound;
-use crate::core::router::Direction;
+use crate::core::router::{Direction, reply_lang, target_cycle};
 use crate::core::settings::TriggerMode;
 use crate::{toast, translate, tray};
 use std::sync::atomic::Ordering;
@@ -17,6 +17,19 @@ use tauri::{AppHandle, Manager};
 /// Same language group (both Chinese scripts count as one, like the router does).
 fn same_language(a: Lang, b: Lang) -> bool {
     a == b || (a.is_chinese() && b.is_chinese())
+}
+
+/// After reading a message, answer in its language (if the user sends in it).
+fn follow_sender(app: &AppHandle, source: Option<Lang>) {
+    let s = app.state::<AppState>().settings_snapshot();
+    if !s.reply_follows_sender {
+        return;
+    }
+    if let Some(l) = reply_lang(source, &target_cycle(&s.enabled_target_langs, s.native_lang))
+        && l != s.target_lang
+    {
+        tray::set_target(app, l);
+    }
 }
 
 /// Entry point for every input-source event (clipboard-listener thread).
@@ -70,6 +83,7 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
         let badge = hit.detected_source.map(|l| l.badge().to_string()).unwrap_or(source_badge);
         state.history.guard().push(Direction::Inbound, &badge, target, &prepared.text, &hit.translated);
         toast::show_translation(app, &badge, target.badge(), &hit.translated, &hit.provider_id);
+        follow_sender(app, hit.detected_source.or(prepared.detected.confident_lang()));
         tray::refresh(app);
         return;
     }
@@ -102,6 +116,7 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
                 );
                 state.history.guard().push(Direction::Inbound, &badge, target, &prepared.text, &resp.translated_text);
                 toast::show_translation(&app2, &badge, target.badge(), &resp.translated_text, &resp.provider_id);
+                follow_sender(&app2, resp.detected_source.or(prepared.detected.confident_lang()));
                 tray::refresh(&app2);
             }
             Err(e) => {

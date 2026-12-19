@@ -5,10 +5,14 @@ import { Banner, Card, Field } from "../../../components/Card";
 import { Segmented } from "../../../components/Segmented";
 import { Slider } from "../../../components/Slider";
 import { ipc } from "../../../lib/ipc";
-import type { ToastCorner } from "../../../lib/types";
+import type { ToastCorner, ToastPoint } from "../../../lib/types";
+import { ToastSpotPicker } from "./ToastSpotPicker";
 import type { PageProps } from "./types";
 
 const CORNERS: ToastCorner[] = ["top-left", "top-right", "bottom-left", "bottom-right"];
+type Spot = ToastCorner | "custom";
+/** Just above where most games put the chat box (bottom left). */
+const DEFAULT_SPOT: ToastPoint = { x_pct: 3, y_pct: 70 };
 
 export function OverlayPage({ t, view, update }: PageProps) {
   const s = view.settings;
@@ -26,11 +30,19 @@ export function OverlayPage({ t, view, update }: PageProps) {
   return (
     <>
       <Card title={t("settings.overlay.sectionToast")}>
-        <Field label={t("settings.overlay.corner")}>
-          <Segmented<ToastCorner> label={t("settings.overlay.corner")} value={s.toast_corner}
-            options={CORNERS.map((c) => ({ value: c, label: t(`settings.overlay.corners.${c}`) }))}
-            onChange={(v) => void update({ toast_corner: v })} />
+        <Field label={t("settings.overlay.corner")} stack>
+          <Segmented<Spot> label={t("settings.overlay.corner")} value={s.toast_custom ? "custom" : s.toast_corner}
+            options={[...CORNERS, "custom" as const].map((c) => ({ value: c, label: t(`settings.overlay.corners.${c}`) }))}
+            onChange={(v) => void (v === "custom"
+              ? update({ toast_custom: s.toast_custom ?? DEFAULT_SPOT })
+              : update({ toast_corner: v, toast_custom: null }))} />
         </Field>
+        {s.toast_custom && (
+          <Field label={t("settings.overlay.spot")} hint={t("settings.overlay.spotHint")} stack>
+            <ToastSpotPicker value={s.toast_custom} label={t("settings.overlay.spot")}
+              onCommit={(p) => void update({ toast_custom: p })} />
+          </Field>
+        )}
         <Field label={t("settings.overlay.opacity")}>
           <Slider label={t("settings.overlay.opacity")} value={s.toast_opacity} min={0.5} max={1} step={0.02}
             format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => void update({ toast_opacity: v })} />
@@ -40,10 +52,12 @@ export function OverlayPage({ t, view, update }: PageProps) {
             options={["14", "15", "16"].map((v) => ({ value: v, label: `${v}px` }))}
             onChange={(v) => void update({ toast_font_size: Number(v) })} />
         </Field>
-        <Field label={t("settings.overlay.margin")}>
-          <Slider label={t("settings.overlay.margin")} value={s.toast_margin_pct} min={0} max={10} step={0.5}
-            format={(v) => `${v}%`} onCommit={(v) => void update({ toast_margin_pct: v })} />
-        </Field>
+        {!s.toast_custom && (
+          <Field label={t("settings.overlay.margin")}>
+            <Slider label={t("settings.overlay.margin")} value={s.toast_margin_pct} min={0} max={10} step={0.5}
+              format={(v) => `${v}%`} onCommit={(v) => void update({ toast_margin_pct: v })} />
+          </Field>
+        )}
         <Field label={t("settings.overlay.maxChars")}>
           <Slider label={t("settings.overlay.maxChars")} value={s.toast_max_chars} min={50} max={500} step={10}
             onCommit={(v) => void update({ toast_max_chars: v })} />

@@ -61,6 +61,11 @@ pub fn build_body(req: &TranslationRequest) -> Value {
     if let Some(src) = req.source_lang {
         body["source_lang"] = json!(source_code(src));
     }
+    // DeepL's `context` steers the translation and is not itself translated.
+    let game = crate::core::settings::clean_game_name(&req.game);
+    if !game.is_empty() {
+        body["context"] = json!(format!("Chat between players of the video game {game}."));
+    }
     body
 }
 
@@ -120,11 +125,16 @@ mod tests {
             source_lang: Some(Lang::Ko),
             target_lang: Lang::ZhTw,
             game_tone: false,
+            game: String::new(),
             timeout_ms: 5000,
         };
         let b = build_body(&req);
         assert_eq!(b["target_lang"], "ZH-HANT");
         assert_eq!(b["source_lang"], "KO");
+        assert!(b.get("context").is_none());
+        let mut req = req.clone();
+        req.game = "Dota 2".into();
+        assert_eq!(build_body(&req)["context"], "Chat between players of the video game Dota 2.");
         let v = json!({"translations":[{"detected_source_language":"KO","text":"你好"}]});
         assert_eq!(parse_response(&v).unwrap(), ("你好".to_string(), Some(Lang::Ko)));
     }

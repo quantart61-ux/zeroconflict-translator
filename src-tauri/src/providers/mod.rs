@@ -31,6 +31,8 @@ pub struct TranslationRequest {
     pub target_lang: Lang,
     /// Ask LLM providers to keep gaming terms / shorthand natural.
     pub game_tone: bool,
+    /// Game being played (user setting, cleaned), or empty.
+    pub game: String,
     pub timeout_ms: u64,
 }
 
@@ -213,6 +215,7 @@ mod tests {
             source_lang: None,
             target_lang: Lang::Vi,
             game_tone: true,
+            game: String::new(),
             timeout_ms,
         }
     }

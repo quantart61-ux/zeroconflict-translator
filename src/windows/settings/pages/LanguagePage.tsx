@@ -3,9 +3,10 @@ import { Segmented } from "../../../components/Segmented";
 import { Select } from "../../../components/Select";
 import { Slider } from "../../../components/Slider";
 import { Toggle } from "../../../components/Toggle";
-import { ALL_LANGS, LANG_BADGE } from "../../../lib/types";
+import { ALL_LANGS, LANG_BADGE, MAX_GAME_NAME } from "../../../lib/types";
 import type { Lang, TriggerMode, UiLang } from "../../../lib/types";
 import { HotkeyField } from "../HotkeyField";
+import { CommitInput } from "./CommitInput";
 import type { PageProps } from "./types";
 
 export function LanguagePage({ t, view, update }: PageProps) {
@@ -46,6 +47,21 @@ export function LanguagePage({ t, view, update }: PageProps) {
           <Segmented<UiLang> label={t("settings.lang.uiLang")} value={s.ui_lang}
             options={[{ value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }]}
             onChange={(v) => void update({ ui_lang: v })} />
+        </Field>
+      </Card>
+
+      <Card title={t("settings.lang.sectionSmart")}>
+        <Field label={t("settings.lang.game")} hint={t("settings.lang.gameHint")}>
+          <CommitInput value={s.game_name} label={t("settings.lang.game")} placeholder={t("settings.lang.gamePlaceholder")}
+            maxLength={MAX_GAME_NAME} autoCommitMs={800} onCommit={(v) => void update({ game_name: v })} />
+        </Field>
+        <Field label={t("settings.lang.replyFollows")} hint={t("settings.lang.replyFollowsHint")}>
+          <Toggle label={t("settings.lang.replyFollows")} checked={s.reply_follows_sender}
+            onChange={(v) => void update({ reply_follows_sender: v })} />
+        </Field>
+        <Field label={t("settings.lang.backTranslate")} hint={t("settings.lang.backTranslateHint")}>
+          <Toggle label={t("settings.lang.backTranslate")} checked={s.back_translate}
+            onChange={(v) => void update({ back_translate: v })} />
         </Field>
       </Card>
 

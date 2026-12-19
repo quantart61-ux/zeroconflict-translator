@@ -56,6 +56,27 @@
 .toast__tag--error {
   color: var(--danger);
 }
+.toast__back {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.87em;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  text-shadow: var(--text-shadow-toast);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.toast__back svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+.toast__tag--sent {
+  color: var(--success);
+}
 .toast__text {
   margin: 0;
   font-weight: 500;

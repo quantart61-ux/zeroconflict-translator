@@ -6,6 +6,12 @@ export const ALL_LANGS: Lang[] = ["zh-CN", "zh-TW", "ko", "en", "vi"];
 export type UiLang = "vi" | "en";
 export type TriggerMode = "double_copy" | "single_copy";
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+export interface ToastPoint {
+  x_pct: number;
+  y_pct: number;
+}
+/** Longest game name kept (mirrors `MAX_GAME_NAME`). */
+export const MAX_GAME_NAME = 40;
 export type ProviderKind = "gemini" | "openai_compatible" | "google_cloud" | "deepl" | "mock";
 export const PROVIDERS: ProviderKind[] = ["gemini", "openai_compatible", "google_cloud", "deepl", "mock"];
 
@@ -50,12 +56,20 @@ export interface Settings {
   hotkey_quick_input: string;
   hotkey_toggle_pause: string;
   toast_corner: ToastCorner;
+  /** Spot the user picked (percent of the screen); null = use `toast_corner`. */
+  toast_custom: ToastPoint | null;
   toast_opacity: number;
   toast_font_size: number;
   toast_margin_pct: number;
   toast_max_chars: number;
   strip_chat_prefix: boolean;
   auto_paste_enabled: boolean;
+  /** Game being played, given to the translator as context. */
+  game_name: string;
+  /** Show what a sent message says, translated back. */
+  back_translate: boolean;
+  /** Reply in the language of the last message read. */
+  reply_follows_sender: boolean;
   connections: Connection[];
   disclaimer_accepted: boolean;
   launch_at_startup: boolean;
@@ -89,7 +103,7 @@ export interface HotkeyCheck {
   warning: "system_reserved" | "editing_shortcut" | null;
 }
 
-export type ToastKind = "translation" | "error" | "preview";
+export type ToastKind = "translation" | "sent" | "error" | "preview";
 
 export interface ToastPayload {
   id: number;
@@ -97,6 +111,8 @@ export interface ToastPayload {
   sourceBadge: string;
   targetBadge: string;
   text: string;
+  /** `sent`: the message translated back into the user's language. */
+  subtext: string | null;
   provider: string;
   errorCode: string | null;
   errorDetail: string | null;
@@ -117,8 +133,13 @@ export interface QuickInputState {
 }
 
 export interface SubmitResult {
+  /** `sent`: translated and copied. `read`: a pasted message, shown in the user's language. */
+  mode: "sent" | "read";
   translated: string;
+  sourceBadge: string;
   targetBadge: string;
+  /** Target for the next message (after `read`, possibly the sender's language). */
+  targetLang: Lang;
 }
 
 /** Error shape returned by every command. */

@@ -54,7 +54,8 @@ pub async fn translate(
     source: Option<Lang>,
     target: Lang,
 ) -> Result<TranslationResponse, TranslationError> {
-    let conns: Vec<Connection> = app.state::<AppState>().settings_snapshot().active_connections().cloned().collect();
+    let settings = app.state::<AppState>().settings_snapshot();
+    let conns: Vec<Connection> = settings.active_connections().cloned().collect();
     if conns.is_empty() {
         return Err(TranslationError::InvalidConfig("no_connection".into()));
     }
@@ -78,6 +79,7 @@ pub async fn translate(
             source_lang: source,
             target_lang: target,
             game_tone: true,
+            game: settings.game_name.clone(),
             timeout_ms: u64::try_from(budget.as_millis()).unwrap_or(DEFAULT_TIMEOUT_MS),
         };
         match run(app, conn, &req, !has_backup).await {

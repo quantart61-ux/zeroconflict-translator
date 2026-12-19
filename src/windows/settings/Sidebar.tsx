@@ -1,9 +1,10 @@
-import { KeyRound, Languages, Layers, MessagesSquare, ShieldCheck } from "lucide-react";
+import { BookOpen, KeyRound, Languages, Layers, MessagesSquare, ShieldCheck } from "lucide-react";
 import type { TFunction } from "../../i18n";
 
-export type PageId = "langHotkeys" | "overlay" | "provider" | "security";
+export type PageId = "guide" | "langHotkeys" | "overlay" | "provider" | "security";
 
 const NAV: { id: PageId; icon: typeof Languages }[] = [
+  { id: "guide", icon: BookOpen },
   { id: "langHotkeys", icon: Languages },
   { id: "overlay", icon: Layers },
   { id: "provider", icon: KeyRound },

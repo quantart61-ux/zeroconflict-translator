@@ -97,13 +97,16 @@
   "toast": {
     "preview": "Đây là Toast xem trước. Chỉnh góc, độ đục và cỡ chữ trong Cài đặt.",
     "previewBadge": "XEM THỬ",
-    "error": "Lỗi"
+    "error": "Lỗi",
+    "copied": "Đã chép",
+    "backTitle": "Nghĩa của câu bạn sắp gửi"
   },
   "quickInput": {
-    "placeholder": "Gõ để dịch... · Tab đổi đích · Enter copy",
+    "placeholder": "Gõ câu để gửi · dán tin để đọc nghĩa",
     "translating": "Đang dịch…",
     "copied": "Đã copy",
-    "label": "Ô nhập câu cần dịch"
+    "label": "Ô nhập câu cần dịch",
+    "replyPlaceholder": "Gõ câu trả lời… · Enter để dịch và chép"
   },
   "settings": {
     "title": "Cài đặt",
@@ -111,7 +114,8 @@
       "langHotkeys": "Ngôn ngữ & Phím tắt",
       "overlay": "Overlay",
       "provider": "Dịch & API",
-      "security": "Bảo mật & Giới thiệu"
+      "security": "Bảo mật & Giới thiệu",
+      "guide": "Hướng dẫn"
     },
     "lang": {
       "sectionLanguages": "Ngôn ngữ",
@@ -141,7 +145,15 @@
       "hotkeyWarnSystem": "Tổ hợp này có thể trùng phím tắt hệ thống của Windows.",
       "hotkeyWarnEditing": "Tổ hợp này trùng phím chỉnh sửa (copy/dán).",
       "launchAtStartup": "Khởi động cùng Windows",
-      "launchAtStartupHint": "Chạy ẩn dưới khay hệ thống, không cần quyền Administrator."
+      "launchAtStartupHint": "Chạy ẩn dưới khay hệ thống, không cần quyền Administrator.",
+      "sectionSmart": "Dịch thông minh",
+      "game": "Game đang chơi",
+      "gameHint": "Giúp AI dịch đúng từ lóng, tên tướng và vật phẩm của game. Để trống nếu không cần.",
+      "gamePlaceholder": "VD: Liên Minh Huyền Thoại, Valorant",
+      "replyFollows": "Trả lời bằng tiếng người kia",
+      "replyFollowsHint": "Vừa đọc tin tiếng Hàn thì câu bạn gõ tiếp theo tự dịch sang tiếng Hàn.",
+      "backTranslate": "Dịch ngược để kiểm tra",
+      "backTranslateHint": "Sau khi chép câu đã dịch, popup hiện thêm nghĩa của câu đó bằng ngôn ngữ của bạn, để chắc chắn trước khi gửi. Tốn thêm 1 lượt mỗi câu."
     },
     "overlay": {
       "sectionToast": "Toast dịch",
@@ -150,7 +162,8 @@
         "top-left": "Trên trái",
         "top-right": "Trên phải",
         "bottom-left": "Dưới trái",
-        "bottom-right": "Dưới phải"
+        "bottom-right": "Dưới phải",
+        "custom": "Tự chọn"
       },
       "opacity": "Độ đục nền",
       "fontSize": "Cỡ chữ",
@@ -158,7 +171,9 @@
       "maxChars": "Độ dài tối đa được dịch",
       "preview": "Hiện thử Toast",
       "previewHint": "Toast xem trước hiện trên màn hình đang dùng, không cần mở game.",
-      "fullscreenNote": "Overlay không can thiệp game nên chỉ hiện trên game chạy Borderless Windowed hoặc Windowed, không hiện trên Exclusive Fullscreen."
+      "fullscreenNote": "Overlay không can thiệp game nên chỉ hiện trên game chạy Borderless Windowed hoặc Windowed, không hiện trên Exclusive Fullscreen.",
+      "spot": "Vị trí popup",
+      "spotHint": "Bấm hoặc kéo tới chỗ khung chat của game trên màn hình, rồi bấm Xem thử để kiểm tra."
     },
     "provider": {
       "sectionProvider": "Nhà cung cấp dịch",
@@ -204,7 +219,7 @@
       "preset": "Loại kết nối muốn thêm",
       "presets": {
         "gemini": "Gemini (key miễn phí)",
-        "omniroute": "OmniRoute (chạy trên máy này)",
+        "omniroute": "OmniRoute",
         "openrouter": "OpenRouter",
         "openai": "OpenAI-compatible khác",
         "deepl": "DeepL",
@@ -241,6 +256,49 @@
       "diagDesc": "Khi app không chạy đúng, bấm nút này rồi dán vào tin nhắn gửi người hỗ trợ. Chỉ gồm phiên bản, cài đặt và mã lỗi; không có nội dung chat, bản dịch hay key.",
       "copyDiag": "Sao chép thông tin chẩn đoán",
       "diagCopied": "Đã sao chép"
+    },
+    "guide": {
+      "lead": "App giúp bạn hiểu tin nhắn của người chơi nước ngoài và trả lời họ bằng tiếng của họ. Bạn chỉ cần đọc và gõ tiếng Việt.",
+      "setupFirst": "App chưa có API key nên chưa dịch được. Làm phần \"API key là gì, lấy ở đâu?\" bên dưới (khoảng 1 phút, miễn phí).",
+      "setupAction": "Gắn key ngay",
+      "readTitle": "Đọc tin nhắn của người khác",
+      "readWay1": "Cách 1: copy hai lần (Discord, Steam, trình duyệt, game cho bôi đen chat)",
+      "readA1": "Bôi đen tin nhắn cần hiểu.",
+      "readA2": "Nhấn Ctrl+C hai lần liền. Bản dịch hiện trên màn hình vài giây.",
+      "readWay2": "Cách 2: dán vào thanh dịch nhanh",
+      "readB1": "Copy tin nhắn (Ctrl+C), rồi nhấn {hotkey} để mở thanh dịch.",
+      "readB2": "Nhấn Ctrl+V để dán, rồi nhấn Enter.",
+      "readB3": "Nghĩa hiện ngay dưới thanh. Gõ luôn câu trả lời vào thanh.",
+      "readNote": "Nhiều game (Liên Minh, Valorant…) không cho bôi đen khung chat nên chưa đọc được theo cách này. Chiều gõ trả lời thì dùng được ở mọi game.",
+      "sendTitle": "Nhắn cho người nước ngoài",
+      "send1": "Nhấn {hotkey}. Thanh dịch hiện giữa màn hình.",
+      "send2": "Gõ tiếng Việt như bình thường (có dấu hay không dấu đều được), rồi nhấn Enter.",
+      "send3": "App tự chép câu đã dịch. Bấm vào khung chat của game, nhấn Ctrl+V.",
+      "send4": "Nhấn Enter trong game để gửi.",
+      "sendNote": "Popup nhỏ hiện câu vừa chép kèm nghĩa dịch ngược, để bạn biết mình sắp gửi gì.",
+      "langTitle": "Đổi ngôn ngữ",
+      "lang1": "App tự trả lời bằng tiếng của người vừa nhắn: vừa đọc tin tiếng Hàn thì câu bạn gõ tiếp theo được dịch sang tiếng Hàn.",
+      "lang2": "Muốn đổi bằng tay: nhấn Tab trong thanh dịch. Chọn các ngôn ngữ có trong vòng Tab ở trang Ngôn ngữ & Phím tắt.",
+      "keyTitle": "API key là gì, lấy ở đâu?",
+      "keyWhat": "App không tự dịch mà gửi câu tới một dịch vụ AI. API key là \"thẻ ra vào\" riêng của bạn để dùng dịch vụ đó. Key Gemini của Google miễn phí.",
+      "key1": "Bấm \"Mở trang lấy key Gemini\" bên dưới và đăng nhập tài khoản Google.",
+      "key2": "Bấm \"Create API key\", rồi bấm nút Copy cạnh key.",
+      "key3": "Vào trang Dịch & API, dán key vào ô \"Dán API key…\" rồi bấm \"Lưu key\".",
+      "key4": "Bấm \"Kiểm tra kết nối\". Thấy dòng chữ xanh là xong.",
+      "keyOpen": "Mở trang lấy key Gemini",
+      "keyGoSettings": "Tới trang Dịch & API",
+      "quotaTitle": "Dùng được bao nhiêu?",
+      "quota1": "Key Gemini miễn phí dịch được khoảng 500 câu mỗi ngày. Trang Dịch & API ghi số câu đã dùng, còn lại và giờ có lượt mới (15:00 giờ Việt Nam vào mùa đông, 14:00 vào mùa hè).",
+      "quota2": "Hết lượt: bấm \"Thêm kết nối\" và dán một key khác (tối đa 5 kết nối). Kết nối đầu hết lượt hoặc lỗi thì app tự chuyển sang kết nối tiếp theo.",
+      "gatewayTitle": "Dùng OmniRoute hoặc cổng API riêng",
+      "gateway1": "Thêm kết nối loại \"OmniRoute\". Dán địa chỉ của nó (chạy trên máy này: http://localhost:20128/v1; chạy trên máy chủ: địa chỉ https:// của bạn), dán key nếu có, và điền tên model hoặc tên combo trong trang quản lý của OmniRoute.",
+      "keySafe": "Key được mã hóa trên máy bạn và chỉ gửi tới dịch vụ bạn chọn. Nội dung chat không được lưu ra ổ cứng.",
+      "tipsTitle": "Mẹo",
+      "tip1": "Điền tên game ở trang Ngôn ngữ & Phím tắt để AI dịch đúng từ lóng của game.",
+      "tip2": "Đặt popup bản dịch cạnh khung chat của game ở trang Overlay (chọn \"Tự chọn\").",
+      "tip3": "Trong thanh dịch: Esc để đóng, phím ↑ để gọi lại câu chưa gửi.",
+      "tip4": "Nhấn {pause} để tạm dừng hoặc bật lại app.",
+      "tip5": "Game chạy Fullscreen có thể che popup. Chọn chế độ Borderless hoặc Windowed trong cài đặt game."
     }
   },
   "disclaimer": {
