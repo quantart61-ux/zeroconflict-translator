@@ -16,6 +16,7 @@
     "allow-accept-disclaimer",
     "allow-set-paused",
     "allow-clear-ram-data",
-    "allow-open-key-page"
+    "allow-open-key-page",
+    "allow-copy-diagnostics"
   ]
 }

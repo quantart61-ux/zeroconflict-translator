@@ -37,4 +37,6 @@ export const ipc = {
   acceptDisclaimer: () => invoke<SettingsView>("accept_disclaimer"),
   setPaused: (paused: boolean) => invoke<SettingsView>("set_paused", { paused }),
   clearRamData: () => invoke<void>("clear_ram_data"),
+  /** Copies a support report (codes only, no chat or keys) and returns it. */
+  copyDiagnostics: () => invoke<string>("copy_diagnostics"),
 };

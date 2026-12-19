@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Ban, Check, EyeOff, Gamepad2, MemoryStick, RotateCcw } from "lucide-react";
+import { Ban, Check, ClipboardCopy, EyeOff, Gamepad2, MemoryStick, RotateCcw } from "lucide-react";
 import { Button } from "../../../components/Button";
 import { Card } from "../../../components/Card";
+import { errorMessage } from "../../../i18n";
 import { ipc } from "../../../lib/ipc";
+import { asCmdError } from "../../../lib/types";
 import type { PageProps } from "./types";
 
 const POINTS = [
@@ -14,6 +16,16 @@ const POINTS = [
 
 export function SecurityPage({ t, view, onShowDisclaimer }: PageProps & { onShowDisclaimer: () => void }) {
   const [cleared, setCleared] = useState(false);
+  const [diag, setDiag] = useState<{ text: string; error: string }>({ text: "", error: "" });
+
+  const copyDiag = async () => {
+    try {
+      setDiag({ text: await ipc.copyDiagnostics(), error: "" });
+    } catch (e) {
+      const err = asCmdError(e);
+      setDiag({ text: "", error: errorMessage(t, err.code, err.detail) });
+    }
+  };
 
   const clear = async () => {
     await ipc.clearRamData();
@@ -41,6 +53,21 @@ export function SecurityPage({ t, view, onShowDisclaimer }: PageProps & { onShow
             </span>
           )}
         </div>
+      </Card>
+      <Card title={t("settings.security.sectionDiag")} desc={t("settings.security.diagDesc")}>
+        <div className="key-row">
+          <Button variant="outline" icon={<ClipboardCopy size={16} strokeWidth={1.5} />} onClick={() => void copyDiag()}>
+            {t("settings.security.copyDiag")}
+          </Button>
+          {diag.text && (
+            <span className="status-line status-line--success">
+              <Check size={14} strokeWidth={2} aria-hidden />
+              {t("settings.security.diagCopied")}
+            </span>
+          )}
+          {diag.error && <span className="status-line status-line--error">{diag.error}</span>}
+        </div>
+        {diag.text && <pre className="diag-text">{diag.text}</pre>}
       </Card>
       <Card title={t("settings.security.sectionAbout")}>
         <p className="muted-text">{t("settings.security.about")}</p>

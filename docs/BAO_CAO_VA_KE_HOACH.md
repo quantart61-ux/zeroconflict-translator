@@ -72,13 +72,13 @@ Nguyên tắc: **app không bao giờ được hỏng trong im lặng.** Mỗi k
 | F9 | Không khởi động được (WebView2 thiếu, lỗi khởi tạo) | **App thoát im lặng** | Hiện hộp thoại Windows nói rõ lỗi và cách khắc phục | ✅ đợt này |
 | F10 | Kho key không giải mã được (đổi máy, đổi user Windows) | "Không truy cập được kho khóa mã hóa." | Câu thông báo hướng dẫn nhập lại key | ✅ đợt này |
 | F11 | Google chặn nội dung (safety), output rỗng, bị cắt | "Nhà cung cấp dịch gặp lỗi (mã: BLOCKED)" | Thông báo riêng cho từng mã | ✅ đợt này |
-| F12 | Google bị chặn ở quốc gia/mạng công ty (cần proxy hệ thống) | Quá giờ/mất mạng | Ghi chú: dùng provider khác (DeepL, OpenAI-compatible) | ⏳ cần hỗ trợ proxy hệ thống |
+| F12 | Google bị chặn ở quốc gia/mạng công ty (cần proxy hệ thống) | Quá giờ/mất mạng | App dùng proxy cấu hình trong Windows; hoặc thêm kết nối dự phòng khác | ✅ đợt 4 (chưa thử trên mạng có proxy thật) |
 | F13 | Model bị Google ngừng (404) | Thông báo "model không tồn tại" | Đã có | ✅ có sẵn |
 | F14 | Game độc quyền bàn phím / anti-cheat chặn focus | Toast "Windows không cho thanh nhập lấy bàn phím" | Đã có; ghi chú thêm dùng chế độ cửa sổ không viền | ✅ có sẵn |
 | F15 | App khác (Ditto, trình quản lý clipboard) ghi clipboard liên tục | Có thể dịch nhầm | Đã có: chế độ copy 2 lần + bỏ qua định dạng riêng tư | ✅ có sẵn |
 | F16 | Cập nhật phiên bản mới | Người dùng phải tự tải lại | Cần tự cập nhật + ký số | ⏳ P1 |
-| F17 | Báo lỗi từ người dùng | Không có cách gửi | Trang "Chẩn đoán" chỉ chứa mã lỗi, không chứa chat, để copy gửi hỗ trợ | ⏳ đợt sau |
-| F18 | Phím tắt được app kia nhả ra sau khi app mình đã mở | Vẫn báo bị chiếm cho tới khi đổi phím hoặc mở lại app | Tự thử đăng ký lại định kỳ | ⏳ đợt sau |
+| F17 | Báo lỗi từ người dùng | Không có cách gửi | Nút "Sao chép thông tin chẩn đoán": chỉ mã lỗi và cài đặt, không chat, không key | ✅ đợt 4 |
+| F18 | Phím tắt được app kia nhả ra sau khi app mình đã mở | Vẫn báo bị chiếm cho tới khi đổi phím hoặc mở lại app | Cứ 15 s thử đăng ký lại phím bị chiếm; lấy lại được thì tự hết cảnh báo | ✅ đợt 4 |
 | F19 | Hết lượt mà không biết dùng được bao lâu | Chỉ biết khi đã hết | Đếm lượt mỗi ngày cho từng kết nối; hiện đã dùng/còn lại/giờ có lượt mới; cảnh báo khi còn ≤ 10 % | ✅ đợt 3 |
 | F20 | Hết lượt thì phải đợi tới hôm sau | Không dịch được | Tối đa 5 kết nối API, tự chuyển sang kết nối tiếp theo; thông báo hết lượt gợi ý thêm key khác | ✅ đợt 3 |
 | F21 | Muốn dùng cổng gộp nhiều nhà cung cấp (OmniRoute) | Chỉ nhận HTTPS | Cho `http://` khi máy chủ là localhost, 127.0.0.1 hoặc ::1, không bắt buộc key | ✅ đợt 3 |

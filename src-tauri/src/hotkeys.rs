@@ -4,6 +4,7 @@ use crate::app_state::{AppState, HotkeyAction, LockExt};
 use crate::core::hotkey::Hotkey;
 use crate::core::settings::Settings;
 use serde::Serialize;
+use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
@@ -50,6 +51,51 @@ pub fn apply_and_report(app: &AppHandle, s: &Settings) -> bool {
     *app.state::<AppState>().hotkey_report.guard() = report;
     crate::health::set_issue(app, "hotkey_in_use", conflict);
     conflict
+}
+
+/// How often a shortcut held by another app is tried again.
+const RETRY_EVERY: Duration = Duration::from_secs(15);
+
+/// While a shortcut is taken by another app, keep trying to get it back, so it
+/// works again as soon as that app lets go (no restart, no settings change).
+pub fn start_conflict_retry(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(RETRY_EVERY);
+            let pending = {
+                let state = app.state::<AppState>();
+                let r = state.hotkey_report.guard();
+                r.quick_input.as_deref() == Some("in_use") || r.toggle_pause.as_deref() == Some("in_use")
+            };
+            if pending {
+                // The shortcut manager's window lives on the main thread.
+                let a = app.clone();
+                let _ = app.run_on_main_thread(move || retry_conflicts(&a));
+            }
+        }
+    });
+}
+
+/// Try again only the shortcuts that were taken; never touch working ones.
+fn retry_conflicts(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let s = state.settings_snapshot();
+    let mut report = state.hotkey_report.guard().clone();
+    let before = report.clone();
+    if report.quick_input.as_deref() == Some("in_use") {
+        report.quick_input = register_one(app, &s.hotkey_quick_input, HotkeyAction::QuickInput);
+    }
+    if report.toggle_pause.as_deref() == Some("in_use") {
+        report.toggle_pause = register_one(app, &s.hotkey_toggle_pause, HotkeyAction::TogglePause);
+    }
+    if report == before {
+        return;
+    }
+    let conflict = report.quick_input.is_some() || report.toggle_pause.is_some();
+    *state.hotkey_report.guard() = report;
+    crate::health::set_issue(app, "hotkey_in_use", conflict);
+    crate::commands::notify_settings_changed(app);
 }
 
 /// (Re)register every configured hotkey.

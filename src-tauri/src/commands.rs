@@ -349,6 +349,16 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: St
     result.map(|r| r.translated_text).map_err(|e| to_cmd_error(&e))
 }
 
+/// Copy a support report (codes and settings only, see `diagnostics`) and return
+/// it for display. Registered with the anti-loop guard, so it is not translated.
+#[tauri::command]
+pub fn copy_diagnostics(app: AppHandle, window: WebviewWindow) -> CmdResult<String> {
+    ensure(&window, SETTINGS)?;
+    let text = crate::diagnostics::report(&app);
+    outbound::copy_with_guard(&app, &text)?;
+    Ok(text)
+}
+
 #[tauri::command]
 pub fn preview_toast(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {
     ensure(&window, SETTINGS)?;

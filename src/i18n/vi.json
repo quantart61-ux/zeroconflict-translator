@@ -236,7 +236,11 @@
       "cleared": "Đã xóa lịch sử và cache",
       "sectionAbout": "Giới thiệu",
       "about": "Công cụ dịch chat cho game thủ: overlay hệ điều hành, không can thiệp vào game.",
-      "showDisclaimer": "Xem lại thông báo"
+      "showDisclaimer": "Xem lại thông báo",
+      "sectionDiag": "Chẩn đoán lỗi",
+      "diagDesc": "Khi app không chạy đúng, bấm nút này rồi dán vào tin nhắn gửi người hỗ trợ. Chỉ gồm phiên bản, cài đặt và mã lỗi; không có nội dung chat, bản dịch hay key.",
+      "copyDiag": "Sao chép thông tin chẩn đoán",
+      "diagCopied": "Đã sao chép"
     }
   },
   "disclaimer": {

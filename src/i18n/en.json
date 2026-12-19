@@ -236,7 +236,11 @@
       "cleared": "History and cache cleared",
       "sectionAbout": "About",
       "about": "Chat translation for gamers: an OS-level overlay that never touches the game.",
-      "showDisclaimer": "Show notice again"
+      "showDisclaimer": "Show notice again",
+      "sectionDiag": "Troubleshooting",
+      "diagDesc": "When the app misbehaves, click this and paste it into your message to support. It holds only the version, settings and error codes; no chat, translations or keys.",
+      "copyDiag": "Copy diagnostic info",
+      "diagCopied": "Copied"
     }
   },
   "disclaimer": {

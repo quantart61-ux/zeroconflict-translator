@@ -21,6 +21,7 @@ fn main() {
             "set_paused",
             "clear_ram_data",
             "open_key_page",
+            "copy_diagnostics",
         ])),
     )
     .expect("failed to run tauri-build");

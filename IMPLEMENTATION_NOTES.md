@@ -226,6 +226,20 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
   - Mọi máy chủ khác vẫn bắt buộc HTTPS. Đã test: `http://192.168.x`, `localhost.evil.com`, `127.0.0.2`, `user@localhost` đều bị từ chối.
 - **Xóa kết nối thì xóa luôn key của nó.** Đổi loại kết nối (ví dụ Gemini sang DeepL) cũng xóa key, vì key của dịch vụ này không được gửi sang dịch vụ khác.
 
+### Proxy, phím tắt tự lấy lại, chẩn đoán (2026-12-20)
+- **Proxy hệ thống:** bật tính năng `system-proxy` của `reqwest`, nên app đọc proxy cấu hình trong Windows (mạng trường học, công ty).
+  - Không thêm thư viện mới: `windows-registry` đã có trong cây phụ thuộc, do `tauri-plugin-autostart` kéo vào.
+  - Cổng chạy trên máy (localhost) vẫn bỏ qua proxy (`no_proxy`).
+- **Phím tắt tự lấy lại:** khi một phím tắt đang bị app khác giữ (`in_use`), cứ 15 s app thử đăng ký lại đúng phím đó. Những phím đang chạy bình thường thì không bị đụng tới.
+  - Lấy lại được thì cảnh báo tự tắt và trang Cài đặt tự cập nhật.
+  - Việc đăng ký chạy trên luồng chính, vì cửa sổ ẩn của plugin phím tắt nằm ở đó.
+- **"Sao chép thông tin chẩn đoán"** (trang Bảo mật & Giới thiệu, lệnh `copy_diagnostics`, chỉ cửa sổ Cài đặt được gọi) gồm:
+  - Phiên bản và hệ điều hành; mã trạng thái; các ngôn ngữ đang chọn; trạng thái phím tắt.
+  - Độ trễ trung bình; key store đọc được hay không.
+  - Mỗi kết nối: loại, đích (`official`, `local` hoặc chỉ tên máy chủ), model, có key hay không, trạng thái, số lượt hôm nay.
+  - **Không có:** nội dung chat, bản dịch, key, tên gợi nhớ do người dùng đặt, đường dẫn endpoint.
+  - Đi qua bộ chống vòng lặp clipboard, nên app không tự dịch báo cáo mình vừa sao chép.
+
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).

@@ -163,6 +163,10 @@ impl HealthMonitor {
         }
     }
 
+    pub fn issues(&self) -> impl Iterator<Item = &str> {
+        self.issues.iter().map(String::as_str)
+    }
+
     pub fn average_latency_ms(&self) -> Option<u32> {
         if self.latencies_ms.len() < MIN_SAMPLES {
             return None;

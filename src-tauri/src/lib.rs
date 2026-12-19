@@ -4,6 +4,7 @@
 pub mod app_state;
 pub mod commands;
 pub mod core;
+pub mod diagnostics;
 pub mod health;
 pub mod hotkeys;
 pub mod i18n;
@@ -48,6 +49,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // A shortcut taken by another app is flagged in the tray and opens Settings below.
     let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
+    hotkeys::start_conflict_retry(&handle);
 
     // Keep the OS autostart entry in sync with the stored preference.
     {
@@ -125,6 +127,7 @@ pub fn run() {
             commands::set_paused,
             commands::clear_ram_data,
             commands::open_key_page,
+            commands::copy_diagnostics,
         ])
         .build(tauri::generate_context!());
     let app = match app {
