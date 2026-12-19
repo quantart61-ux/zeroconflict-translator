@@ -138,7 +138,7 @@
         "mock": "Mock (xem thử, không cần key)"
       },
       "model": "Tên model",
-      "geminiModelHint": "Mặc định gemini-flash-latest (dòng Flash nhẹ, nhanh). Có thể đổi sang model khác.",
+      "geminiModelHint": "Mặc định gemini-flash-lite-latest (nhanh nhất, dưới 1 giây mỗi câu). Model lớn hơn có thể vượt giới hạn 5 giây.",
       "openaiModelHint": "Bắt buộc. Ví dụ tên model của dịch vụ bạn dùng.",
       "endpoint": "Endpoint (bắt buộc HTTPS)",
       "endpointHint": "Đường dẫn gốc, app sẽ gọi …/chat/completions.",

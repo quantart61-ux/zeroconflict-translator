@@ -61,7 +61,8 @@ impl ProviderKind {
     }
 }
 
-pub const DEFAULT_GEMINI_MODEL: &str = "gemini-flash-latest";
+/// Flash-Lite: measured 0.35–0.7 s per chat line (Flash: 4–17 s, over the 5 s cap).
+pub const DEFAULT_GEMINI_MODEL: &str = "gemini-flash-lite-latest";
 pub const DEFAULT_OPENAI_ENDPOINT: &str = "https://api.openai.com/v1";
 
 /// Non-secret model names and HTTPS endpoint overrides.

@@ -138,7 +138,7 @@
         "mock": "Mock (preview, no key)"
       },
       "model": "Model name",
-      "geminiModelHint": "Default gemini-flash-latest (lightweight, fast Flash line). You can change it.",
+      "geminiModelHint": "Default gemini-flash-lite-latest (fastest, under 1 s per line). Larger models may exceed the 5 s limit.",
       "openaiModelHint": "Required. The model name of the service you use.",
       "endpoint": "Endpoint (HTTPS required)",
       "endpointHint": "Base URL; the app calls …/chat/completions.",
