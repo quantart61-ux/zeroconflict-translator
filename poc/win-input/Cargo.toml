@@ -1,0 +1,32 @@
+[package]
+name = "win-input-poc"
+version = "0.0.1"
+description = "Proof of concept: does translated text typed by a keyboard-hook IME reach a chat box?"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+# Standalone crate: not part of the v1 app build. See CLAUDE.md rule 7.
+[workspace]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101.0", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

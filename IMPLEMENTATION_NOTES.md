@@ -266,6 +266,23 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
   - Thêm `README.md` cho người dùng.
 - **Ô "Game đang chơi"** cũng tự lưu sau 0,8 s ngừng gõ (`CommitInput.autoCommitMs`), để gõ xong đóng cửa sổ ngay vẫn không mất. Các ô endpoint vẫn chỉ lưu khi rời ô, để không báo lỗi khi địa chỉ mới gõ dở.
 
+### Bản thử bộ gõ dịch `poc/win-input/` (2026-12-20)
+- Mục đích: kiểm tra chữ do bộ gõ bắt phím gõ ra có vào được ô chat không. Đây là crate riêng, không thuộc app v1; `CLAUDE.md` mục 7 cho phép riêng thư mục này.
+- Quyết định sau 4 bản kiểm chéo:
+  - chạy trong một tiến trình;
+  - 3 trạng thái: Tắt → Đang gõ → Đang gửi → Tắt;
+  - chỉ cài hook trong phiên gõ;
+  - Enter chốt đúng câu đang hiện, không gửi lại;
+  - có lỗi thì trả bàn phím trước;
+  - thử 3 cách xuất chữ;
+  - khung xem trước Win32 thuần.
+- Dependency: chỉ crate `windows` 0.101 (cùng bản với app v1, thêm feature `Win32_UI_Accessibility` và `Win32_Security`).
+- Kết quả thử thật: xem `poc/win-input/README.md`.
+  - Ô nhập Win32 cổ điển: cả 3 cách đều đúng với tiếng Việt, Hàn, Trung, chữ ngoài BMP và câu dài.
+  - Esc và kill giữa phiên đều trả bàn phím ngay.
+  - Notepad mới của Windows 11 làm hỏng chữ.
+- Chưa thử trong game. Việc thử trong game là quyết định của người dùng, vì có rủi ro anti-cheat.
+
 ## 6. Việc còn để ngỏ (v2)
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).

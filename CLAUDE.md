@@ -18,6 +18,12 @@ Read `DESIGN.md` and `SPEC.md` completely before creating files or writing code.
 4. **Clipboard Anti-Loop:** Track programmatic clipboard writes via content hash + short suppression window (1500 ms) so the watcher never translates its own output. Use event-driven `AddClipboardFormatListener` (hidden message-only window) instead of tight polling.
 5. **Safe Mode by default:** Outbound translations auto-copy to clipboard only. Simulated paste (`SendInput`) is strictly opt-in in Settings and **OFF by default**.
 6. **Single Instance & User-Level Execution:** Enforce single instance (e.g., `tauri-plugin-single-instance`). Never request Administrator elevation. Store non-sensitive config in `%AppData%`.
+7. **Exception — Translation-IME proof of concept (`poc/win-input/` only, added 2026-12-20).** This experimental binary is separate from the v1 app and exists only to test whether typed text reaches a chat box. Inside it only:
+   - A `WH_KEYBOARD_LL` hook may be installed **only** after the user presses the PoC hotkey, and must be removed on Enter (before sending), Esc, foreground-window change, 30 s idle, any error, or the panic key. The hook callback only reads state, handles the panic key and queues the event: no I/O, no blocking, no UI, no network.
+   - `SendInput` (Unicode), clipboard paste and `WM_CHAR` may be used **only** to type the one sentence shown in the preview, once, when the user presses Enter.
+   - Still forbidden: DLL injection, reading/writing game memory, kernel drivers, screen capture, automating gameplay, writing keystrokes or text to disk or logs, any network call or API key.
+   - Fail-open: on any failure, give the keyboard back first.
+   - Test only in Notepad, a browser and a borderless window. Testing inside a game is the user's own decision after weighing the anti-cheat risk (kernel anti-cheat may ban by hardware, so an alt account does not protect the main one).
 
 ## Non-Negotiable Security Rules (4 Layers)
 1. **Client Privacy:**

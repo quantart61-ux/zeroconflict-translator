@@ -1,0 +1,341 @@
+//! Translation-IME proof of concept (see CLAUDE.md rule 7 and README.md).
+//!
+//! Ctrl+Alt+G starts a typing session in the window that is in front. Keys are
+//! held back from that window, a preview shows what Enter will send, and Enter
+//! types it with the chosen output mode. Nothing is written to disk and the
+//! console log never contains typed or sent text.
+
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("This proof of concept only runs on Windows.");
+}
+
+#[cfg(windows)]
+mod foreground;
+#[cfg(windows)]
+mod hook;
+#[cfg(windows)]
+mod output;
+mod phrases;
+#[cfg(windows)]
+mod preview;
+mod session;
+
+#[cfg(windows)]
+fn main() {
+    app::run();
+}
+
+#[cfg(windows)]
+mod app {
+    use crate::hook::{self, HookEvent, WM_HOOK_EVENT};
+    use crate::output::{self, Mode};
+    use crate::preview::{self, Content};
+    use crate::session::{Effect, Session, State};
+    use crate::foreground::{self, WM_FOREGROUND};
+    use std::cell::RefCell;
+    use std::time::Instant;
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow, GetMessageW, KillTimer,
+        MSG, PostQuitMessage, RegisterClassExW, SetTimer, TranslateMessage, WM_DESTROY, WM_HOTKEY, WM_PAINT, WM_TIMER,
+        WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    };
+    use windows::core::w;
+
+    const HK_TOGGLE: i32 = 1;
+    const HK_MODE1: i32 = 2;
+    const HK_MODE2: i32 = 3;
+    const HK_MODE3: i32 = 4;
+    const HK_QUIT: i32 = 5;
+    const TIMER_IDLE: usize = 1;
+    const TIMER_HIDE: usize = 2;
+
+    struct App {
+        session: Session,
+        mode: Mode,
+        target: HWND,
+        hwnd: HWND,
+    }
+
+    thread_local! {
+        static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+    }
+
+    fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+        APP.with(|a| a.borrow_mut().as_mut().map(f))
+    }
+
+    fn log(line: &str) {
+        println!("[poc] {line}");
+    }
+
+    fn hint(mode: Mode) -> String {
+        format!("Enter: gửi  ·  Esc: huỷ  ·  Pause: thoát khẩn  ·  {}", mode.label())
+    }
+
+    fn render(app: &App) {
+        let content = if app.session.source().is_empty() {
+            Content { main: "Gõ đi… (vd: vi, ko, zh, zhx, long, dirung)".into(), sub: hint(app.mode), phrase: false }
+        } else {
+            Content {
+                main: app.session.output(),
+                sub: format!("Đã gõ: {}   ·   {}", app.session.source(), hint(app.mode)),
+                phrase: app.session.is_phrase(),
+            }
+        };
+        preview::show(app.hwnd, app.target, content);
+    }
+
+    /// Stop everything that captures input, then forget the session.
+    fn end_session(app: &mut App, reason: &str) {
+        let was_hooked = hook::is_installed();
+        hook::uninstall();
+        foreground::uninstall();
+        unsafe {
+            let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
+        }
+        let was_active = app.session.cancel();
+        if was_hooked || was_active {
+            log(&format!("session {} ended: {reason}", app.session.id()));
+        }
+        preview::hide(app.hwnd);
+    }
+
+    fn start_session(app: &mut App) {
+        let target = unsafe { GetForegroundWindow() };
+        if target.is_invalid() || target == app.hwnd {
+            log("no foreground window, not starting");
+            return;
+        }
+        app.target = target;
+        if !app.session.start(Instant::now()) {
+            return;
+        }
+        if !hook::install(app.hwnd) {
+            log("keyboard hook could not be installed");
+            app.session.cancel();
+            return;
+        }
+        if !foreground::install(app.hwnd) {
+            log("foreground watcher could not be installed");
+            end_session(app, "error");
+            return;
+        }
+        unsafe {
+            SetTimer(Some(app.hwnd), TIMER_IDLE, 1000, None);
+        }
+        log(&format!("session {} started ({})", app.session.id(), app.mode.label()));
+        render(app);
+    }
+
+    fn commit(app: &mut App, text: String) {
+        // Give the keyboard back first: nothing of ours sees the output.
+        hook::uninstall();
+        foreground::uninstall();
+        unsafe {
+            let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
+        }
+        preview::hide(app.hwnd);
+        let id = app.session.id();
+        log(&format!("session {id} committing revision {}", app.session.revision()));
+        if unsafe { GetForegroundWindow() } != app.target {
+            app.session.finish_commit();
+            log(&format!("session {id} not sent: focus_changed"));
+            return;
+        }
+        let outcome = output::send(app.mode, &text, app.target);
+        app.session.finish_commit();
+        log(&format!(
+            "session {id} commit mode={:?} units={} ok={} detail={}",
+            app.mode, outcome.units, outcome.ok, outcome.detail
+        ));
+    }
+
+    fn on_hook_events(app: &mut App) {
+        while let Some(ev) = hook::next_event() {
+            match ev {
+                HookEvent::Panic => return end_session(app, "panic"),
+                HookEvent::SystemKey => return end_session(app, "system_key"),
+                HookEvent::Key(k) => match app.session.on_key(k, Instant::now()) {
+                    Effect::None => {}
+                    Effect::Render => render(app),
+                    Effect::Cancel => return end_session(app, "escape_or_empty"),
+                    Effect::Commit(text) => return commit(app, text),
+                },
+            }
+        }
+    }
+
+    fn set_mode(app: &mut App, mode: Mode) {
+        app.mode = mode;
+        log(&format!("output mode: {}", mode.label()));
+        if app.session.state() == State::Off {
+            let anchor = unsafe { GetForegroundWindow() };
+            preview::show(
+                app.hwnd,
+                anchor,
+                Content { main: format!("Cách xuất: {}", mode.label()), sub: "Ctrl+Alt+G để bắt đầu gõ".into(), phrase: false },
+            );
+            unsafe {
+                SetTimer(Some(app.hwnd), TIMER_HIDE, 1500, None);
+            }
+        } else {
+            render(app);
+        }
+    }
+
+    unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        match msg {
+            WM_PAINT => {
+                preview::paint(hwnd);
+                LRESULT(0)
+            }
+            WM_HOOK_EVENT => {
+                with_app(on_hook_events);
+                LRESULT(0)
+            }
+            WM_FOREGROUND => {
+                let fg = HWND(lparam.0 as *mut _);
+                with_app(|app| {
+                    if app.session.state() == State::Composing && fg != app.target && fg != app.hwnd {
+                        end_session(app, "focus_changed");
+                    }
+                });
+                LRESULT(0)
+            }
+            WM_TIMER => {
+                with_app(|app| match wparam.0 {
+                    TIMER_IDLE if app.session.idle_expired(Instant::now()) => end_session(app, "idle"),
+                    TIMER_IDLE if !hook::is_installed() && app.session.state() == State::Composing => {
+                        end_session(app, "hook_lost")
+                    }
+                    TIMER_HIDE => {
+                        unsafe {
+                            let _ = KillTimer(Some(app.hwnd), TIMER_HIDE);
+                        }
+                        if app.session.state() == State::Off {
+                            preview::hide(app.hwnd);
+                        }
+                    }
+                    _ => {}
+                });
+                LRESULT(0)
+            }
+            WM_HOTKEY => {
+                let quit = with_app(|app| match wparam.0 as i32 {
+                    HK_TOGGLE => {
+                        if app.session.state() == State::Off {
+                            start_session(app);
+                        } else {
+                            end_session(app, "toggled_off");
+                        }
+                        false
+                    }
+                    HK_MODE1 => {
+                        set_mode(app, Mode::Unicode);
+                        false
+                    }
+                    HK_MODE2 => {
+                        set_mode(app, Mode::Clipboard);
+                        false
+                    }
+                    HK_MODE3 => {
+                        set_mode(app, Mode::WmChar);
+                        false
+                    }
+                    HK_QUIT => {
+                        end_session(app, "quit");
+                        true
+                    }
+                    _ => false,
+                })
+                .unwrap_or(false);
+                if quit {
+                    unsafe {
+                        let _ = DestroyWindow(hwnd);
+                    }
+                }
+                LRESULT(0)
+            }
+            WM_DESTROY => {
+                hook::uninstall();
+                foreground::uninstall();
+                unsafe { PostQuitMessage(0) };
+                LRESULT(0)
+            }
+            _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+        }
+    }
+
+    pub fn run() {
+        unsafe {
+            let _mutex = CreateMutexW(None, false, w!("Local\\ZeroConflictWinInputPoc"));
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                eprintln!("[poc] already running");
+                return;
+            }
+            let Ok(hinstance) = GetModuleHandleW(None) else {
+                eprintln!("[poc] no module handle");
+                return;
+            };
+            let class = w!("ZeroConflictWinInputPocPreview");
+            let wc = WNDCLASSEXW {
+                cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+                lpfnWndProc: Some(wnd_proc),
+                hInstance: hinstance.into(),
+                lpszClassName: class,
+                ..Default::default()
+            };
+            RegisterClassExW(&wc);
+            let Ok(hwnd) = CreateWindowExW(
+                WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                class,
+                w!("ZeroConflict IME PoC"),
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                Some(hinstance.into()),
+                None,
+            ) else {
+                eprintln!("[poc] window creation failed");
+                return;
+            };
+            preview::init(hwnd);
+            APP.with(|a| {
+                *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd })
+            });
+
+            let mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+            let keys = [
+                (HK_TOGGLE, u32::from(b'G'), "Ctrl+Alt+G"),
+                (HK_MODE1, u32::from(b'1'), "Ctrl+Alt+1"),
+                (HK_MODE2, u32::from(b'2'), "Ctrl+Alt+2"),
+                (HK_MODE3, u32::from(b'3'), "Ctrl+Alt+3"),
+                (HK_QUIT, u32::from(b'Q'), "Ctrl+Alt+Q"),
+            ];
+            for (id, vk, name) in keys {
+                if RegisterHotKey(Some(hwnd), id, mods, vk).is_err() {
+                    eprintln!("[poc] hotkey {name} is taken by another app");
+                }
+            }
+            log("ready. Ctrl+Alt+G: start typing in the front window. Ctrl+Alt+1/2/3: output mode. Ctrl+Alt+Q: quit.");
+            log("samples: vi, ko, zh, zhx, long, dirung, gg, ff (anything else is sent as typed)");
+
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            hook::uninstall();
+            foreground::uninstall();
+        }
+    }
+}
