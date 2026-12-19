@@ -59,10 +59,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let paused = app.state::<AppState>().paused.clone();
     let mut source = ClipboardInputSource::new(paused);
     let sink_app = handle.clone();
-    source
-        .start(Box::new(move |ev| inbound::on_input(&sink_app, ev)))
-        .map_err(|e| format!("clipboard listener failed: {e:?}"))?;
-    app.manage(ClipboardSourceHolder(Mutex::new(Some(source))));
+    // A clipboard listener that cannot start (another app blocking it) must not kill
+    // the whole app: the Quick-Input bar still works without it.
+    if source.start(Box::new(move |ev| inbound::on_input(&sink_app, ev))).is_ok() {
+        app.manage(ClipboardSourceHolder(Mutex::new(Some(source))));
+    } else {
+        crate::app_state::log_error("clipboard_unavailable", "-");
+        app.manage(ClipboardSourceHolder(Mutex::new(None)));
+    }
 
     // Only the Windows login autostart starts silently in the tray, and only once the
     // app is ready to translate. A manual launch (Start menu, desktop icon) always shows

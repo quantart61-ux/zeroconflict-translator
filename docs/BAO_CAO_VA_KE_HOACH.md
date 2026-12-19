@@ -55,6 +55,30 @@ Chi tiết từng điểm nằm ở `IMPLEMENTATION_NOTES.md` mục 5. Các nhó
 | B8 | Hết lượt miễn phí chỉ báo chung chung | Báo rõ giới hạn (khoảng 15 câu/phút) và bảo đợi 1 phút | Chuỗi i18n vi/en |
 | — | Chưa có build tự động | CI GitHub Actions: test, clippy, build bộ cài, đính kèm file cài | Chạy trên GitHub sau khi push |
 
+### 2.4 Danh sách kiểu hỏng khi phát hành đại chúng (rà code 2026-12-20)
+
+Nguyên tắc: **app không bao giờ được hỏng trong im lặng.** Mỗi kiểu hỏng phải (1) có thông báo dễ hiểu nói cách khắc phục, (2) để lại trạng thái nhìn thấy được ở khay hệ thống và trong Cài đặt, và (3) không làm việc dịch vụ chậm hay hỏng thêm.
+
+| # | Kiểu hỏng | Trước đợt này người dùng thấy gì | Xử lý | Trạng thái |
+|---|---|---|---|---|
+| F1 | Hết lượt theo phút (429) | Mỗi lần copy lại báo lỗi, app vẫn gửi request làm lượt càng cạn | Đọc thời gian chờ Google trả về (`retryDelay`); trong lúc chờ không gọi API nữa, báo "còn X giây" | ✅ đợt này |
+| F2 | Hết lượt cả ngày (free tier) | Giống F1, đợi 1 phút vẫn lỗi, người dùng không hiểu | Nhận diện quota theo ngày, báo "hết lượt hôm nay, mai thử lại hoặc bật thanh toán" | ✅ đợt này |
+| F3 | Key bị thu hồi/xóa/sai | Chỉ hiện toast lỗi 5 s rồi mất | Trạng thái lỗi bền: icon khay chuyển đỏ, tooltip và menu khay ghi rõ, Cài đặt hiện cảnh báo | ✅ đợt này |
+| F4 | Google quá tải (503) hoặc mạng chập chờn | Báo lỗi ngay | Tự thử lại 1 lần nếu còn thời gian trong 5 s | ✅ đợt này |
+| F5 | API chậm kéo dài | Lúc được lúc quá giờ, không biết vì sao | Theo dõi độ trễ trung bình; chậm kéo dài thì cảnh báo và gợi ý đổi model | ✅ đợt này |
+| F6 | Mất mạng | Toast "Mất kết nối mạng" | Thêm trạng thái bền ở khay và tự xóa khi lần dịch sau thành công | ✅ đợt này |
+| F7 | Phím tắt Ctrl+Alt+T bị app khác chiếm lúc khởi động | **Bấm không có gì xảy ra, không ai báo** | Khởi động mà đăng ký phím thất bại thì báo ngay, mở Cài đặt và đánh dấu ô phím tắt | ✅ đợt này |
+| F8 | Không theo dõi được clipboard (bị app khác chặn) | **App thoát ngay khi khởi động, không thông báo** | App vẫn chạy (thanh nhập vẫn dùng được), báo trạng thái cảnh báo | ✅ đợt này |
+| F9 | Không khởi động được (WebView2 thiếu, lỗi khởi tạo) | **App thoát im lặng** | Hiện hộp thoại Windows nói rõ lỗi và cách khắc phục | ✅ đợt này |
+| F10 | Kho key không giải mã được (đổi máy, đổi user Windows) | "Không truy cập được kho khóa mã hóa." | Câu thông báo hướng dẫn nhập lại key | ✅ đợt này |
+| F11 | Google chặn nội dung (safety), output rỗng, bị cắt | "Nhà cung cấp dịch gặp lỗi (mã: BLOCKED)" | Thông báo riêng cho từng mã | ✅ đợt này |
+| F12 | Google bị chặn ở quốc gia/mạng công ty (cần proxy hệ thống) | Quá giờ/mất mạng | Ghi chú: dùng provider khác (DeepL, OpenAI-compatible) | ⏳ cần hỗ trợ proxy hệ thống |
+| F13 | Model bị Google ngừng (404) | Thông báo "model không tồn tại" | Đã có | ✅ có sẵn |
+| F14 | Game độc quyền bàn phím / anti-cheat chặn focus | Toast "Windows không cho thanh nhập lấy bàn phím" | Đã có; ghi chú thêm dùng chế độ cửa sổ không viền | ✅ có sẵn |
+| F15 | App khác (Ditto, trình quản lý clipboard) ghi clipboard liên tục | Có thể dịch nhầm | Đã có: chế độ copy 2 lần + bỏ qua định dạng riêng tư | ✅ có sẵn |
+| F16 | Cập nhật phiên bản mới | Người dùng phải tự tải lại | Cần tự cập nhật + ký số | ⏳ P1 |
+| F17 | Báo lỗi từ người dùng | Không có cách gửi | Trang "Chẩn đoán" chỉ chứa mã lỗi, không chứa chat, để copy gửi hỗ trợ | ⏳ đợt sau |
+
 ## 3. Bài học
 
 1. **Test tự động và review không thay được việc chạy thật.** 100 test và 2 vòng review đều pass, nhưng app không dùng được: phím tắt không mở thanh, dịch thì quá giờ. Cài bản thật và bấm thử chỉ mất khoảng 30 phút là lộ ra cả 3 lỗi.
