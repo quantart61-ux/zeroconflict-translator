@@ -5,6 +5,7 @@
 <br>
 
 [![Release](https://img.shields.io/github/v/release/quantart61-ux/zeroconflict-translator?style=flat-square&label=release&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/quantart61-ux/zeroconflict-translator/total?style=flat-square&label=downloads&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#download)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-38BDF8?style=flat-square&labelColor=161922)](#technology-and-design)
 [![Privacy](https://img.shields.io/badge/chat%20logs-never%20saved-34D399?style=flat-square&labelColor=161922)](#privacy-and-safety)
@@ -87,6 +88,8 @@ Translation tools see everything you type, so the rules here are strict and buil
 | 🎮 **Zero game interference** | No code injection, no reading game memory, no screen capture, no overlay hooks. Popups are ordinary Windows windows that never take focus. |
 | 🌐 **HTTPS only** | Every request uses TLS with certificate checks, a 500-character cap and a 5-second timeout. |
 | ⌨️ **Simulated keys are opt-in** | Auto-paste and direct typing are off by default and each comes with a clear warning. |
+
+> **Found a security problem?** Please report it privately, as described in [`SECURITY.md`](SECURITY.md).
 
 > **About games with strict anti-cheat.** The read popup and the quick bar touch nothing but the clipboard. *Direct typing* uses a short-lived keyboard hook while you type one sentence, which some anti-cheat systems may flag. Use the quick bar for those games.
 
