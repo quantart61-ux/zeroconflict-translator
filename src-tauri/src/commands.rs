@@ -4,7 +4,9 @@
 use crate::app_state::{AppState, LockExt, RwExt};
 use crate::core::hotkey::{Hotkey, HotkeyError, HotkeyWarning};
 use crate::core::lang::Lang;
+use crate::core::fast_tier::{self, FastView};
 use crate::core::health::HealthStatus;
+use crate::platform::direct_typing::{self, DirectTypingStatus};
 use crate::core::settings::{Connection, ProviderKind, Settings};
 use crate::hotkeys::{self, HotkeyReport};
 use crate::outbound::{self, OutboundError, SubmitResult};
@@ -47,6 +49,7 @@ pub struct SettingsView {
     pub version: String,
     pub hotkeys: HotkeyReport,
     pub health: HealthStatus,
+    pub direct_typing: DirectTypingStatus,
 }
 
 /// One DPAPI decrypt for all connections. An unreadable store reports every key
@@ -79,6 +82,7 @@ fn view(app: &AppHandle) -> SettingsView {
         version: app.package_info().version.to_string(),
         hotkeys: state.hotkey_report.guard().clone(),
         health: crate::health::status(app),
+        direct_typing: crate::platform::direct_typing::status(),
     }
 }
 
@@ -119,6 +123,7 @@ pub async fn quick_input_submit(
     text: String,
     target: Lang,
     pasted: bool,
+    force_ai: bool,
 ) -> CmdResult<SubmitResult> {
     ensure(&window, QUICK_INPUT)?;
     let mut text = text;
@@ -127,9 +132,21 @@ pub async fn quick_input_submit(
         text.zeroize();
         return Err(OutboundError::new("text_too_long"));
     }
-    let result = outbound::submit(&app, &text, target, pasted).await;
+    let result = outbound::submit(&app, &text, target, pasted, force_ai).await;
     text.zeroize();
     result
+}
+
+/// Instant offline translation of what is typed so far (no network, no state).
+/// None when the fast tier is off or does not cover this language pair.
+#[tauri::command]
+pub fn quick_input_fast(app: AppHandle, window: WebviewWindow, text: String, target: Lang) -> CmdResult<Option<FastView>> {
+    ensure(&window, QUICK_INPUT)?;
+    let mut text = Zeroizing::new(text);
+    let s = app.state::<AppState>().settings_snapshot();
+    let view = fast_tier::view(&text, s.native_lang, target, s.fast_translate);
+    text.zeroize();
+    Ok(view)
 }
 
 /// Called after the brief "Copied" preview: hide, restore focus, optional auto-paste.
@@ -249,6 +266,9 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     // Cached results belong to one provider/model, one native language and one game.
     if provider_changed || new.native_lang != old.native_lang || new.game_name != old.game_name {
         state.cache.guard().clear();
+    }
+    if new.direct_typing != old.direct_typing {
+        direct_typing::sync(&app, new.direct_typing);
     }
     if new.trigger_mode != old.trigger_mode {
         state.double_copy.guard().reset();

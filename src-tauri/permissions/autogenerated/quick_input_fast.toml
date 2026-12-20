@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quick-input-fast"
+description = "Enables the quick_input_fast command without any pre-configured scope."
+commands.allow = ["quick_input_fast"]
+
+[[permission]]
+identifier = "deny-quick-input-fast"
+description = "Denies the quick_input_fast command without any pre-configured scope."
+commands.deny = ["quick_input_fast"]

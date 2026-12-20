@@ -4,6 +4,7 @@ pub mod anti_loop;
 pub mod cache;
 pub mod detector;
 pub mod double_copy;
+pub mod fast_tier;
 pub mod filters;
 pub mod health;
 pub mod history;

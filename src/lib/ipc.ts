@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  FastView,
   HotkeyCheck,
   Lang,
   ProviderKind,
@@ -19,8 +20,11 @@ export const ipc = {
   // quick-input window
   quickInputState: () => invoke<QuickInputState>("quick_input_state"),
   /** `pasted`: the text came in by paste (a pasted message may be someone else's, to read). */
-  quickInputSubmit: (text: string, target: Lang, pasted: boolean) =>
-    invoke<SubmitResult>("quick_input_submit", { text, target, pasted }),
+  /** `forceAi`: skip the offline fast tier (Shift+Enter). */
+  quickInputSubmit: (text: string, target: Lang, pasted: boolean, forceAi: boolean) =>
+    invoke<SubmitResult>("quick_input_submit", { text, target, pasted, forceAi }),
+  /** Instant offline translation of the text so far; null when not available. */
+  quickInputFast: (text: string, target: Lang) => invoke<FastView | null>("quick_input_fast", { text, target }),
   /** `session` from the open payload: a late call from an older session is ignored. */
   quickInputFinish: (session: number) => invoke<void>("quick_input_finish", { session }),
   quickInputCancel: (session: number, draft: string) => invoke<void>("quick_input_cancel", { session, draft }),

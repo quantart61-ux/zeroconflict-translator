@@ -1,0 +1,32 @@
+[package]
+name = "win-input"
+version = "0.1.0"
+description = "Direct typing helper: session-only keyboard hook, preview, send on Enter. Own process only."
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+# Standalone crate. See CLAUDE.md rule 7 and docs/IME_ARCHITECTURE.md.
+[workspace]
+
+[dependencies]
+ime-core = { path = "../ime-core" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101.0", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_DataExchange",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+

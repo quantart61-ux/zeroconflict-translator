@@ -70,6 +70,8 @@ export interface Settings {
   back_translate: boolean;
   /** Reply in the language of the last message read. */
   reply_follows_sender: boolean;
+  fast_translate: boolean;
+  direct_typing: boolean;
   connections: Connection[];
   disclaimer_accepted: boolean;
   launch_at_startup: boolean;
@@ -95,6 +97,14 @@ export interface SettingsView {
   version: string;
   hotkeys: HotkeyReport;
   health: HealthStatus;
+  directTyping: DirectTypingStatus;
+}
+
+/** The direct-typing helper process. */
+export interface DirectTypingStatus {
+  running: boolean;
+  /** Why it is not running although the setting is on (error code). */
+  error: string | null;
 }
 
 export interface HotkeyCheck {
@@ -140,6 +150,18 @@ export interface SubmitResult {
   targetBadge: string;
   /** Target for the next message (after `read`, possibly the sender's language). */
   targetLang: Lang;
+  /** Sent from the offline lexicon, without an API call. */
+  offline: boolean;
+}
+
+/** Instant offline translation shown while typing in the bar. */
+export interface FastView {
+  /** The English sentence Enter would send. */
+  text: string;
+  /** Words the lexicon does not know. */
+  unknown: string[];
+  /** Every word known: Enter sends `text` with no API call. */
+  complete: boolean;
 }
 
 /** Error shape returned by every command. */

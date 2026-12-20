@@ -6,6 +6,7 @@ fn main() {
             "toast_idle",
             "quick_input_state",
             "quick_input_submit",
+            "quick_input_fast",
             "quick_input_finish",
             "quick_input_cancel",
             "quick_input_recall",

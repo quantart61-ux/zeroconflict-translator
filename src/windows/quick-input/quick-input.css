@@ -138,6 +138,36 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Two lines when the live translation is also shown, so both fit the window. */
+.qi-footer--read-compact .qi-read-text {
+  -webkit-line-clamp: 2;
+}
+/* Live offline translation while typing (fast tier). */
+.qi-footer--fast {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  border-left: 2px solid var(--border-strong);
+}
+.qi-footer--fast-ready {
+  border-left-color: var(--success);
+}
+.qi-fast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.qi-fast-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 11px;
+}
 .qi-preview {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, KeyRound, Lightbulb, MessageCircleReply, MessageSquareText, Repeat } from "lucide-react";
+import { ArrowRight, ExternalLink, KeyRound, Lightbulb, MessageCircleReply, MessageSquareText, Repeat, Keyboard } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/Button";
 import { Banner, Card } from "../../../components/Card";
@@ -57,6 +57,12 @@ export function GuidePage({ t, view, onGo }: PageProps & { onGo: (p: PageId) => 
       <Section icon={<MessageCircleReply size={18} strokeWidth={1.5} aria-hidden />} title={g("sendTitle")}>
         <Steps items={range("send", 4)} />
         <p className="guide-note">{g("sendNote")}</p>
+        <p className="guide-note">{g("sendFast")}</p>
+      </Section>
+
+      <Section icon={<Keyboard size={18} strokeWidth={1.5} aria-hidden />} title={g("directTitle")}>
+        <Steps items={range("direct", 3)} />
+        <p className="guide-note">{g("directNote")}</p>
       </Section>
 
       <Section icon={<Repeat size={18} strokeWidth={1.5} aria-hidden />} title={g("langTitle")}>

@@ -6,6 +6,7 @@
 
 use crate::app_state::{AppState, LockExt};
 use crate::core::cache::CachedTranslation;
+use crate::core::fast_tier;
 use crate::core::filters::SkipReason;
 use crate::core::lang::Lang;
 use crate::core::pipeline::{Prepared, prepare_outbound};
@@ -50,6 +51,8 @@ pub struct SubmitResult {
     pub target_badge: String,
     /// Target for the next message (after `Read`, possibly the sender's language).
     pub target_lang: Lang,
+    /// Sent from the offline lexicon, without an API call.
+    pub offline: bool,
 }
 
 /// Register in the anti-loop guard FIRST, then write the clipboard. If the write
@@ -98,7 +101,14 @@ async fn cached_translate(
 /// the user typing). The bar closing (Esc, click-away) bumps `outbound_seq`, so a
 /// response that arrives afterwards is "stale" and touches neither the clipboard
 /// nor the draft.
-pub async fn submit(app: &AppHandle, text: &str, target: Lang, pasted: bool) -> Result<SubmitResult, OutboundError> {
+/// `force_ai`: skip the offline fast tier (Shift+Enter).
+pub async fn submit(
+    app: &AppHandle,
+    text: &str,
+    target: Lang,
+    pasted: bool,
+    force_ai: bool,
+) -> Result<SubmitResult, OutboundError> {
     let state = app.state::<AppState>();
     let s = state.settings_snapshot();
     if !target_cycle(&s.enabled_target_langs, s.native_lang).contains(&target) {
@@ -112,17 +122,28 @@ pub async fn submit(app: &AppHandle, text: &str, target: Lang, pasted: bool) -> 
     })?;
     match bar_mode(&prepared.text, prepared.detected, s.native_lang, pasted) {
         BarMode::Read => read(app, &s, &prepared, target).await,
-        BarMode::Send => send(app, &s, &prepared, target).await,
+        BarMode::Send => send(app, &s, &prepared, target, force_ai).await,
     }
 }
 
-async fn send(app: &AppHandle, s: &Settings, prepared: &Prepared, target: Lang) -> Result<SubmitResult, OutboundError> {
+async fn send(
+    app: &AppHandle,
+    s: &Settings,
+    prepared: &Prepared,
+    target: Lang,
+    force_ai: bool,
+) -> Result<SubmitResult, OutboundError> {
     let state = app.state::<AppState>();
     if target != s.target_lang {
         tray::set_target(app, target);
     }
     let id = state.outbound_seq.next();
-    let (translated, _) = cached_translate(app, &prepared.text, prepared.route.source, target).await?;
+    // Fast tier: every word known -> send the sentence the bar showed, offline.
+    let fast = if force_ai { None } else { fast_tier::view(&prepared.text, s.native_lang, target, s.fast_translate) };
+    let (translated, offline) = match fast {
+        Some(v) if v.complete => (v.text, true),
+        _ => (cached_translate(app, &prepared.text, prepared.route.source, target).await?.0, false),
+    };
     if !state.outbound_seq.is_latest(id) {
         return Err(OutboundError::new("stale"));
     }
@@ -134,7 +155,9 @@ async fn send(app: &AppHandle, s: &Settings, prepared: &Prepared, target: Lang) 
         .push(Direction::Outbound, s.native_lang.badge(), target, &prepared.text, &translated);
     state.quick_input.guard().draft.zeroize();
     tray::refresh(app);
-    if s.back_translate {
+    // The offline sentence came from a word list the user just read: no need
+    // to spend an API call translating it back.
+    if s.back_translate && !offline {
         spawn_back_translation(app, translated.clone(), target, s.native_lang);
     }
     Ok(SubmitResult {
@@ -143,6 +166,7 @@ async fn send(app: &AppHandle, s: &Settings, prepared: &Prepared, target: Lang) 
         source_badge: s.native_lang.badge().into(),
         target_badge: target.badge().into(),
         target_lang: target,
+        offline,
     })
 }
 
@@ -177,6 +201,7 @@ async fn read(app: &AppHandle, s: &Settings, prepared: &Prepared, target: Lang) 
         source_badge: badge.into(),
         target_badge: next.badge().into(),
         target_lang: next,
+        offline: false,
     })
 }
 

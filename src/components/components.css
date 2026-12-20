@@ -427,3 +427,10 @@
 .status-line--error {
   color: var(--danger);
 }
+
+.banner__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-self: center;
+}

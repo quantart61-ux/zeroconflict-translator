@@ -60,12 +60,13 @@ Phiên tự huỷ khi: Esc, Pause, đổi cửa sổ, ngừng gõ 30 giây, phí
 | File | Việc |
 |---|---|
 | `crates/ime-core/` | lõi thuần, dùng chung với app sau này: phiên gõ (Tắt → Đang gõ → Đang gửi), Telex, dịch nhanh, từ điển JSON, câu mẫu (unit test) |
-| `src/keylogic.rs` | quyết định của hook dạng hàm thuần: cho qua hay giữ lại từng phím. Unit test, kèm phép thử ngẫu nhiên 20 000 chuỗi phím chứng minh game không bao giờ bị kẹt phím |
-| `src/hook.rs` | `WH_KEYBOARD_LL`, chỉ cài trong phiên; chỉ là vỏ Win32 quanh `keylogic` |
-| `src/foreground.rs` | theo dõi đổi cửa sổ bằng `SetWinEventHook` out-of-context |
-| `src/preview.rs` | khung xem trước Win32 + GDI, không lấy focus, xuyên chuột, nét theo DPI từng màn hình |
-| `src/output.rs` | 3 cách xuất chữ |
-| `src/main.rs` | vòng lặp thông điệp, phím tắt, nối các phần |
+| `crates/win-input/src/keylogic.rs` | quyết định của hook dạng hàm thuần: cho qua hay giữ lại từng phím. Unit test, kèm phép thử ngẫu nhiên 20 000 chuỗi phím chứng minh game không bao giờ bị kẹt phím |
+| `crates/win-input/src/hook.rs` | `WH_KEYBOARD_LL`, chỉ cài trong phiên; chỉ là vỏ Win32 quanh `keylogic` |
+| `crates/win-input/src/foreground.rs` | theo dõi đổi cửa sổ bằng `SetWinEventHook` out-of-context |
+| `crates/win-input/src/preview.rs` | khung xem trước Win32 + GDI, không lấy focus, xuyên chuột, nét theo DPI từng màn hình |
+| `crates/win-input/src/output.rs` | 3 cách xuất chữ |
+| `crates/win-input/src/app.rs` | vòng lặp thông điệp, phím tắt, nối các phần; thoát khi app mẹ thoát |
+| `src/main.rs` | chỉ chạy `win_input::run` kèm log ra console (bản thử chạy riêng) |
 
 ## Kết quả thử (2026-12-20)
 

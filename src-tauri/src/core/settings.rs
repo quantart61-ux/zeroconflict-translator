@@ -225,6 +225,12 @@ pub struct Settings {
     pub back_translate: bool,
     /// Reply in the language of the last message read.
     pub reply_follows_sender: bool,
+    /// Show an instant offline translation while typing in the bar (Vietnamese
+    /// -> English), and send it without an API call when every word is known.
+    pub fast_translate: bool,
+    /// Type straight into the game's chat box (Ctrl+Shift+G). Runs a helper
+    /// process with a keyboard hook while a sentence is typed. OFF by default.
+    pub direct_typing: bool,
     /// API connections in failover order (1..=5). The first working one is used.
     pub connections: Vec<Connection>,
     pub disclaimer_accepted: bool,
@@ -258,6 +264,8 @@ impl Default for Settings {
             game_name: String::new(),
             back_translate: true,
             reply_follows_sender: true,
+            fast_translate: true,
+            direct_typing: false,
             connections: vec![Connection::default()],
             disclaimer_accepted: false,
             launch_at_startup: false,

@@ -5,6 +5,8 @@ pub mod clipboard;
 #[cfg(windows)]
 pub mod dialog;
 #[cfg(windows)]
+pub mod direct_typing;
+#[cfg(windows)]
 pub mod focus;
 #[cfg(windows)]
 pub mod key_page;

@@ -36,6 +36,7 @@ struct ClipboardSourceHolder(Mutex<Option<ClipboardInputSource>>);
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    core::fast_tier::warm();
 
     // %AppData%\ZeroConflictTranslator\{settings.json, secrets.bin}
     let dir = app.path().config_dir()?.join(APP_DIR_NAME);
@@ -50,6 +51,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A shortcut taken by another app is flagged in the tray and opens Settings below.
     let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
     hotkeys::start_conflict_retry(&handle);
+    if settings.direct_typing {
+        platform::direct_typing::sync(&handle, true);
+    }
 
     // Keep the OS autostart entry in sync with the stored preference.
     {
@@ -112,6 +116,7 @@ pub fn run() {
             commands::toast_idle,
             commands::quick_input_state,
             commands::quick_input_submit,
+            commands::quick_input_fast,
             commands::quick_input_finish,
             commands::quick_input_cancel,
             commands::quick_input_recall,
@@ -144,6 +149,7 @@ pub fn run() {
         // Closing Settings must not quit: the tray is the app's anchor.
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
         RunEvent::Exit => {
+            platform::direct_typing::stop();
             if let Some(holder) = app.try_state::<ClipboardSourceHolder>()
                 && let Some(mut s) = holder.0.guard().take()
             {

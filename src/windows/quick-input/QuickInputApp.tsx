@@ -6,7 +6,7 @@ import { Keycap, Spinner } from "../../components/Pill";
 import { errorMessage, makeT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import { asCmdError, LANG_BADGE } from "../../lib/types";
-import type { Lang, QuickInputState } from "../../lib/types";
+import type { FastView, Lang, QuickInputState } from "../../lib/types";
 import { useImeGuard } from "./useImeGuard";
 
 const MAX_CHARS = 500;
@@ -31,6 +31,11 @@ export function QuickInputApp() {
   const [openKey, setOpenKey] = useState(0);
   /** Meaning of the last message pasted in (shown while the user types the reply). */
   const [reading, setReading] = useState<{ from: string; text: string } | null>(null);
+  /** Instant offline translation of what is typed (fast tier), if available. */
+  const [fast, setFast] = useState<FastView | null>(null);
+  const fastReqRef = useRef(0);
+  /** The last send went out from the offline word list. */
+  const [offline, setOffline] = useState(false);
   /** The current text came in by paste: it may be someone else's message to read. */
   const pastedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,6 +59,8 @@ export function QuickInputApp() {
     setStatus("idle");
     setMessage("");
     setReading(null);
+    setFast(null);
+    setOffline(false);
   };
 
   useEffect(() => {
@@ -84,6 +91,22 @@ export function QuickInputApp() {
     };
   }, []);
 
+  // Fast tier: ask the backend (offline, < 1 ms) on every change. Pasted text
+  // may be someone else's message to read, so it gets no preview.
+  useEffect(() => {
+    const id = ++fastReqRef.current;
+    if (!value.trim() || pastedRef.current) {
+      setFast(null);
+      return;
+    }
+    void ipc
+      .quickInputFast(value, info.targetLang)
+      .then((v) => {
+        if (id === fastReqRef.current) setFast(v);
+      })
+      .catch(() => undefined);
+  }, [value, info.targetLang]);
+
   const cycleTarget = () => {
     const cycle = info.cycle.length > 0 ? info.cycle : DEFAULT_STATE.cycle;
     const i = cycle.indexOf(info.targetLang);
@@ -93,14 +116,14 @@ export function QuickInputApp() {
     inputRef.current?.focus();
   };
 
-  const submit = async () => {
+  const submit = async (forceAi: boolean) => {
     const text = value.trim();
     if (!text || status === "success") return;
     const reqId = ++reqRef.current;
     setStatus("loading");
     setMessage("");
     try {
-      const r = await ipc.quickInputSubmit(text, info.targetLang, pastedRef.current);
+      const r = await ipc.quickInputSubmit(text, info.targetLang, pastedRef.current, forceAi);
       if (reqId !== reqRef.current) return;
       pastedRef.current = false;
       if (r.mode === "read") {
@@ -114,6 +137,7 @@ export function QuickInputApp() {
         return;
       }
       setStatus("success");
+      setOffline(r.offline);
       setMessage(r.translated);
       finishTimer.current = window.setTimeout(() => {
         void ipc.quickInputFinish(sessionRef.current);
@@ -133,7 +157,8 @@ export function QuickInputApp() {
     switch (e.key) {
       case "Enter":
         e.preventDefault();
-        void submit();
+        // Shift+Enter: always translate with AI, even when the word list knows every word.
+        void submit(e.shiftKey);
         break;
       case "Tab":
         e.preventDefault();
@@ -203,7 +228,7 @@ export function QuickInputApp() {
         </div>
       </div>
       {reading && status !== "success" && (
-        <div className="qi-footer qi-footer--read" role="status">
+        <div className={`qi-footer qi-footer--read${fast ? " qi-footer--read-compact" : ""}`} role="status">
           <span className="qi-read-pair">
             {reading.from}
             <ArrowRight size={10} strokeWidth={2} aria-hidden />
@@ -212,9 +237,17 @@ export function QuickInputApp() {
           <span className="qi-read-text">{reading.text}</span>
         </div>
       )}
+      {fast && (status === "idle" || status === "loading") && (
+        <div className={`qi-footer qi-footer--fast${fast.complete ? " qi-footer--fast-ready" : ""}`} role="status">
+          <span className="qi-fast-text">{fast.text || "…"}</span>
+          <span className="qi-fast-hint">
+            {fast.complete ? t("quickInput.fastReady") : t("quickInput.fastUnknown", { words: fast.unknown.join(", ") })}
+          </span>
+        </div>
+      )}
       {status === "success" && (
         <div className="qi-footer qi-footer--success" role="status">
-          <strong>{t("quickInput.copied")}</strong>
+          <strong>{t(offline ? "quickInput.copiedOffline" : "quickInput.copied")}</strong>
           <span className="qi-preview">{message}</span>
         </div>
       )}

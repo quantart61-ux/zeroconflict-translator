@@ -7,6 +7,7 @@ import { ALL_LANGS, LANG_BADGE, MAX_GAME_NAME } from "../../../lib/types";
 import type { Lang, TriggerMode, UiLang } from "../../../lib/types";
 import { HotkeyField } from "../HotkeyField";
 import { CommitInput } from "./CommitInput";
+import { DirectTypingCard } from "./DirectTypingCard";
 import type { PageProps } from "./types";
 
 export function LanguagePage({ t, view, update }: PageProps) {
@@ -59,11 +60,17 @@ export function LanguagePage({ t, view, update }: PageProps) {
           <Toggle label={t("settings.lang.replyFollows")} checked={s.reply_follows_sender}
             onChange={(v) => void update({ reply_follows_sender: v })} />
         </Field>
+        <Field label={t("settings.lang.fastTranslate")} hint={t("settings.lang.fastTranslateHint")}>
+          <Toggle label={t("settings.lang.fastTranslate")} checked={s.fast_translate}
+            onChange={(v) => void update({ fast_translate: v })} />
+        </Field>
         <Field label={t("settings.lang.backTranslate")} hint={t("settings.lang.backTranslateHint")}>
           <Toggle label={t("settings.lang.backTranslate")} checked={s.back_translate}
             onChange={(v) => void update({ back_translate: v })} />
         </Field>
       </Card>
+
+      <DirectTypingCard t={t} view={view} update={update} />
 
       <Card title={t("settings.lang.sectionTrigger")} desc={t("settings.lang.triggerHint")}>
         <Field label={t("settings.lang.triggerMode")}>

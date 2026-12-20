@@ -112,11 +112,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "win-input-poc"
-version = "0.0.1"
+name = "win-input"
+version = "0.1.0"
 dependencies = [
  "ime-core",
  "windows",
+]
+
+[[package]]
+name = "win-input-poc"
+version = "0.0.1"
+dependencies = [
+ "win-input",
 ]
 
 [[package]]

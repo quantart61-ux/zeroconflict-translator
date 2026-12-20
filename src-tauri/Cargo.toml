@@ -32,11 +32,15 @@ lru = "0.19.2"
 sha2 = "0.11.3"
 zeroize = "1.9.2"
 regex = "1.13.2"
+# Our own pure crate: Telex + offline game-chat lexicon (see docs/IME_ARCHITECTURE.md).
+ime-core = { path = "../crates/ime-core" }
 
 [dev-dependencies]
 tokio = { version = "1.54.2", features = ["time", "sync", "macros", "rt", "test-util"] }
 
 [target.'cfg(windows)'.dependencies]
+# Direct-typing helper, run only in its own process (`--direct-typing`), opt-in.
+win-input = { path = "../crates/win-input" }
 windows = { version = "0.101.0", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",

@@ -324,3 +324,36 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 - **Bất biến chống kẹt phím:** được chứng minh bằng phép thử ngẫu nhiên trong `keylogic.rs`.
   - Phép thử này bắt được một lỗi thật (Ctrl lúc đang giữ chữ), đã sửa.
 - **Script e2e:** `tools/e2e/run.ps1`. Chỉ dùng thư mục tạm `%TEMP%`, không có đường dẫn cá nhân.
+
+### Gắn bộ gõ vào app (bước 2, 2026-12-20)
+
+**Dịch nhanh trong thanh gõ** (`core/fast_tier.rs`, setting `fast_translate`, bật sẵn):
+- Chỉ Việt → Anh, vì đó là từ điển duy nhất hiện có.
+- Mỗi lần gõ, thanh gọi lệnh `quick_input_fast`. Lệnh này chạy offline, không lưu gì, không ghi log.
+- Khi gửi, backend tự dịch lại từ văn bản đã làm sạch. Giao diện không gửi câu dịch lên, nên không thể giả mạo kết quả.
+- Gửi offline thì bỏ bước dịch ngược, vì người dùng vừa đọc chính câu đó.
+- Tin dán vào (có thể là tin của người khác) không có dịch nhanh.
+
+**Gõ thẳng vào game** (setting `direct_typing`, tắt sẵn):
+- Phải bấm thêm nút xác nhận sau khi đọc cảnh báo anti-cheat mới bật được.
+- Tiến trình phụ là chính file exe của app chạy với `--direct-typing --parent <pid>`.
+  - Nó không khởi tạo Tauri, nên không đụng cơ chế chỉ chạy một bản (single-instance).
+  - Chạy với `CREATE_NO_WINDOW`, không mở cửa sổ console.
+- Mã thoát → mã lỗi → toast giải thích: 0 = người dùng tắt bằng Ctrl+Shift+Q; 2 = đang có bản khác chạy; 4 = Ctrl+Shift+G đã bị app khác dùng; còn lại = dừng bất ngờ.
+- Sau khi tiến trình phụ dừng, người dùng tắt rồi bật lại công tắc để khởi động lại. Không tự thử lại, để không hiện toast liên tục.
+- CLAUDE.md quy tắc 7 đã sửa cho phù hợp. Tiến trình app chính không bao giờ cài hook.
+
+**Thư viện:** mã chặn phím chuyển sang `crates/win-input`. `poc/win-input` chỉ còn là chương trình chạy riêng để thử. Không thêm gói bên ngoài nào: chỉ có hai crate nội bộ.
+
+**Thử trên bản đã cài (NSIS, cài lặng):**
+
+| Ca thử | Kết quả |
+|---|---|
+| Thanh gõ: gõ "di rung di" | hiện "go jungle", Enter chép offline, focus trả về cửa sổ trước |
+| Thanh gõ: có từ lạ | hiện cảnh báo và dùng AI |
+| Shift+Enter | dùng AI |
+| Tiến trình phụ khi gõ trong Edge | dịch 7/7, các ca lỗi đã sửa 10/10, `held=` rỗng |
+| Ctrl+Shift+Q | toast báo lý do |
+| Tắt app bằng lệnh kill | tiến trình phụ tự thoát sau 0,23 giây |
+
+Cài đặt của người dùng được sao lưu trước khi thử và trả lại sau, khớp hash cả 3 file.

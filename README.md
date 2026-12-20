@@ -31,6 +31,21 @@ Ngôn ngữ hỗ trợ: Tiếng Việt, English, 简体中文, 繁體中文, 한
 
 Một popup nhỏ hiện câu vừa chép kèm nghĩa dịch ngược, để bạn biết mình sắp gửi gì.
 
+**Dịch nhanh (Việt → Anh):**
+- **Hiện ngay khi gõ:** câu tiếng Anh hiện dưới thanh dịch theo từng phím, lấy từ từ điển chat game có sẵn trong máy.
+- **Enter:** nếu app hiểu hết mọi từ thì chép luôn, không cần mạng, không tốn lượt API. Nếu có từ chưa biết thì dịch bằng AI như cũ.
+- **Shift+Enter:** luôn dịch bằng AI.
+
+### Gõ thẳng vào game (thử nghiệm, tắt sẵn)
+
+Không cần Ctrl+V:
+1. Bật trong **Cài đặt → Ngôn ngữ & Phím tắt → Gõ thẳng vào game**. Đọc cảnh báo rồi bấm xác nhận.
+2. Trong game, mở ô chat rồi nhấn **Ctrl+Shift+G**.
+3. Gõ tiếng Việt (Telex hoặc không dấu). Câu tiếng Anh hiện ngay trên một khung nhỏ.
+4. Nhấn **Enter** để gõ câu đó vào ô chat. **Esc** để huỷ, **Pause** là nút thoát khẩn cấp.
+
+> **Rủi ro anti-cheat:** chế độ này giữ phím lại (hook bàn phím) trong lúc bạn gõ. Một số anti-cheat (Vanguard, EAC, BattlEye…) có thể coi đó là đáng ngờ, và lệnh cấm có thể theo cả máy. Với game có anti-cheat nặng, hãy dùng thanh dịch Ctrl+Alt+T. Game chạy toàn màn hình exclusive thì chuyển sang borderless, nếu không khung xem trước không hiện được (app sẽ bíp báo).
+
 ### Đổi ngôn ngữ
 
 - App tự trả lời bằng tiếng của người vừa nhắn: vừa đọc tin tiếng Hàn thì câu bạn gõ tiếp theo được dịch sang tiếng Hàn.
