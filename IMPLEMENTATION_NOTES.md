@@ -420,3 +420,12 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Mỗi ngôn ngữ khai báo cách gõ (`Lang::input`, bản TS `LANG_INPUT`): tiếng Việt do app tự đổi phím (Telex/VNI), tiếng Anh gõ thường, tiếng Trung/Hàn qua bộ gõ Windows. Gõ thẳng đọc phím bằng hook mức thấp, nằm dưới bộ gõ Windows, nên chỉ chạy khi "ngôn ngữ của bạn" là tiếng Việt (`Settings::direct_typing_active`); ngôn ngữ khác thấy lời giải thích và được chỉ sang thanh Ctrl+Alt+T (đã có chống gửi sớm khi đang ghép chữ IME).
 - Nút Đang chạy/Tạm dừng có biểu tượng ▶/⏸ và chú thích. Tạm dừng chỉ dừng dịch chữ copy; thanh dịch nhanh vẫn mở khi bấm phím (hành động chủ động), ghi rõ trong Hướng dẫn.
 - README có thanh ngôn ngữ và bản vi/zh-CN/zh-TW/ko; hướng dẫn chi tiết tiếng Việt cũ chuyển sang `docs/HUONG_DAN.md`.
+
+## Ô dịch khi copy nhanh, đọc câu dài (2026-12-20)
+- Lỗi cũ: mỗi lần copy mới hủy yêu cầu dịch đang chờ. Copy nhanh hơn thời gian API trả lời (~0,8–1,9 s) thì yêu cầu nào cũng bị hủy trước khi xong: 8 câu chỉ hiện 4, màn hình đứng ở câu cũ.
+- Sửa: không hủy vì có bản mới; mỗi lần copy có số thứ tự (`core::toast_track::InboundGate`), kết quả về sau chỉ hiện nếu chưa có bản mới hơn trên màn hình. Tối đa 3 yêu cầu chạy cùng lúc (`MAX_INFLIGHT`), cái cũ nhất bị hủy nếu vượt, để giữ hạn mức. Bản mới hiện ra là các bản cũ biến mất ngay (140 ms), trừ ô đã ghim.
+- Copy hai lần là thấy phản hồi ngay: ô "Đang dịch…" hoặc ba chấm trên ô đang hiện.
+- Cài đặt `toast_motion`: `anchored` (mặc định, đứng yên; đưa chuột vào thì dừng đếm giờ, hiện hết chữ, lăn chuột để cuộn; rời ra thì còn ít nhất 1,5 s) hoặc `follow` (bám theo chuột, lật phía ở mép màn hình).
+- Phím ghim `hotkey_pin_toast` (mặc định Ctrl+Alt+Space, đăng ký bằng RegisterHotKey như các phím khác): giữ ô đứng yên, không đếm giờ, không bám chuột; bấm lại để thả.
+- Ngoại lệ có ghi trong CLAUDE.md: chỉ khi con trỏ nằm trên ô thì bỏ `WS_EX_TRANSPARENT` để nhận cuộn chuột; NOACTIVATE luôn giữ. Đo thật: ex-style 0x80801B8 → 0x8080198 khi trỏ vào, trở lại 0x80801B8 khi rời; cửa sổ đang dùng không đổi.
+- Cuộn chuột vào cửa sổ không có focus cần tùy chọn Windows "Scroll inactive windows when I hover over them" (mặc định bật trên Windows 10/11).

@@ -106,7 +106,9 @@
     "previewBadge": "XEM THỬ",
     "error": "Lỗi",
     "copied": "Đã chép",
-    "backTitle": "Nghĩa của câu bạn sắp gửi"
+    "backTitle": "Nghĩa của câu bạn sắp gửi",
+    "translating": "Đang dịch…",
+    "pinned": "Đã ghim"
   },
   "quickInput": {
     "placeholder": "Gõ câu để gửi · dán tin để đọc nghĩa",
@@ -192,6 +194,17 @@
     },
     "overlay": {
       "sectionToast": "Toast dịch",
+      "motion": "Cách ô dịch di chuyển",
+      "motions": {
+        "anchored": "Đứng yên, cuộn để đọc",
+        "follow": "Bám theo chuột"
+      },
+      "motionHint": {
+        "anchored": "Ô dịch đứng ở vị trí chọn bên dưới. Đưa chuột vào ô: ô ngừng đếm giờ, hiện hết chữ và lăn chuột để cuộn. Đưa chuột ra thì ô tắt sau một lát.",
+        "follow": "Ô dịch nằm ngay cạnh con trỏ và di chuyển theo, gần mép màn hình thì tự lật sang phía kia. Bấm phím ghim để giữ ô đứng yên, rồi đưa chuột vào để cuộn."
+      },
+      "pin": "Ghim ô dịch",
+      "pinHint": "Bấm để giữ bản dịch đang hiện trên màn hình (ngừng đếm giờ, ngừng bám chuột). Bấm lần nữa để ô tự tắt.",
       "corner": "Vị trí",
       "corners": {
         "top-left": "Trên trái",

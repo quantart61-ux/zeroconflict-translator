@@ -80,6 +80,17 @@ pub enum TypingMethod {
     Vni,
 }
 
+/// How the read popup moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ToastMotion {
+    /// Stays in its corner / spot. Cursor over a card: it stops and scrolls.
+    #[default]
+    Anchored,
+    /// Sits next to the cursor and moves with it.
+    Follow,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum TriggerMode {
@@ -274,6 +285,10 @@ pub struct Settings {
     pub hotkey_quick_input: String,
     /// Empty string = unassigned.
     pub hotkey_toggle_pause: String,
+    /// Keep the read popup on screen until pressed again. Empty = unassigned.
+    pub hotkey_pin_toast: String,
+    /// Read popup: stay in its corner (hover to stop and scroll) or follow the cursor.
+    pub toast_motion: ToastMotion,
     pub toast_corner: ToastCorner,
     /// Where the user placed the toast (e.g. next to the game's chat box).
     /// `None` = use `toast_corner`.
@@ -326,6 +341,8 @@ impl Default for Settings {
             double_copy_window_ms: 500,
             hotkey_quick_input: "Ctrl+Alt+T".into(),
             hotkey_toggle_pause: "Ctrl+Alt+P".into(),
+            hotkey_pin_toast: "Ctrl+Alt+Space".into(),
+            toast_motion: ToastMotion::Anchored,
             toast_corner: ToastCorner::TopRight,
             toast_custom: None,
             toast_opacity: 0.88,
@@ -428,6 +445,14 @@ impl Settings {
         };
         if self.hotkey_toggle_pause == self.hotkey_quick_input {
             self.hotkey_toggle_pause.clear();
+        }
+        self.hotkey_pin_toast = if self.hotkey_pin_toast.trim().is_empty() {
+            String::new()
+        } else {
+            Hotkey::parse(&self.hotkey_pin_toast).map(|h| h.to_display()).unwrap_or_default()
+        };
+        if self.hotkey_pin_toast == self.hotkey_quick_input || self.hotkey_pin_toast == self.hotkey_toggle_pause {
+            self.hotkey_pin_toast.clear();
         }
         self
     }

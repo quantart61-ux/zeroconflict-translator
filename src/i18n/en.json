@@ -106,7 +106,9 @@
     "previewBadge": "PREVIEW",
     "error": "Error",
     "copied": "Copied",
-    "backTitle": "What your message says"
+    "backTitle": "What your message says",
+    "translating": "Translating…",
+    "pinned": "Pinned"
   },
   "quickInput": {
     "placeholder": "Type to send · paste a message to read it",
@@ -192,6 +194,17 @@
     },
     "overlay": {
       "sectionToast": "Translation toast",
+      "motion": "How the popup moves",
+      "motions": {
+        "anchored": "Stays put, scroll to read",
+        "follow": "Follows the mouse"
+      },
+      "motionHint": {
+        "anchored": "The popup stays at the position below. Move the mouse onto it: it stops counting down, shows the whole text and the mouse wheel scrolls it. Move away and it closes a moment later.",
+        "follow": "The popup sits just next to the mouse pointer and moves with it, flipping to the other side near screen edges. Press the pin key to freeze it in place; then you can move onto it and scroll."
+      },
+      "pin": "Pin the popup",
+      "pinHint": "Press to keep the current translation on screen (it stops counting down and stops following the mouse). Press again to let it close.",
       "corner": "Position",
       "corners": {
         "top-left": "Top left",

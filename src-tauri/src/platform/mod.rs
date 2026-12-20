@@ -3,6 +3,8 @@
 #[cfg(windows)]
 pub mod clipboard;
 #[cfg(windows)]
+pub mod cursor;
+#[cfg(windows)]
 pub mod dialog;
 #[cfg(windows)]
 pub mod direct_typing;

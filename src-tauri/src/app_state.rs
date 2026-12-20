@@ -45,6 +45,7 @@ impl<T> RwExt<T> for RwLock<T> {
 pub enum HotkeyAction {
     QuickInput,
     TogglePause,
+    PinToast,
 }
 
 /// Quick-Input session data (RAM only).
@@ -77,9 +78,13 @@ pub struct AppState {
     pub double_copy: Mutex<DoubleCopyDetector>,
     pub cache: Mutex<TranslationCache>,
     pub history: Mutex<RamHistory>,
-    pub inbound_seq: RequestSequencer,
+    /// Ids of double copies and which one is on screen (see `core::toast_track`).
+    pub inbound_gate: Mutex<crate::core::toast_track::InboundGate>,
     pub outbound_seq: RequestSequencer,
-    pub inbound_task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
+    /// Translations of copied text in flight, oldest first (at most `MAX_INFLIGHT`).
+    pub inbound_tasks: Mutex<Vec<(u64, tauri::async_runtime::JoinHandle<()>)>>,
+    /// Read popup position, hover and pin state (see `toast_track`).
+    pub toast_track: Mutex<crate::toast_track::TrackState>,
     /// Built providers by connection id.
     pub providers: Mutex<HashMap<String, Arc<dyn TranslationProvider>>>,
     /// Requests per connection per quota day (counts only, persisted).
@@ -106,9 +111,10 @@ impl AppState {
             double_copy: Mutex::new(DoubleCopyDetector::new(window)),
             cache: Mutex::new(TranslationCache::default()),
             history: Mutex::new(RamHistory::default()),
-            inbound_seq: RequestSequencer::default(),
+            inbound_gate: Mutex::new(Default::default()),
             outbound_seq: RequestSequencer::default(),
-            inbound_task: Mutex::new(None),
+            inbound_tasks: Mutex::new(Vec::new()),
+            toast_track: Mutex::new(Default::default()),
             providers: Mutex::new(HashMap::new()),
             usage: Mutex::new(usage_store.load()),
             usage_store,

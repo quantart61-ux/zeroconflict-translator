@@ -106,7 +106,9 @@
     "previewBadge": "預覽",
     "error": "錯誤",
     "copied": "已複製",
-    "backTitle": "你的訊息的意思"
+    "backTitle": "你的訊息的意思",
+    "translating": "正在翻譯…",
+    "pinned": "已釘選"
   },
   "quickInput": {
     "placeholder": "輸入要送出的內容 · 貼上訊息即可閱讀",
@@ -192,6 +194,17 @@
     },
     "overlay": {
       "sectionToast": "翻譯彈窗",
+      "motion": "彈出視窗移動方式",
+      "motions": {
+        "anchored": "固定位置，捲動閱讀",
+        "follow": "跟隨滑鼠"
+      },
+      "motionHint": {
+        "anchored": "彈出視窗停在下方選擇的位置。把滑鼠移到視窗上：停止倒數，顯示全部文字，可用滾輪捲動。移開後稍等片刻關閉。",
+        "follow": "彈出視窗緊貼滑鼠指標並隨之移動，靠近螢幕邊緣時自動換到另一側。按釘選鍵讓它停住，然後可以移上去捲動。"
+      },
+      "pin": "釘選彈出視窗",
+      "pinHint": "按下後目前譯文一直留在螢幕上（停止倒數，不再跟隨滑鼠）。再按一次讓它關閉。",
       "corner": "位置",
       "corners": {
         "top-left": "左上",

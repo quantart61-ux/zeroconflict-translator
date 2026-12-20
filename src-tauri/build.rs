@@ -4,6 +4,7 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
             "toast_idle",
+            "toast_layout",
             "quick_input_state",
             "quick_input_submit",
             "quick_input_fast",

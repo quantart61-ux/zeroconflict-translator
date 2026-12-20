@@ -9,6 +9,7 @@ use crate::core::lang::Lang;
 use crate::core::pipeline::prepare_inbound;
 use crate::core::router::{Direction, reply_lang, target_cycle};
 use crate::core::settings::TriggerMode;
+use crate::core::toast_track::MAX_INFLIGHT;
 use crate::{toast, translate, tray};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -42,13 +43,23 @@ pub fn on_input(app: &AppHandle, ev: InputEvent) {
     }
 }
 
-/// Abort the in-flight inbound request, if any.
-fn abort_inflight(state: &AppState) {
-    if let Some(prev) = state.inbound_task.guard().take() {
-        prev.abort();
-    }
+/// Cancel translations older than `id`: once `id` is on screen they can never be shown.
+fn cancel_older(state: &AppState, id: u64) {
+    state.inbound_tasks.guard().retain(|(task_id, task)| {
+        let keep = *task_id >= id;
+        if !keep {
+            task.abort();
+        }
+        keep
+    });
 }
 
+/// May the answer for `id` go on screen? Also says whether a newer copy is still
+/// being translated (the card then shows a small "translating" mark).
+fn claim_screen(state: &AppState, id: u64) -> Option<bool> {
+    let mut gate = state.inbound_gate.guard();
+    gate.try_show(id).then(|| gate.newer_pending(id))
+}
 /// Called for every captured text. Cheap; the network part runs on the async runtime.
 pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
     let state = app.state::<AppState>();
@@ -73,37 +84,55 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
     };
     let target = prepared.route.target;
     let source_badge = prepared.detected.badge().to_string();
-    let id = state.inbound_seq.next();
+    let id = state.inbound_gate.guard().request();
 
-    // Cache hit: instant, no network. The older in-flight request is now stale:
-    // cancel it so it stops spending provider quota.
+    // Cache hit: instant, no network. Older requests are now pointless: cancel them.
     let cached = state.cache.guard().get(&prepared.text, target);
     if let Some(hit) = cached {
-        abort_inflight(&state);
+        let Some(busy) = claim_screen(&state, id) else { return };
+        cancel_older(&state, id);
         let badge = hit.detected_source.map(|l| l.badge().to_string()).unwrap_or(source_badge);
         state.history.guard().push(Direction::Inbound, &badge, target, &prepared.text, &hit.translated);
-        toast::show_translation(app, &badge, target.badge(), &hit.translated, &hit.provider_id);
+        toast::show_translation(app, &badge, target.badge(), &hit.translated, &hit.provider_id, busy);
         follow_sender(app, hit.detected_source.or(prepared.detected.confident_lang()));
         tray::refresh(app);
         return;
     }
 
+    // Answer on screen within a few ms: a "translating" mark (or card) until the
+    // translation arrives (~1 s), so a double copy always feels registered.
+    toast::show_pending(app, &source_badge, target.badge());
+
     let app2 = app.clone();
     let task = tauri::async_runtime::spawn(async move {
         let state = app2.state::<AppState>();
         let result = translate::translate(&app2, &prepared.text, prepared.route.source, target).await;
-        if !state.inbound_seq.is_latest(id) {
-            return; // a newer inbound request superseded this one
-        }
-        match result {
+        // Not cancelled on a newer copy (that starved the popup when copies came
+        // faster than answers): each answer shows unless a newer one already did.
+        let shown = match &result {
             Ok(resp) => {
                 // Already in the native language: stay quiet. Either the output equals
                 // the input, or the provider detected the native language itself (e.g.
                 // Vietnamese typed without diacritics, returned with diacritics added).
                 let detected_native = resp.detected_source.is_some_and(|d| same_language(d, target));
                 if detected_native || normalize(&resp.translated_text) == normalize(&prepared.text) {
-                    return;
+                    None
+                } else {
+                    claim_screen(&state, id)
                 }
+            }
+            Err(_) => claim_screen(&state, id),
+        };
+        state.inbound_tasks.guard().retain(|(task_id, _)| *task_id != id);
+        let Some(busy) = shown else {
+            if !state.inbound_gate.guard().newer_pending(id) {
+                toast::clear_pending(&app2);
+            }
+            return;
+        };
+        cancel_older(&state, id);
+        match result {
+            Ok(resp) => {
                 let badge = resp.detected_source.map(|l| l.badge().to_string()).unwrap_or(source_badge);
                 state.cache.guard().put(
                     &prepared.text,
@@ -115,7 +144,7 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
                     },
                 );
                 state.history.guard().push(Direction::Inbound, &badge, target, &prepared.text, &resp.translated_text);
-                toast::show_translation(&app2, &badge, target.badge(), &resp.translated_text, &resp.provider_id);
+                toast::show_translation(&app2, &badge, target.badge(), &resp.translated_text, &resp.provider_id, busy);
                 follow_sender(&app2, resp.detected_source.or(prepared.detected.confident_lang()));
                 tray::refresh(&app2);
             }
@@ -125,8 +154,11 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
             }
         }
     });
-    // Cancel the previous in-flight inbound request (stale).
-    if let Some(prev) = state.inbound_task.guard().replace(task) {
-        prev.abort();
+    // Keep at most MAX_INFLIGHT; the oldest beyond that could only be overtaken.
+    let mut tasks = state.inbound_tasks.guard();
+    tasks.push((id, task));
+    while tasks.len() > MAX_INFLIGHT {
+        let (_, oldest) = tasks.remove(0);
+        oldest.abort();
     }
 }

@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "toast",
-  "description": "Translation Toast: read-only overlay. May only receive events and report that it is idle.",
+  "description": "Translation Toast: read-only overlay. May only receive events, report that it is idle, and report where its cards are (for hover and follow-the-cursor).",
   "windows": ["toast"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "allow-toast-idle"
+    "allow-toast-idle",
+    "allow-toast-layout"
   ]
 }

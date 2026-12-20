@@ -105,15 +105,31 @@ pub fn place_and_show_toast<T: Serialize + Clone + Send + 'static>(app: &AppHand
         let Some(w) = app2.get_webview_window(TOAST) else { return };
         let Some(h) = raw_hwnd(&w) else { return };
         let s = app2.state::<AppState>().settings_snapshot();
-        let fg = focus::foreground_window();
-        let (rect, scale) = monitor::monitor_for_window(fg);
-        let p = match s.toast_custom {
+        let track_state = app2.state::<AppState>();
+        let (pinned, shown_origin) = {
+            let t = track_state.toast_track.guard();
+            (t.pinned, t.visible.then_some(t.origin))
+        };
+        let cursor = crate::platform::cursor::position();
+        let (rect, scale) = match (s.toast_motion, cursor) {
+            (crate::core::settings::ToastMotion::Follow, Some(at)) => monitor::monitor_for_point(at.0, at.1),
+            _ => monitor::monitor_for_window(focus::foreground_window()),
+        };
+        let mut p = match s.toast_custom {
             Some(point) => toast_placement_at(rect, scale, point),
             None => toast_placement(rect, scale, s.toast_corner, s.toast_margin_pct),
         };
+        if let (crate::core::settings::ToastMotion::Follow, Some(at)) = (s.toast_motion, cursor) {
+            // A pinned popup stays where it is; otherwise next to the cursor.
+            (p.x, p.y) = match (pinned, shown_origin) {
+                (true, Some(o)) => o,
+                _ => crate::toast_track::follow_target(at, None, scale, p.w),
+            };
+        }
         // Twice: moving across monitors triggers a DPI change that may resize the window.
         window_style::show_at_no_activate(h, p.x, p.y, p.w, p.h);
         window_style::show_at_no_activate(h, p.x, p.y, p.w, p.h);
+        crate::toast_track::on_shown(&app2, h, (p.x, p.y), scale);
         let _ = app2.emit_to(TOAST, "toast:show", payload);
     });
 }
@@ -132,6 +148,7 @@ pub fn hide_toast(app: &AppHandle, last_id: Option<u64>) {
         if let Some(h) = app2.get_webview_window(TOAST).as_ref().and_then(raw_hwnd) {
             window_style::hide(h);
         }
+        crate::toast_track::on_hidden(&app2);
     });
 }
 

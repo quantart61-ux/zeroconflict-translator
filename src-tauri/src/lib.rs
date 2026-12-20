@@ -15,6 +15,7 @@ pub mod providers;
 pub mod security;
 pub mod storage;
 pub mod toast;
+pub mod toast_track;
 pub mod translate;
 pub mod tray;
 pub mod tray_icon;
@@ -57,6 +58,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A shortcut taken by another app is flagged in the tray and opens Settings below.
     let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
     hotkeys::start_conflict_retry(&handle);
+    toast_track::start(&handle);
     if settings.direct_typing_active() {
         platform::direct_typing::sync(&handle, true, settings.typing_method == core::settings::TypingMethod::Vni);
     }
@@ -120,6 +122,7 @@ pub fn run() {
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             commands::toast_idle,
+            commands::toast_layout,
             commands::quick_input_state,
             commands::quick_input_submit,
             commands::quick_input_fast,

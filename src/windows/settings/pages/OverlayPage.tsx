@@ -5,7 +5,8 @@ import { Banner, Card, Field } from "../../../components/Card";
 import { Segmented } from "../../../components/Segmented";
 import { Slider } from "../../../components/Slider";
 import { ipc } from "../../../lib/ipc";
-import type { ToastCorner, ToastPoint } from "../../../lib/types";
+import type { ToastCorner, ToastMotion, ToastPoint } from "../../../lib/types";
+import { HotkeyField } from "../HotkeyField";
 import { ToastSpotPicker } from "./ToastSpotPicker";
 import type { PageProps } from "./types";
 
@@ -30,6 +31,15 @@ export function OverlayPage({ t, view, update }: PageProps) {
   return (
     <>
       <Card title={t("settings.overlay.sectionToast")}>
+        <Field label={t("settings.overlay.motion")} hint={t(`settings.overlay.motionHint.${s.toast_motion}`)} stack>
+          <Segmented<ToastMotion> label={t("settings.overlay.motion")} value={s.toast_motion}
+            options={(["anchored", "follow"] as const).map((m) => ({ value: m, label: t(`settings.overlay.motions.${m}`) }))}
+            onChange={(v) => void update({ toast_motion: v })} />
+        </Field>
+        <Field label={t("settings.overlay.pin")} hint={t("settings.overlay.pinHint")} stack>
+          <HotkeyField t={t} label={t("settings.overlay.pin")} value={s.hotkey_pin_toast} allowUnset
+            backendError={view.hotkeys.pinToast} onChange={(v) => void update({ hotkey_pin_toast: v })} />
+        </Field>
         <Field label={t("settings.overlay.corner")} stack>
           <Segmented<Spot> label={t("settings.overlay.corner")} value={s.toast_custom ? "custom" : s.toast_corner}
             options={[...CORNERS, "custom" as const].map((c) => ({ value: c, label: t(`settings.overlay.corners.${c}`) }))}

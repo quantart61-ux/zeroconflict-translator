@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  CardBox,
   FastView,
   HotkeyCheck,
   Lang,
@@ -16,6 +17,8 @@ export const ipc = {
   // toast window
   /** `lastId`: newest toast id seen; the backend ignores a stale idle. */
   toastIdle: (lastId: number) => invoke<void>("toast_idle", { lastId }),
+  /** Card boxes (CSS px) so the backend knows when the cursor is over one. */
+  toastLayout: (cards: CardBox[], pinned: boolean) => invoke<void>("toast_layout", { cards, pinned }),
 
   // quick-input window
   quickInputState: () => invoke<QuickInputState>("quick_input_state"),

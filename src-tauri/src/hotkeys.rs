@@ -14,6 +14,16 @@ pub struct HotkeyReport {
     /// `None` = registered fine; otherwise `invalid` | `in_use`.
     pub quick_input: Option<String>,
     pub toggle_pause: Option<String>,
+    pub pin_toast: Option<String>,
+}
+
+impl HotkeyReport {
+    fn any(&self) -> bool {
+        self.quick_input.is_some() || self.toggle_pause.is_some() || self.pin_toast.is_some()
+    }
+    fn any_in_use(&self) -> bool {
+        [&self.quick_input, &self.toggle_pause, &self.pin_toast].iter().any(|r| r.as_deref() == Some("in_use"))
+    }
 }
 
 pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
@@ -24,6 +34,7 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     match action {
         Some(HotkeyAction::QuickInput) => crate::windows::toggle_quick_input(app),
         Some(HotkeyAction::TogglePause) => crate::tray::toggle_pause(app),
+        Some(HotkeyAction::PinToast) => crate::toast_track::toggle_pin(app),
         None => {}
     }
 }
@@ -47,7 +58,7 @@ fn register_one(app: &AppHandle, raw: &str, action: HotkeyAction) -> Option<Stri
 /// so a shortcut taken by another app never fails silently. Returns true on conflict.
 pub fn apply_and_report(app: &AppHandle, s: &Settings) -> bool {
     let report = apply(app, s);
-    let conflict = report.quick_input.is_some() || report.toggle_pause.is_some();
+    let conflict = report.any();
     *app.state::<AppState>().hotkey_report.guard() = report;
     crate::health::set_issue(app, "hotkey_in_use", conflict);
     conflict
@@ -65,8 +76,7 @@ pub fn start_conflict_retry(app: &AppHandle) {
             std::thread::sleep(RETRY_EVERY);
             let pending = {
                 let state = app.state::<AppState>();
-                let r = state.hotkey_report.guard();
-                r.quick_input.as_deref() == Some("in_use") || r.toggle_pause.as_deref() == Some("in_use")
+                state.hotkey_report.guard().any_in_use()
             };
             if pending {
                 // The shortcut manager's window lives on the main thread.
@@ -89,10 +99,13 @@ fn retry_conflicts(app: &AppHandle) {
     if report.toggle_pause.as_deref() == Some("in_use") {
         report.toggle_pause = register_one(app, &s.hotkey_toggle_pause, HotkeyAction::TogglePause);
     }
+    if report.pin_toast.as_deref() == Some("in_use") {
+        report.pin_toast = register_one(app, &s.hotkey_pin_toast, HotkeyAction::PinToast);
+    }
     if report == before {
         return;
     }
-    let conflict = report.quick_input.is_some() || report.toggle_pause.is_some();
+    let conflict = report.any();
     *state.hotkey_report.guard() = report;
     crate::health::set_issue(app, "hotkey_in_use", conflict);
     crate::commands::notify_settings_changed(app);
@@ -105,5 +118,6 @@ pub fn apply(app: &AppHandle, s: &Settings) -> HotkeyReport {
     HotkeyReport {
         quick_input: register_one(app, &s.hotkey_quick_input, HotkeyAction::QuickInput),
         toggle_pause: register_one(app, &s.hotkey_toggle_pause, HotkeyAction::TogglePause),
+        pin_toast: register_one(app, &s.hotkey_pin_toast, HotkeyAction::PinToast),
     }
 }

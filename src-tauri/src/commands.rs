@@ -109,6 +109,15 @@ pub fn toast_idle(app: AppHandle, window: WebviewWindow, last_id: u64) -> CmdRes
     Ok(())
 }
 
+/// Where the popup's cards are (CSS px) and whether one is pinned. Used only to
+/// know when the cursor is over a card and how big the card that follows it is.
+#[tauri::command]
+pub fn toast_layout(app: AppHandle, window: WebviewWindow, cards: Vec<crate::toast_track::CardBox>, pinned: bool) -> CmdResult<()> {
+    ensure(&window, TOAST)?;
+    crate::toast_track::on_layout(&app, cards, pinned);
+    Ok(())
+}
+
 // ---------------------------------------------------------- quick-input window
 
 #[tauri::command]
@@ -256,7 +265,10 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     state.settings_store.save(&new).map_err(|_| OutboundError::new("save_failed"))?;
     *state.settings.write_safe() = new.clone();
 
-    if new.hotkey_quick_input != old.hotkey_quick_input || new.hotkey_toggle_pause != old.hotkey_toggle_pause {
+    if new.hotkey_quick_input != old.hotkey_quick_input
+        || new.hotkey_toggle_pause != old.hotkey_toggle_pause
+        || new.hotkey_pin_toast != old.hotkey_pin_toast
+    {
         hotkeys::apply_and_report(&app, &new);
     }
     // A connection whose provider, model or endpoint changed starts fresh; a removed

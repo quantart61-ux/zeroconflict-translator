@@ -106,7 +106,9 @@
     "previewBadge": "预览",
     "error": "错误",
     "copied": "已复制",
-    "backTitle": "你的消息的意思"
+    "backTitle": "你的消息的意思",
+    "translating": "正在翻译…",
+    "pinned": "已固定"
   },
   "quickInput": {
     "placeholder": "输入要发送的内容 · 粘贴消息即可阅读",
@@ -192,6 +194,17 @@
     },
     "overlay": {
       "sectionToast": "翻译弹窗",
+      "motion": "弹窗移动方式",
+      "motions": {
+        "anchored": "固定位置，滚动阅读",
+        "follow": "跟随鼠标"
+      },
+      "motionHint": {
+        "anchored": "弹窗停在下方选择的位置。把鼠标移到弹窗上：停止倒计时，显示全部文字，可用滚轮滚动。移开后稍等片刻关闭。",
+        "follow": "弹窗紧贴鼠标指针并随之移动，靠近屏幕边缘时自动换到另一侧。按固定键让它停住，然后可以移上去滚动。"
+      },
+      "pin": "固定弹窗",
+      "pinHint": "按下后当前译文一直留在屏幕上（停止倒计时，不再跟随鼠标）。再按一次让它关闭。",
       "corner": "位置",
       "corners": {
         "top-left": "左上",

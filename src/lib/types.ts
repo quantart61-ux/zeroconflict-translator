@@ -72,6 +72,9 @@ export interface Settings {
   double_copy_window_ms: number;
   hotkey_quick_input: string;
   hotkey_toggle_pause: string;
+  /** Empty = unassigned. */
+  hotkey_pin_toast: string;
+  toast_motion: ToastMotion;
   toast_corner: ToastCorner;
   /** Spot the user picked (percent of the screen); null = use `toast_corner`. */
   toast_custom: ToastPoint | null;
@@ -99,6 +102,7 @@ export interface Settings {
 export interface HotkeyReport {
   quickInput: string | null;
   togglePause: string | null;
+  pinToast: string | null;
 }
 
 /** Service status shown in the tray and Settings (`health.*` i18n codes). */
@@ -132,7 +136,15 @@ export interface HotkeyCheck {
   warning: "system_reserved" | "editing_shortcut" | null;
 }
 
-export type ToastKind = "translation" | "sent" | "error" | "preview";
+export type ToastKind = "translation" | "sent" | "error" | "preview" | "pending";
+export type ToastMotion = "anchored" | "follow";
+
+export interface CardBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface ToastPayload {
   id: number;
@@ -146,9 +158,13 @@ export interface ToastPayload {
   errorCode: string | null;
   errorDetail: string | null;
   durationMs: number;
+  /** A newer copy is still being translated. */
+  busy: boolean;
   fontSize: number;
   opacity: number;
   corner: ToastCorner;
+  /** The popup follows the cursor: cards sit at the window's top-left. */
+  follow: boolean;
   uiLang: UiLang;
 }
 

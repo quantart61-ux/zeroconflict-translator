@@ -18,6 +18,9 @@ pub enum ToastKind {
     Sent,
     Error,
     Preview,
+    /// A double copy is being translated. Shown as a small mark on the visible
+    /// card, or as a "translating" card when nothing is on screen.
+    Pending,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -34,9 +37,13 @@ pub struct ToastPayload {
     pub error_code: Option<String>,
     pub error_detail: Option<String>,
     pub duration_ms: u64,
+    /// A newer copy is still being translated (small mark on this card).
+    pub busy: bool,
     pub font_size: u32,
     pub opacity: f64,
     pub corner: crate::core::placement::ToastCorner,
+    /// The popup follows the cursor (cards sit at its top-left).
+    pub follow: bool,
     pub ui_lang: UiLang,
 }
 
@@ -48,6 +55,7 @@ fn emit(app: &AppHandle, mut payload: ToastPayload) {
     payload.opacity = s.toast_opacity;
     payload.corner = s.toast_custom.map_or(s.toast_corner, |p| p.corner());
     payload.ui_lang = s.ui_lang;
+    payload.follow = s.toast_motion == crate::core::settings::ToastMotion::Follow;
     place_and_show_toast(app, payload);
 }
 
@@ -69,15 +77,32 @@ fn base(kind: ToastKind, source_badge: &str, target_badge: &str, text: String, p
         provider: provider.into(),
         error_code: None,
         error_detail: None,
+        busy: false,
         font_size: 15,
         opacity: 0.88,
         corner: Default::default(),
+        follow: false,
         ui_lang: UiLang::Vi,
     }
 }
 
-pub fn show_translation(app: &AppHandle, source_badge: &str, target_badge: &str, text: &str, provider: &str) {
-    emit(app, base(ToastKind::Translation, source_badge, target_badge, text.to_string(), provider));
+pub fn show_translation(app: &AppHandle, source_badge: &str, target_badge: &str, text: &str, provider: &str, busy: bool) {
+    let mut p = base(ToastKind::Translation, source_badge, target_badge, text.to_string(), provider);
+    p.busy = busy;
+    emit(app, p);
+}
+
+/// A double copy was registered; its translation is on the way.
+pub fn show_pending(app: &AppHandle, source_badge: &str, target_badge: &str) {
+    let mut p = base(ToastKind::Pending, source_badge, target_badge, String::new(), "");
+    p.duration_ms = crate::providers::DEFAULT_TIMEOUT_MS + 1000;
+    emit(app, p);
+}
+
+/// The last pending copy turned out to need no translation (already in the
+/// user's language): drop the "translating" mark or card.
+pub fn clear_pending(app: &AppHandle) {
+    let _ = app.emit_to(TOAST, "toast:clear-pending", ());
 }
 
 /// "Copied: <translation>" plus what it says in the user's language.
