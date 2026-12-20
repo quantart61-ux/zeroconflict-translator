@@ -43,12 +43,18 @@
         "form-action": "'none'",
         "frame-src": "'none'"
       },
-      "capabilities": ["toast", "quick-input", "settings"]
+      "capabilities": [
+        "toast",
+        "quick-input",
+        "settings"
+      ]
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -59,6 +65,10 @@
       "nsis": {
         "installMode": "currentUser"
       }
-    }
+    },
+    "copyright": "Copyright (c) 2026 quantart61-ux. All rights reserved.",
+    "publisher": "quantart61-ux",
+    "shortDescription": "Instant translation in any Windows app",
+    "license": "Proprietary"
   }
 }

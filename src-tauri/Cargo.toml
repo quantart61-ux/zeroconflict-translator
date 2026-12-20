@@ -1,7 +1,8 @@
 [package]
 name = "zeroconflict-translator"
 version = "0.1.0"
-description = "Zero-injection in-game chat translation overlay"
+description = "Type in your language, send in theirs: instant translation in any Windows app, with zero game injection"
+license-file = "../LICENSE"
 edition = "2024"
 rust-version = "1.92"
 publish = false

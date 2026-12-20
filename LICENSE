@@ -1,0 +1,72 @@
+ZeroConflict Translator - Proprietary Software License
+Copyright (c) 2026 quantart61-ux. All rights reserved.
+
+This repository is source-available, not open source. The source code is
+published so people can read and audit how the software works, in particular
+its privacy and anti-cheat safety. Publishing it grants no rights beyond the
+ones written below.
+
+1. Trial use
+   You may download the official installer published on this repository's
+   Releases page and use it free of charge, on your own devices, for personal
+   use, while the software is offered as a free trial (versions 0.x).
+   Later versions may be offered under paid terms.
+
+2. Reading the source
+   You may read the source code on GitHub and fork the repository on GitHub
+   only as needed to view it or to propose changes back to this repository
+   (pull requests).
+
+3. What you may not do without written permission from the copyright holder
+   a. Copy, modify, merge, translate or create derivative works of the
+      software, its source code, data files (including the word lists),
+      design or documentation, in whole or in part.
+   b. Distribute, publish, sublicense, rent, lease, sell or otherwise make
+      the software or any part of it available to others, including
+      repackaged, renamed or modified builds.
+   c. Use the software or any part of it in a commercial product or service,
+      or to provide translation as a service to others.
+   d. Decompile, disassemble or reverse engineer the binaries, or bypass any
+      technical protection, except to the extent applicable law expressly
+      permits it despite this restriction.
+   e. Remove or change any copyright, license or attribution notice.
+   f. Use the names "ZeroConflict" or "ZeroConflict Translator", or the
+      app's logo, for any other product or in a way that suggests
+      endorsement.
+
+4. Contributions
+   By submitting a pull request, issue text or other material to this
+   repository, you grant the copyright holder a perpetual, worldwide,
+   royalty-free, irrevocable license to use, modify and distribute it as
+   part of the software under any terms, and you confirm you have the right
+   to grant it.
+
+5. Third-party components
+   The software includes third-party libraries under their own licenses
+   (for example MIT or Apache-2.0). Those licenses apply to those
+   components only and are listed in the dependency manifests
+   (Cargo.lock, package-lock.json).
+
+6. Your API keys and data
+   The software uses translation API keys that you provide. You are
+   responsible for complying with the terms of the providers you connect
+   and for any costs they charge.
+
+7. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A
+   PARTICULAR PURPOSE AND NON-INFRINGEMENT. Using any third-party tool next
+   to an online game may break that game's terms of service; you use the
+   software at your own risk.
+
+8. Limitation of liability
+   IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES
+   OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+   ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE,
+   INCLUDING ANY ACCOUNT ACTION TAKEN BY A GAME OR SERVICE OPERATOR.
+
+9. Termination
+   Any breach of these terms ends your rights under this license at once.
+   You must then stop using and delete all copies of the software.
+
+For permissions beyond this license, open an issue on this repository.
