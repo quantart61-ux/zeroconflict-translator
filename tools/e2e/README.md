@@ -29,6 +29,20 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/e2e/run.ps1 -Phase
   Sau mỗi lượt thử, `held=` phải rỗng, nếu không là app đã làm kẹt phím.
 - Script được giữ ở dạng chỉ có ký tự ASCII, vì PowerShell 5.1 đọc file không BOM theo mã ANSI.
 
+## Thử trong game thật không viền (`game-ddnet.ps1`)
+
+DDNet là game mã nguồn mở, không anti-cheat, dùng SDL. Lần thử ngày 2026-12-20 đạt 15/15.
+
+1. Tải `DDNet-<bản>-win64.zip` từ ddnet.org vào một thư mục riêng trong `%TEMP%` rồi giải nén.
+2. Trong thư mục game:
+   - `storage.cfg`: để `add_path $CURRENTDIR` lên đầu, để game lưu cấu hình trong chính thư mục này, không vào `%APPDATA%`.
+   - `autoexec_server.cfg`: `bindaddr 127.0.0.1`, `sv_register 0`. Máy chủ chỉ nghe trên máy này, nên không hiện hộp hỏi tường lửa.
+   - `settings_ddnet.cfg`: `player_name zc-test`, `gfx_fullscreen 0`, `gfx_borderless 1`, `gfx_screen_width 1280`, `gfx_screen_height 720`.
+3. Chạy `DDNet-Server.exe`, chuyển stdout vào một file log. Chạy `DDNet.exe "connect 127.0.0.1:8303"`.
+4. Chạy tiến trình phụ, rồi chạy `powershell.exe -File tools\e2e\game-ddnet.ps1 -ServerLog <file log>`.
+
+Script mở chat bằng T, nhấn Ctrl+Shift+G, gõ, Enter, rồi đọc câu máy chủ nhận được từ log. Mỗi câu cách nhau 3 giây, vì máy chủ tắt tiếng người chat nhanh hơn.
+
 ## Thử trong game web thật (`web-game.ps1`)
 
 Script gõ thẳng vào ô chat của skribbl.io. Lần thử ngày 2026-12-20 đã chạy được: chat của game nhận đúng câu tiếng Anh.

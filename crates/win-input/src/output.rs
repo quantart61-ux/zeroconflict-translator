@@ -13,8 +13,8 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput,
-    VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_V,
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC,
+    MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetGUIThreadInfo, GetWindowThreadProcessId, PostMessageW, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
@@ -86,8 +86,16 @@ fn inject(inputs: &[INPUT]) -> bool {
     sent as usize == inputs.len()
 }
 
+/// A real key press or release, with its scan code: games built on SDL,
+/// raw input or DirectInput read the scan code and ignore a key without one
+/// (DDNet ignored our Enter until this was added).
+fn vk_input(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+    let scan = unsafe { MapVirtualKeyW(u32::from(vk.0), MAPVK_VK_TO_VSC) } as u16;
+    key_input(vk, scan, if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) })
+}
+
 fn press(vk: VIRTUAL_KEY) -> bool {
-    inject(&[key_input(vk, 0, KEYBD_EVENT_FLAGS(0)), key_input(vk, 0, KEYEVENTF_KEYUP)])
+    inject(&[vk_input(vk, false), vk_input(vk, true)])
 }
 
 fn send_unicode(text: &str) -> Outcome {
@@ -224,10 +232,10 @@ fn send_clipboard(text: &str) -> Outcome {
     }
     let our_seq = unsafe { GetClipboardSequenceNumber() };
     let pasted = inject(&[
-        key_input(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0)),
-        key_input(VK_V, 0, KEYBD_EVENT_FLAGS(0)),
-        key_input(VK_V, 0, KEYEVENTF_KEYUP),
-        key_input(VK_CONTROL, 0, KEYEVENTF_KEYUP),
+        vk_input(VK_CONTROL, false),
+        vk_input(VK_V, false),
+        vk_input(VK_V, true),
+        vk_input(VK_CONTROL, true),
     ]);
     std::thread::sleep(Duration::from_millis(60));
     // Someone else wrote the clipboard before the target read it: the box

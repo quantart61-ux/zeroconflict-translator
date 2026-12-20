@@ -18,16 +18,19 @@ Tầng dịch nhanh trên máy chỉ dịch Việt sang Anh. Câu tiếng Hàn v
 
 ## Kết quả (2026-12-20, Windows 11, bộ gõ Telex của Windows đang bật)
 
-| Ngôn ngữ | Edge (trang thử) 1 / 2 / 3 | skribbl.io (chat thật) 1 / 2 / 3 | Game borderless |
+| Ngôn ngữ | Edge (trang thử) 1 / 2 / 3 | skribbl.io (chat thật) 1 / 2 / 3 | DDNet, game borderless 1 / 2 / 3 |
 |---|---|---|---|
-| EN | đạt / đạt / đạt | đạt / đạt / đạt | chưa thử |
-| VI (Shift+Enter) | đạt / đạt / đạt | đạt / đạt / đạt | chưa thử |
-| KO | đạt / đạt / đạt | đạt / đạt / đạt | chưa thử |
-| ZH | đạt / đạt / đạt | đạt / đạt / đạt | chưa thử |
-| ZH-ext (ngoài BMP) | đạt / đạt / đạt | đạt / đạt / đạt | chưa thử |
+| EN | đạt / đạt / đạt | đạt / đạt / đạt | đạt / đạt / đạt |
+| VI (Shift+Enter) | đạt / đạt / đạt | đạt / đạt / đạt | đạt / đạt / đạt |
+| KO | đạt / đạt / đạt | đạt / đạt / đạt | đạt / đạt / đạt |
+| ZH | đạt / đạt / đạt | đạt / đạt / đạt | đạt / đạt / đạt |
+| ZH-ext (ngoài BMP) | đạt / đạt / đạt | đạt / đạt / đạt | đạt / đạt / đạt |
 
 - **Edge:** `tools/e2e/run.ps1 -Phase matrix -Target edge`, 15/15. Không phím nào bị kẹt (`held=` rỗng).
 - **skribbl.io:** `tools/e2e/web-game.ps1 -Mode 1|2|3 -List "ddi rwngf ddi|S:ddi rwngf|;ko|;zh|;zhx"`, trong phòng riêng, 15/15. Ô chat vẫn trống cho tới khi Enter.
+- **DDNet** (mã nguồn mở, SDL, không anti-cheat; cửa sổ popup không viền 1280×720, máy chủ riêng chỉ nghe 127.0.0.1): `tools/e2e/game-ddnet.ps1`, 15/15. Đọc lại chat từ log của máy chủ.
+  - Lần đầu: chữ vào đúng ô chat ở mọi ngôn ngữ, nhưng **Enter không gửi**, vì tiến trình phụ nhấn Enter với scan code 0 mà game SDL đọc scan code. Đã sửa: Enter và Ctrl+V giờ kèm scan code thật.
+  - Máy chủ DDNet tắt tiếng người chơi 60 giây nếu chat dưới khoảng 3 giây một câu (chống spam của game, không phải lỗi của tiến trình phụ).
 - **Cửa sổ chạy quyền admin:** không bắt đầu phiên, khung xem trước báo lý do (bước 5). Đã thử bằng code với Task Manager; chưa thử bấm phím thật.
 - **Không thử:** Liên Minh Huyền Thoại, Valorant và game có anti-cheat nặng (ngoài phạm vi cho tới khi được duyệt riêng).
 
