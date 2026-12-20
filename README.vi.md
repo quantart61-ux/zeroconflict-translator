@@ -49,6 +49,38 @@ Có game không cho bôi đen chữ trong khung chat. Bấm **Ctrl+Alt+R** một
 
 Màn hình chỉ được đọc đúng lúc bạn bấm phím, không bao giờ liên tục, và ảnh bị xóa ngay sau đó. Windows đọc được những ngôn ngữ đã cài gói nhận dạng chữ; Cài đặt → Dịch vùng màn hình cho biết bạn đang có ngôn ngữ nào và cách thêm.
 
+## Gõ tiếng Việt, gửi tiếng Anh (tuỳ chọn)
+
+Cho người Việt chat bằng tiếng Anh: gõ tiếng Việt ngay trong ô chat, câu tiếng Anh được gửi giúp bạn, không cần thanh nhập nhanh hay Ctrl+V. Tắt sẵn, hiện chỉ dịch Việt → Anh.
+
+**1. Bật lên.** Cài đặt → Ngôn ngữ & Phím tắt → Gõ thẳng. Đọc cảnh báo anti-cheat, xác nhận, rồi chọn Telex hoặc VNI.
+
+**2. Bấm vào ô chat, nhấn `Ctrl+Shift+G` rồi gõ tiếng Việt.** Phím bạn gõ được giữ lại trong lúc gõ, nên chưa có gì vào game. Một khung nhỏ dưới cửa sổ hiện câu tiếng Anh ngay khi bạn gõ.
+
+<img src="docs/assets/screenshots/direct-typing-1-ready.png" alt="Ô chat của game vẫn trống; khung nhỏ bên dưới có chấm xanh và câu tiếng Anh "go jungle", sẵn sàng gửi" width="100%">
+
+<sub>● xanh: câu đã dịch trọn vẹn. **Enter** gõ câu vào ô chat và gửi.</sub>
+
+**3. Xem dấu trước khi nhấn Enter.**
+
+| Dấu | Nghĩa | Enter |
+|---|---|---|
+| ● xanh | Dịch trọn vẹn ngay trên máy | Gửi câu tiếng Anh |
+| ✦ | AI dịch bằng kết nối của bạn (có từ máy chưa biết) | Gửi câu của AI |
+| ○ vàng | Chưa dịch trọn vẹn | Không gửi gì. **Shift+Enter** gửi đúng câu tiếng Việt bạn gõ |
+
+<img src="docs/assets/screenshots/direct-typing-2-not-complete.png" alt="Khung nhỏ có vòng tròn vàng: câu chưa dịch trọn vẹn, Enter không gửi, Shift+Enter gửi tiếng Việt" width="100%">
+
+<sub>○ vàng: Enter không gửi gì, nên câu dịch dở không bao giờ bị gửi đi. Gõ tiếp, hoặc nhấn Shift+Enter để gửi tiếng Việt.</sub>
+
+<img src="docs/assets/screenshots/direct-typing-3-sent.png" alt="Chat của game sau khi gửi: "go jungle" và câu tiếng Việt gửi bằng Shift+Enter" width="100%">
+
+<sub>Đã thử trong chat thật của một game (DDNet, cửa sổ không viền): tiếng Anh, tiếng Việt bằng Shift+Enter, tiếng Hàn và tiếng Trung đều đến nguyên vẹn.</sub>
+
+**Trả bàn phím.** **Esc** để huỷ. Đổi cửa sổ, 30 giây không gõ, gặp lỗi, hoặc nhấn **Pause** (thoát khẩn) đều kết thúc câu và trả bàn phím ngay, không gửi gì. Nếu game không nhận chữ, thử cách xuất khác bằng `Ctrl+Shift+1`, `2` hoặc `3`.
+
+> Gõ thẳng giữ phím bằng keyboard hook trong lúc bạn gõ một câu. Một số anti-cheat có thể coi đó là đáng ngờ; với game có anti-cheat chặt, hãy dùng thanh nhập nhanh (`Ctrl+Alt+T`). Không gõ được vào cửa sổ chạy quyền quản trị (admin), và khung nhỏ sẽ báo điều đó.
+
 ## Làm cho game
 
 ZeroConflict không bao giờ chạm vào tiến trình game. App chỉ đọc clipboard và vẽ các cửa sổ nhỏ của riêng nó.
@@ -83,6 +115,7 @@ Tiếng Việt · Tiếng Anh · Tiếng Trung giản thể · Tiếng Trung ph�
 | Đọc vùng chat | `Ctrl+Alt+R` |
 | Chọn vùng mới | `Ctrl+Alt+Shift+R` |
 | Tạm dừng / chạy lại | `Ctrl+Alt+P` |
+| Gõ thẳng (tuỳ chọn, Việt → Anh) | `Ctrl+Shift+G`, gõ, `Enter` |
 
 Mọi phím tắt đều đổi được trong Cài đặt. Hướng dẫn chi tiết: [docs/HUONG_DAN.md](docs/HUONG_DAN.md).
 

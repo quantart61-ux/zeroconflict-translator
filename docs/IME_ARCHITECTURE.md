@@ -126,6 +126,7 @@ Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi nhữn
   - Tiến trình phụ chết thì Windows tự gỡ hook, đúng nguyên tắc "lỗi thì trả bàn phím".
   - Tiến trình phụ còn sống mà vòng lặp bị treo: một luồng canh riêng (`watchdog.rs`) gỡ hook sau 300 ms và tự thoát (mã 5) sau 800 ms. Hàng đợi phím có giới hạn 128; đầy thì thôi giữ phím và huỷ phiên. Không bao giờ tự gửi Enter hay gửi dở câu.
   - Game chạy quyền admin: Windows (UIPI) lặng lẽ bỏ mọi phím mình gửi, `SendInput` vẫn báo thành công. Lúc bấm phím tắt, `elevation.rs` gửi một tin nhắn mang tên riêng của mình tới cửa sổ game: Windows từ chối (`ERROR_ACCESS_DENIED`) thì không bắt đầu phiên và báo trên khung xem trước. Không mở tiến trình game.
+  - Xuất chữ: Enter và Ctrl+V do tiến trình phụ nhấn đều kèm scan code thật (`MapVirtualKeyW`). Game dùng SDL, raw input hay DirectInput đọc scan code và bỏ qua phím có scan code 0. Đã thử thật trên DDNet; bảng kết quả ở `docs/DIRECT_TYPING_COMPATIBILITY.md`.
   - Anti-cheat chỉ thấy một file exe nhỏ, dễ ký số.
   - Đây chính là cấu trúc bản thử đang có, nên chuyển lên chứ không phải viết lại.
 

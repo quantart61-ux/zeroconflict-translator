@@ -49,6 +49,38 @@ Some games do not let you select chat text. Press **Ctrl+Alt+R** once and drag a
 
 The screen is read only at the moment you press the key, never continuously, and the picture is deleted right after. Windows reads the languages whose text-recognition pack is installed; Settings → Screen region shows which ones you have and how to add the rest.
 
+## Type Vietnamese, send English (optional)
+
+For Vietnamese speakers who chat in English: type in Vietnamese right in the chat box and the English sentence is sent for you, with no quick bar and no Ctrl+V. Off by default, Vietnamese → English only for now.
+
+**1. Turn it on.** Settings → Languages & Hotkeys → Direct typing. Read the anti-cheat warning, confirm, then pick Telex or VNI.
+
+**2. Click the chat box, press `Ctrl+Shift+G` and type Vietnamese.** Your keys are held back while you type, so nothing reaches the game yet. A small box under the window shows the English sentence as you type.
+
+<img src="docs/assets/screenshots/direct-typing-1-ready.png" alt="The game chat box is still empty; the small box below shows a green dot and the English sentence "go jungle", ready to send" width="100%">
+
+<sub>● green: the sentence is fully translated. **Enter** types it into the chat box and sends it.</sub>
+
+**3. Check the mark before pressing Enter.**
+
+| Mark | Meaning | Enter |
+|---|---|---|
+| ● green | Translated in full on your PC | Sends the English sentence |
+| ✦ | Translated by the AI of your own connection (some words were unknown) | Sends the AI sentence |
+| ○ yellow | Not fully translated | Sends nothing. **Shift+Enter** sends your Vietnamese as typed |
+
+<img src="docs/assets/screenshots/direct-typing-2-not-complete.png" alt="The small box shows a yellow circle: the sentence is not fully translated, Enter does not send, Shift+Enter sends the Vietnamese" width="100%">
+
+<sub>○ yellow: Enter sends nothing, so a half-translated sentence never goes out. Keep typing, or press Shift+Enter to send the Vietnamese.</sub>
+
+<img src="docs/assets/screenshots/direct-typing-3-sent.png" alt="The game chat after sending: "go jungle" and the Vietnamese sentence sent with Shift+Enter" width="100%">
+
+<sub>Tested in a real game chat (DDNet, borderless window): English, Vietnamese with Shift+Enter, Korean and Chinese all arrive intact.</sub>
+
+**Giving the keyboard back.** **Esc** cancels. Switching window, 30 seconds without typing, any error, or **Pause** (emergency exit) end the sentence and give the keyboard back at once, without sending. If a game does not take the text, try another output method with `Ctrl+Shift+1`, `2` or `3`. The small box's labels are in Vietnamese for now.
+
+> Direct typing holds keys with a keyboard hook while you type a sentence. Some anti-cheat may treat that as suspicious; for games with strict anti-cheat, use the quick bar (`Ctrl+Alt+T`). It does not work in a window running as administrator, and the box tells you so.
+
 ## Built for games
 
 ZeroConflict never touches the game process. It reads the clipboard and draws its own small windows, nothing else.
@@ -83,6 +115,7 @@ English · Simplified Chinese · Traditional Chinese · Korean · Vietnamese. An
 | Read the chat region | `Ctrl+Alt+R` |
 | Choose a new region | `Ctrl+Alt+Shift+R` |
 | Pause / resume | `Ctrl+Alt+P` |
+| Direct typing (optional, Vietnamese → English) | `Ctrl+Shift+G`, type, `Enter` |
 
 Every shortcut can be changed in Settings.
 
