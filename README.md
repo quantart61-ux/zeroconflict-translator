@@ -130,7 +130,7 @@ The app does not resell translation. You connect the service you prefer, and you
 <br>
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph OS["Windows"]
         CB["Clipboard<br/>(event listener)"]
         HK["Global hotkeys"]
