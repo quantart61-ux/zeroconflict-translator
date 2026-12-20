@@ -34,6 +34,7 @@
     "historyEmpty": "（空）",
     "settings": "開啟設定",
     "quit": "結束",
+    "closeRegion": "關閉區域選擇",
     "leftToday": "今天還剩 {left}/{limit} 次請求"
   },
   "errors": {
@@ -71,6 +72,7 @@
     "ocr_failed": "Windows 無法讀取該區域，請再試一次。",
     "capture_failed": "無法擷取該區域。如果遊戲為獨佔全螢幕，請切換為無邊框視窗。",
     "invalid_region": "框太小了。請框選聊天區域。",
+    "region_not_ready": "區域選擇畫面未能載入，已自動關閉以免擋住螢幕。請再按一次快捷鍵。",
     "config": {
       "endpoint_not_https": "端點位址必須使用 https://（只有本機上的閘道可以使用 http://localhost）。",
       "endpoint_invalid": "端點位址無效（不能包含 ?、# 或特殊字元）。",

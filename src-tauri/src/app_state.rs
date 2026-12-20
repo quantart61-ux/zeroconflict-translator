@@ -48,6 +48,8 @@ pub enum HotkeyAction {
     PinToast,
     Region,
     RegionPick,
+    /// Temporary Esc while the region picker is shown.
+    RegionClose,
 }
 
 /// Quick-Input session data (RAM only).

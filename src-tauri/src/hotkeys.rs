@@ -42,6 +42,7 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         Some(HotkeyAction::PinToast) => crate::toast_track::toggle_pin(app),
         Some(HotkeyAction::Region) => crate::region::translate(app),
         Some(HotkeyAction::RegionPick) => crate::region::open_picker(app),
+        Some(HotkeyAction::RegionClose) => crate::region::request_close(app),
         None => {}
     }
 }

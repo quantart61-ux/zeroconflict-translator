@@ -6,6 +6,7 @@ import type {
   Lang,
   ProviderKind,
   QuickInputState,
+  RegionOpen,
   Settings,
   SettingsView,
   SubmitResult,
@@ -24,6 +25,8 @@ export const ipc = {
   /** The box the user drew, in CSS px of the picker window. */
   regionPick: (x: number, y: number, w: number, h: number) => invoke<void>("region_pick", { x, y, w, h }),
   regionCancel: () => invoke<void>("region_cancel"),
+  regionState: () => invoke<RegionOpen | null>("region_state"),
+  regionReady: (session: number) => invoke<void>("region_ready", { session }),
   // settings window (region)
   openRegionPicker: () => invoke<void>("open_region_picker"),
   ocrLanguages: () => invoke<Lang[]>("ocr_languages"),

@@ -34,6 +34,7 @@
     "historyEmpty": "(Empty)",
     "settings": "Open Settings",
     "quit": "Quit",
+    "closeRegion": "Close region picker",
     "leftToday": "{left}/{limit} requests left today"
   },
   "errors": {
@@ -71,6 +72,7 @@
     "ocr_failed": "Windows could not read the region. Try again.",
     "capture_failed": "The region could not be captured. If the game runs in Exclusive Fullscreen, switch it to Borderless Windowed.",
     "invalid_region": "That box is too small. Drag a box around the chat.",
+    "region_not_ready": "The region picker did not load, so it was closed to keep your screen usable. Press the hotkey again.",
     "config": {
       "endpoint_not_https": "The endpoint must use https:// (only a gateway on this PC may use http://localhost).",
       "endpoint_invalid": "Invalid endpoint (no ?, # or unusual characters).",

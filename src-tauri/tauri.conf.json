@@ -46,6 +46,7 @@
       "capabilities": [
         "toast",
         "quick-input",
+        "region",
         "settings"
       ]
     }

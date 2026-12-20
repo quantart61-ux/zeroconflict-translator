@@ -3,13 +3,9 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { makeT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
-import type { UiLang } from "../../lib/types";
+import type { RegionOpen } from "../../lib/types";
 
-interface OpenPayload {
-  uiLang: UiLang;
-  /** Saved region on this monitor (CSS px): x, y, w, h. */
-  current: [number, number, number, number] | null;
-}
+type OpenPayload = RegionOpen;
 
 interface Box {
   x: number;
@@ -43,14 +39,36 @@ export function RegionApp() {
 
   useEffect(() => {
     const win = getCurrentWebviewWindow();
-    const un = win.listen<OpenPayload>("region:open", (ev) => {
+    const show = (p: OpenPayload) => {
       sent.current = false;
       start.current = null;
       setBox(null);
-      setOpen(ev.payload);
+      setOpen(p);
+    };
+    const unOpen = win.listen<OpenPayload>("region:open", (ev) => show(ev.payload));
+    // Closed by the app (Esc hotkey, hotkey again, idle, tray): forget it.
+    const unClose = win.listen("region:close", () => {
+      start.current = null;
+      setBox(null);
+      setOpen(null);
     });
-    return () => void un.then((f) => f());
+    // The open event may have been sent while this page was still loading.
+    void ipc
+      .regionState()
+      .then((p) => {
+        if (p) show(p);
+      })
+      .catch(() => {});
+    return () => {
+      void unOpen.then((f) => f());
+      void unClose.then((f) => f());
+    };
   }, []);
+
+  // The window stays hidden until this page has drawn; then the app shows it.
+  useEffect(() => {
+    if (open) void ipc.regionReady(open.session).catch(() => {});
+  }, [open]);
 
   const finish = (b: Box | null) => {
     if (sent.current) return;

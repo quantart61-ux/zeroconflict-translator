@@ -7,6 +7,8 @@ fn main() {
             "toast_layout",
             "region_pick",
             "region_cancel",
+            "region_state",
+            "region_ready",
             "open_region_picker",
             "ocr_languages",
             "quick_input_state",

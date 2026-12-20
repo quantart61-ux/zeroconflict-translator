@@ -134,6 +134,22 @@ pub fn region_cancel(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {
     Ok(())
 }
 
+/// The picker page loaded: what to draw, if a picker is open (the open event
+/// may have been sent before the page listened).
+#[tauri::command]
+pub fn region_state(window: WebviewWindow) -> CmdResult<Option<crate::region::PickerOpen>> {
+    ensure(&window, crate::region::REGION)?;
+    Ok(crate::region::pending())
+}
+
+/// The picker page has drawn: show it.
+#[tauri::command]
+pub fn region_ready(app: AppHandle, window: WebviewWindow, session: u64) -> CmdResult<()> {
+    ensure(&window, crate::region::REGION)?;
+    crate::region::on_ready(&app, session);
+    Ok(())
+}
+
 /// Settings: open the region picker.
 #[tauri::command]
 pub fn open_region_picker(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {

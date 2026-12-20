@@ -530,3 +530,15 @@ Cả hai chưa đọc được mã, chỉ nêu các kịch bản cần kiểm tr
   - Cặp surrogate không bị chia đôi (`utf16_chunks`).
   - Hàng đợi hook được cấp phát sẵn 128 chỗ khi cài hook.
   - Khi đang gửi thì hook đã gỡ, nên watchdog không thoát giữa chừng.
+
+## Khung chọn vùng: luôn có đường thoát (2026-12-21)
+
+Người dùng bấm Ctrl+Alt+R thì không thấy gì, bấm thêm vài lần thì cả màn hình không bấm được, phải khởi động lại máy.
+
+- **Nguyên nhân:** quyền `region` chưa được bật trong `tauri.conf.json`. Trang của khung chọn vùng không nghe được sự kiện, không gọi được lệnh nào. Cửa sổ vô hình phủ kín màn hình, giữ bàn phím, không có đường thoát.
+- **Sửa:**
+  - Bật quyền `region`. Thêm bài kiểm tra `every_capability_file_is_enabled`.
+  - Trang hỏi `region_state` khi tải xong. Cửa sổ chỉ hiện sau `region_ready`.
+  - Năm lớp thoát phía Rust: Esc toàn cục tạm thời (`RegisterHotKey`, chỉ khi khung đang hiện, không phải hook bàn phím), bấm lại phím tắt, hết 2 s chờ trang, 20 s không động chuột hoặc cửa sổ khác lên trước 1 s, mục trên menu khay.
+- **Đường thử riêng cho bản debug:** biến môi trường `ZC_E2E_CONFIG_DIR` chỉ có tác dụng trong bản debug (`cfg(debug_assertions)`). Bản phát hành luôn dùng `%AppData%`. Bài thử build với `--config '{"identifier":"app.zeroconflict.translator.e2e"}'` để không đụng bản đã cài (khoá chạy một bản).
+- **Bài thử:** `tools/e2e/region-picker.ps1` đạt 7/7. Kết quả chi tiết ở `docs/USER_TEST_ISSUES.md`.

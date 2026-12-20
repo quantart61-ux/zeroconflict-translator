@@ -34,6 +34,7 @@
     "historyEmpty": "（空）",
     "settings": "打开设置",
     "quit": "退出",
+    "closeRegion": "关闭区域选择",
     "leftToday": "今天还剩 {left}/{limit} 次请求"
   },
   "errors": {
@@ -71,6 +72,7 @@
     "ocr_failed": "Windows 无法读取该区域，请重试。",
     "capture_failed": "无法截取该区域。如果游戏为独占全屏，请切换为无边框窗口。",
     "invalid_region": "框太小了。请框选聊天区域。",
+    "region_not_ready": "区域选择界面未能加载，已自动关闭以免挡住屏幕。请再按一次快捷键。",
     "config": {
       "endpoint_not_https": "接口地址必须使用 https://（只有本机上的网关可以使用 http://localhost）。",
       "endpoint_invalid": "接口地址无效（不能包含 ?、# 或特殊字符）。",

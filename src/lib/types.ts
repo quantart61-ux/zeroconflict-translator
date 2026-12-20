@@ -153,6 +153,15 @@ export interface ScreenRegion {
   h: number;
 }
 
+/** Region picker open data (from the region:open event or region_state). */
+export interface RegionOpen {
+  /** Echoed back in region_ready. */
+  session: number;
+  uiLang: UiLang;
+  /** Saved region on this monitor (CSS px): x, y, w, h. */
+  current: [number, number, number, number] | null;
+}
+
 export interface CardBox {
   x: number;
   y: number;

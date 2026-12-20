@@ -62,3 +62,27 @@ Script làm các bước sau:
 - Kiểm tra gõ thường vẫn vào được ô chat.
 - Với từng câu: nhấn Ctrl+Shift+G, gõ Telex, kiểm tra ô chat **vẫn trống** khi chưa Enter (phím được giữ lại), rồi Enter.
 - Đọc lại chat qua `cdp.ps1`, một client DevTools nhỏ.
+
+## Thử khung chọn vùng (`region-picker.ps1`)
+
+Script chạy trên một bản debug riêng: thư mục cài đặt tạm và identifier riêng, nên không đụng app đã cài hay cài đặt của bạn.
+
+1. Build bản thử:
+
+   ```powershell
+   npx tauri build --debug --no-bundle --config '{"identifier":"app.zeroconflict.translator.e2e"}'
+   ```
+
+2. Tạo thư mục `%TEMP%\zc-e2e-region-config` có `settings.json` gồm: `disclaimer_accepted: true`, `direct_typing: false`, `hotkey_region: "Ctrl+Alt+F9"`, `hotkey_region_pick: "Ctrl+Alt+F10"`, các phím tắt khác để trống.
+3. Đặt `$env:ZC_E2E_CONFIG_DIR` trỏ tới thư mục đó, chạy `src-tauri\target\debug\zeroconflict-translator.exe`, chờ khoảng 6 giây.
+4. Chạy `powershell.exe -File tools\e2e\region-picker.ps1 -AppPid <pid> -ConfigDir <thư mục>`, rồi tắt bản thử theo pid.
+
+Script kiểm tra:
+- lần bấm đầu hiện khung;
+- Esc đóng khung và trả focus;
+- bấm lại phím tắt thì đóng;
+- bấm liên tục không làm kẹt;
+- Alt+Tab và 20 giây không động chuột thì khung tự đóng;
+- kéo chuột chọn vùng thì vùng được lưu.
+
+Trong lúc chạy, màn hình có chuột sẽ bị phủ mờ vài lần, lâu nhất khoảng 20 giây. Đừng động chuột ở bước chờ 20 giây.

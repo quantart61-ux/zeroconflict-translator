@@ -34,6 +34,7 @@
     "historyEmpty": "(Trống)",
     "settings": "Mở Cài đặt",
     "quit": "Thoát",
+    "closeRegion": "Đóng khung chọn vùng",
     "leftToday": "Còn {left}/{limit} lượt hôm nay"
   },
   "errors": {
@@ -71,6 +72,7 @@
     "ocr_failed": "Windows không đọc được vùng này. Thử lại.",
     "capture_failed": "Không chụp được vùng. Nếu game chạy Exclusive Fullscreen, hãy chuyển sang Borderless Windowed.",
     "invalid_region": "Khung quá nhỏ. Hãy kéo khung quanh đoạn chat.",
+    "region_not_ready": "Không mở được màn hình chọn vùng nên app đã đóng nó để không chặn màn hình. Bấm phím tắt lần nữa.",
     "config": {
       "endpoint_not_https": "Endpoint phải dùng https:// (riêng cổng chạy trên chính máy này được dùng http://localhost).",
       "endpoint_invalid": "Endpoint không hợp lệ (không được chứa ?, # hoặc ký tự lạ).",
