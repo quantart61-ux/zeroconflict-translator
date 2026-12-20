@@ -1,0 +1,15 @@
+[package]
+name = "ime-core"
+version = "0.1.0"
+description = "Pure core of the translating input method: Telex, typing session, fast lexicon translation."
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+# Standalone crate (no Win32, no async, no network). Used by poc/win-input now
+# and by the Tauri app later. See docs/IME_ARCHITECTURE.md.
+[workspace]
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

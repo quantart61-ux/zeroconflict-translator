@@ -1,0 +1,15 @@
+//! Pure core of the translating input method (see docs/IME_ARCHITECTURE.md).
+//!
+//! No Win32, no async, no network, no disk: everything here is plain logic
+//! that runs on every key press and is covered by unit tests.
+//! - `telex`: Telex keys -> Vietnamese, and back (for Backspace).
+//! - `lexicon`: the embedded game-chat lexicon (JSON data, not code).
+//! - `translate`: the fast tier (longest phrase, language vote, particles).
+//! - `session`: the typing session state machine (Off -> Composing -> Committing).
+//! - `samples`: fixed sentences for output-path tests (`;vi`, `;ko`...).
+
+pub mod lexicon;
+pub mod samples;
+pub mod session;
+pub mod telex;
+pub mod translate;

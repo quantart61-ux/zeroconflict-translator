@@ -1,0 +1,138 @@
+# Kiến trúc bộ gõ dịch (sản phẩm thật)
+
+Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi những gì nhận, không nhận, và quyết định cuối). Ngày: 2026-12-20.
+
+## 1. Sản phẩm cần làm gì
+
+- Người chơi gõ tiếng Việt (Telex hoặc không dấu). Câu đã dịch (Anh, Hàn, Trung) hiện ra ngay theo từng phím. Enter gửi câu đó vào ô chat game.
+- Thứ tự ưu tiên: an toàn anti-cheat và bảo mật, rồi độ tin cậy, rồi tốc độ, rồi giao diện.
+- Ngân sách thời gian:
+  - Hiện câu dịch: dưới 16 ms mỗi phím.
+  - Gửi câu: dưới 100 ms sau khi nhả Enter.
+
+## 2. Bản thử `poc/win-input` đã chứng minh gì
+
+**Đã chứng minh:**
+- Hook bàn phím cấp thấp (chỉ bật trong phiên gõ) cộng 3 cách xuất chữ đưa được tiếng Việt, Hàn, Trung, chữ ngoài BMP và câu dài vào ô nhập Win32 và Chromium.
+- Huỷ phiên an toàn: Esc, Pause, đổi cửa sổ, ngừng gõ 30 giây, tắt tiến trình.
+- Phải tự làm Telex, vì phiên gõ giữ phím nên bộ gõ hệ thống không thấy phím.
+- Phải đợi nhả Enter mới gửi, nếu không game nhận lệnh nhả phím lẻ.
+- Tầng dịch nhanh (từ điển + ghép cụm + cả câu "bỏ phiếu" Việt/Anh) chạy dưới 1 ms.
+
+**Chưa biết:**
+- Có chạy trong game không (đặc biệt chế độ toàn màn hình exclusive).
+- Phản ứng của anti-cheat.
+- Lý do Notepad mới của Windows 11 làm hỏng chữ. Nhiều khả năng do script thử: Notepad tự mở thêm tab, nên phím đi lạc. Chưa xác nhận.
+
+**Bài học:** bản thử là để vứt đi. Vá nó mãi là tối ưu cái không tối ưu. Từ đây chỉ chuyển những phần đã đúng sang kiến trúc dưới đây.
+
+## 3. Các quyết định
+
+**D1. Lõi thuần `ime-core` (crate riêng).**
+- Gồm: Telex, máy trạng thái phiên gõ, tầng dịch nhanh, bộ nạp từ điển.
+- Không Win32, không async, không mạng. Test kỹ bằng unit test.
+- App Tauri và mọi cách nhập dùng chung lõi này. Lõi chuyển nguyên từ bản thử sang, không viết lại.
+
+**D2. Nhiều "cửa nhập" sau một interface `InputFrontend`.**
+- `QuickBar`: thanh gõ nhanh của app v1. Mặc định, không hook, an toàn tuyệt đối.
+- `Composer`: hook cấp thấp kiểu bản thử. Phải tự bật trong Cài đặt và có cảnh báo anti-cheat. Đây là cách "gõ thẳng vào game".
+- `TsfTip` *(đã bỏ khỏi lộ trình sau kiểm chéo, xem mục 7)*: bộ gõ đăng ký chính thức với Windows (Text Services Framework). Để ngỏ: chỉ làm khi có chữ ký số và anti-cheat chấp nhận. Lý do: DLL của TSF được Windows nạp vào chính tiến trình game.
+
+**D3. Nhiều "cửa ra" sau `OutputAdapter`.**
+- Có 3 cửa: Clipboard (mặc định), SendInput Unicode, WM_CHAR.
+- Chọn theo hồ sơ từng game.
+
+**D4. Dịch 2 tầng.**
+- `Fast`: chạy đồng bộ, dưới 1 ms, luôn hiện trước.
+- `Refine`: AI qua lớp `providers/` sẵn có (BYOK, timeout 5 s, `<source_text>`). Chạy bất đồng bộ, đợi 400 ms sau phím cuối, gắn số revision.
+- Kết quả AI chỉ thay câu đang hiện khi revision còn khớp. Enter luôn gửi đúng câu đang hiện, không đợi AI.
+
+**D5. Dữ liệu ngôn ngữ là dữ liệu, không phải code.**
+- Từ điển và mẫu ngữ pháp là file JSON nhúng vào binary.
+- Có gói theo game (chọn theo tên file chạy của cửa sổ đang mở; chỉ đọc tên, không đọc bộ nhớ).
+- Có từ điển riêng của người chơi, lưu ở `%AppData%`, không chứa lịch sử chat.
+
+**D6. Mẫu ngữ pháp nhẹ trong tầng nhanh**, trước khi cần AI:
+- "không/đừng + động từ" → "don't + V";
+- danh từ + tính từ → tính từ + danh từ ("máu thấp" → "low HP");
+- câu hỏi "... không?" → câu hỏi tiếng Anh.
+
+**D7. Chọn nghĩa ngay khi gõ.** Từ mơ hồ hiện nghĩa khác trên khung xem trước, phím ↑ để đổi.
+
+**D8. Khung xem trước vẽ native**, bằng cửa sổ Win32 layered. Không dùng webview, để không lấy focus và không trễ. Khai báo DPI-aware theo từng màn hình (per-monitor).
+
+**D9. Một tiến trình.** *(Đã đổi sau kiểm chéo: tách thành tiến trình phụ `win-input`, xem mục 7.)*
+- Hook và vòng lặp thông điệp native chạy trên một luồng riêng; nói chuyện với phần Tauri qua channel.
+- Hàm callback của hook không bao giờ chờ.
+
+**D10. Test 3 lớp:**
+- unit test cho lõi;
+- test thật trên Windows: script nằm trong repo, đích là Edge và một form WinForms;
+- checklist thử trong game, do người dùng tự quyết.
+
+## 4. Không làm
+
+- DLL injection, đọc bộ nhớ game, driver, chụp màn hình liên tục.
+- Đi đường chat riêng của nhà phát hành (Riot XMPP).
+- Làm TSF trước khi có chữ ký số.
+
+## 5. Câu hỏi cần kiểm chéo
+
+1. Với sản phẩm đại chúng: hook cấp thấp hay bộ gõ TSF? Hay giữ cả hai sau một interface như D2?
+2. Chế độ toàn màn hình exclusive: có cách nào hiện câu xem trước mà không đụng vào game không?
+3. Tầng nhanh dùng từ điển + mẫu câu đã đủ chưa? Hay nên dùng một model dịch nhỏ chạy trên máy (ONNX, vài chục MB)?
+4. Có thiếu rủi ro kiến trúc nào sẽ bắt làm lại sau này không?
+5. Thứ tự làm ở mục 6 đã hợp lý chưa?
+
+## 6. Lộ trình
+
+1. **Workspace Cargo:**
+   - `crates/ime-core`: chuyển `telex`, `translate`, `lexicon`, `session` từ bản thử sang.
+   - `crates/win-input`: hook, xuất chữ, khung xem trước, theo dõi đổi cửa sổ.
+   - Bản thử chỉ còn là một binary mỏng gọi hai crate này.
+   - Script thử thật chuyển vào `tools/e2e/`.
+2. Từ điển thành file JSON. Thêm mẫu ngữ pháp (D6) và chọn nghĩa (D7).
+3. Gắn vào app Tauri: `QuickBar` dùng `ime-core`; `Composer` để người dùng tự bật. Lúc đó sửa `CLAUDE.md` mục 7, vì ngoại lệ hiện chỉ cho thư mục `poc/`.
+4. Tầng `Refine` dùng `providers/` sẵn có.
+5. Hồ sơ theo game và gói từ.
+
+## 7. Kết quả kiểm chéo (Gemini, 2026-12-20) và quyết định cuối
+
+**Nhận:**
+
+| Góp ý | Quyết định |
+|---|---|
+| TSF làm bộ gõ thật tốn công gấp nhiều lần, và Windows nạp DLL vào chính tiến trình game | Bỏ `TsfTip` khỏi lộ trình. Interface `InputFrontend` vẫn mở cho sau này. |
+| Toàn màn hình exclusive thật: không có cách vẽ đè mà không đụng vào game | Hướng dẫn dùng chế độ borderless. **Thêm (ý của mình):** dò chế độ này bằng `SHQueryUserNotificationState`, chỉ hỏi Windows chứ không đụng game. Khi dò thấy thì không mở phiên gõ mù: bíp cảnh báo và chuyển sang QuickBar. |
+| Không chạy model ONNX theo từng phím | Đồng ý. Tầng nhanh chỉ dùng từ điển + mẫu câu. Model cục bộ (nếu có) chỉ chạy một lần khi ngừng gõ, như tầng AI. |
+| Từ điển nhúng cứng thì chậm cập nhật | Từ điển là JSON nhúng sẵn, có thể ghi đè bằng gói trong `%AppData%`. |
+| Phím ↑ đụng phím lịch sử chat của game | Dời D7 (chọn nghĩa) đến sau khi thử trong game; phím sẽ cấu hình được. |
+| Thứ tự làm | Làm đầu-cuối sớm, hồ sơ theo game trước tầng AI: **(1) lõi + win-input, (2) gắn vào app, (3) từ điển nền + mẫu câu, (4) hồ sơ theo game, (5) tầng AI**. |
+| Phím tắt có thể đụng phím game | Phím tắt cấu hình được. Mặc định đổi sang `Ctrl+Shift`, vì `Ctrl+Alt` trùng phím AltGr trên bàn phím Đức, Ba Lan… |
+
+**Sửa lại góp ý của Gemini:**
+- **Kẹt phím:** Gemini lo trạng thái phím bị lệch. Thiết kế hiện tại đã loại bỏ việc này bằng một bất biến:
+  - không bao giờ giữ lại phím nhả của một phím mà lúc nhấn đã tới game;
+  - không bao giờ giữ phím Shift, Ctrl, Alt.
+
+  Game có thể nhận một lệnh nhả thừa (vô hại), nhưng không bao giờ thiếu lệnh nhả, nên không thể kẹt phím. Phần quyết định của hook sẽ được tách thành hàm thuần để unit test chứng minh bất biến này.
+- **Bố cục bàn phím (HKL) bị game ép:** nếu game ép bàn phím kiểu Mỹ thì chính game cũng gõ ra ký tự kiểu Mỹ. Cách đọc theo cửa sổ đích vẫn khớp với điều người chơi thấy trong game. Thêm tuỳ chọn ghi đè trong hồ sơ game cho trường hợp hiếm.
+
+**Hướng tốt hơn cả hai đề xuất (D9 đổi):** Gemini nói nên tách hook khỏi vòng đời của Tauri. Mình chọn tách thành **tiến trình phụ native riêng (`win-input`)**:
+- **Tiến trình phụ:** giữ hook, khung xem trước, xuất chữ và tầng dịch nhanh. Đường đi phím → xem trước → gửi nằm trọn trong nó, không qua IPC, nên không thêm độ trễ.
+- **App Tauri:** giữ cài đặt, tầng AI và providers. Hai bên nói chuyện qua named pipe.
+- **Lợi ích:**
+  - WebView2 treo hay khởi động lại cũng không làm treo bàn phím.
+  - Tiến trình phụ chết thì Windows tự gỡ hook, đúng nguyên tắc "lỗi thì trả bàn phím".
+  - Anti-cheat chỉ thấy một file exe nhỏ, dễ ký số.
+  - Đây chính là cấu trúc bản thử đang có, nên chuyển lên chứ không phải viết lại.
+
+**Không nhận:** không có điểm nào sai hẳn; các điểm trên đã được điều chỉnh.
+
+**Lộ trình bước 1 (đang làm):**
+1. `crates/ime-core` thuần: Telex, phiên gõ, dịch nhanh, từ điển JSON.
+2. Phần quyết định của hook thành hàm thuần, có test bất biến.
+3. DPI theo từng màn hình.
+4. Phím tắt `Ctrl+Shift`.
+5. Dò toàn màn hình exclusive.
+6. Script thử thật vào `tools/e2e/`.

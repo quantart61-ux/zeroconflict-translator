@@ -62,3 +62,11 @@ unsafe extern "system" fn on_event(
         }
     }
 }
+
+/// True when a Direct3D app runs in true exclusive fullscreen, where no other
+/// window can show on top. Only asks Windows (shell notification state); the
+/// game itself is never touched. Borderless and windowed games return false.
+pub fn exclusive_fullscreen() -> bool {
+    use windows::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
+    matches!(unsafe { SHQueryUserNotificationState() }, Ok(state) if state == QUNS_RUNNING_D3D_FULL_SCREEN)
+}

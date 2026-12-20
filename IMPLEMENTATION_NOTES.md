@@ -306,3 +306,21 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 - `OneShotOcrInputSource` (hợp đồng đã ghi trong `core/input_source.rs`).
 - `BackendProxyProvider` thật (quota, rate-limit, cache dùng chung).
 - Ký số Authenticode cho installer; hỗ trợ proxy hệ thống nếu người dùng cần.
+
+### Tách kiến trúc bộ gõ (2026-12-20)
+- **Kiểm chéo và quyết định:**
+  - Kiến trúc chốt sau kiểm chéo với Gemini: `docs/IME_ARCHITECTURE.md` mục 7.
+  - Bỏ bộ gõ TSF khỏi lộ trình.
+  - Hook tách thành tiến trình phụ native: nếu nó chết, Windows tự gỡ hook.
+  - Thứ tự làm: gắn vào app sớm, hồ sơ theo game trước tầng AI.
+- **Crate mới `crates/ime-core`:**
+  - Không Win32, không async, không mạng.
+  - Phụ thuộc: chỉ `serde` và `serde_json`, cùng phiên bản app đang dùng.
+  - Từ điển nhúng bằng `include_str!` và được parse một lần.
+  - Có test kiểm tra mọi khoá gõ được bằng Telex.
+- **Bản thử `poc/win-input`:**
+  - Dùng `ime-core` qua path dependency.
+  - Thêm feature `windows`: `Win32_UI_HiDpi`, `Win32_UI_Shell`, `Win32_System_Diagnostics_Debug`.
+- **Bất biến chống kẹt phím:** được chứng minh bằng phép thử ngẫu nhiên trong `keylogic.rs`.
+  - Phép thử này bắt được một lỗi thật (Ctrl lúc đang giữ chữ), đã sửa.
+- **Script e2e:** `tools/e2e/run.ps1`. Chỉ dùng thư mục tạm `%TEMP%`, không có đường dẫn cá nhân.

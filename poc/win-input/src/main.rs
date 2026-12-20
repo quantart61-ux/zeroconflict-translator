@@ -1,6 +1,6 @@
 //! Translation-IME proof of concept (see CLAUDE.md rule 7 and README.md).
 //!
-//! Ctrl+Alt+G starts a typing session in the window that is in front. Keys are
+//! Ctrl+Shift+G starts a typing session in the window that is in front. Keys are
 //! held back from that window, a preview shows what Enter will send, and Enter
 //! types it with the chosen output mode. Nothing is written to disk and the
 //! console log never contains typed or sent text.
@@ -14,15 +14,11 @@ fn main() {
 mod foreground;
 #[cfg(windows)]
 mod hook;
-mod lexicon;
+mod keylogic;
 #[cfg(windows)]
 mod output;
-mod phrases;
 #[cfg(windows)]
 mod preview;
-mod session;
-mod telex;
-mod translate;
 
 #[cfg(windows)]
 fn main() {
@@ -31,20 +27,23 @@ fn main() {
 
 #[cfg(windows)]
 mod app {
-    use crate::hook::{self, HookEvent, WM_HOOK_DRAINED, WM_HOOK_EVENT};
+    use crate::hook::{self, WM_HOOK_DRAINED, WM_HOOK_EVENT};
+    use crate::keylogic::HookEvent;
     use crate::output::{self, Mode};
     use crate::preview::{self, Content};
-    use crate::session::{Effect, Session, State};
+    use ime_core::session::{Effect, Session, State};
     use crate::foreground::{self, WM_FOREGROUND};
     use std::cell::RefCell;
     use std::time::Instant;
     use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::System::Diagnostics::Debug::MessageBeep;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::CreateMutexW;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
+    use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey};
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, KillTimer,
-        MSG, PostQuitMessage, RegisterClassExW, SetTimer, TranslateMessage, WM_DESTROY, WM_HOTKEY, WM_PAINT, WM_TIMER,
+        MB_ICONWARNING, MSG, PostQuitMessage, RegisterClassExW, SetTimer, TranslateMessage, WM_DESTROY, WM_HOTKEY, WM_PAINT, WM_TIMER,
         WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
     };
     use windows::core::w;
@@ -128,6 +127,15 @@ mod app {
         let target = unsafe { GetForegroundWindow() };
         if target.is_invalid() || target == app.hwnd {
             log("no foreground window, not starting");
+            return;
+        }
+        if foreground::exclusive_fullscreen() {
+            // A layered window cannot show over a true exclusive-fullscreen
+            // game, and typing blind is worse than not starting: say so.
+            log("not starting: exclusive fullscreen (switch the game to borderless)");
+            unsafe {
+                let _ = MessageBeep(MB_ICONWARNING);
+            }
             return;
         }
         app.target = target;
@@ -223,7 +231,7 @@ mod app {
             preview::show(
                 app.hwnd,
                 anchor,
-                Content { main: format!("Cách xuất: {}", mode.label()), sub: "Ctrl+Alt+G để bắt đầu gõ".into(), phrase: false },
+                Content { main: format!("Cách xuất: {}", mode.label()), sub: "Ctrl+Shift+G để bắt đầu gõ".into(), phrase: false },
             );
             unsafe {
                 SetTimer(Some(app.hwnd), TIMER_HIDE, 1500, None);
@@ -328,6 +336,9 @@ mod app {
                 eprintln!("[poc] already running");
                 return;
             }
+            // Per-monitor DPI aware: the preview is sized and placed in real
+            // pixels on every monitor instead of being bitmap-stretched.
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             let Ok(hinstance) = GetModuleHandleW(None) else {
                 eprintln!("[poc] no module handle");
                 return;
@@ -363,20 +374,21 @@ mod app {
                 *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None })
             });
 
-            let mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+            // Ctrl+Shift, not Ctrl+Alt: Ctrl+Alt is AltGr on German, Polish... layouts.
+            let mods = MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT;
             let keys = [
-                (HK_TOGGLE, u32::from(b'G'), "Ctrl+Alt+G"),
-                (HK_MODE1, u32::from(b'1'), "Ctrl+Alt+1"),
-                (HK_MODE2, u32::from(b'2'), "Ctrl+Alt+2"),
-                (HK_MODE3, u32::from(b'3'), "Ctrl+Alt+3"),
-                (HK_QUIT, u32::from(b'Q'), "Ctrl+Alt+Q"),
+                (HK_TOGGLE, u32::from(b'G'), "Ctrl+Shift+G"),
+                (HK_MODE1, u32::from(b'1'), "Ctrl+Shift+1"),
+                (HK_MODE2, u32::from(b'2'), "Ctrl+Shift+2"),
+                (HK_MODE3, u32::from(b'3'), "Ctrl+Shift+3"),
+                (HK_QUIT, u32::from(b'Q'), "Ctrl+Shift+Q"),
             ];
             for (id, vk, name) in keys {
                 if RegisterHotKey(Some(hwnd), id, mods, vk).is_err() {
                     eprintln!("[poc] hotkey {name} is taken by another app");
                 }
             }
-            log("ready. Ctrl+Alt+G: start typing in the front window. Ctrl+Alt+1/2/3: output mode. Ctrl+Alt+Q: quit.");
+            log("ready. Ctrl+Shift+G: start typing in the front window. Ctrl+Shift+1/2/3: output mode. Ctrl+Shift+Q: quit.");
             log("type Telex or without diacritics: the preview shows English, Enter sends it.");
             log("fixed samples for output tests: ;vi ;ko ;zh ;zhx ;long");
 

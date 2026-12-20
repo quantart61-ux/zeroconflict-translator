@@ -19,12 +19,12 @@ cargo run --manifest-path poc/win-input/Cargo.toml
 
 | Phím | Việc |
 |---|---|
-| `Ctrl+Alt+G` | bắt đầu (hoặc huỷ) phiên gõ trong cửa sổ đang ở trên cùng |
-| `Ctrl+Alt+1 / 2 / 3` | chọn cách xuất: SendInput Unicode / dán clipboard / WM_CHAR (bấm trước khi bắt đầu phiên) |
+| `Ctrl+Shift+G` | bắt đầu (hoặc huỷ) phiên gõ trong cửa sổ đang ở trên cùng |
+| `Ctrl+Shift+1 / 2 / 3` | chọn cách xuất: SendInput Unicode / dán clipboard / WM_CHAR (bấm trước khi bắt đầu phiên) |
 | `Enter` | gửi đúng câu đang hiện, rồi Enter |
 | `Esc` | huỷ phiên (Esc vẫn đi tới app) |
 | `Pause` | thoát khẩn cấp, xử lý ngay trong hook |
-| `Ctrl+Alt+Q` | thoát |
+| `Ctrl+Shift+Q` | thoát |
 
 Câu mẫu cố định để thử cách xuất chữ (gõ `;` ở đầu): `;vi` (tiếng Việt có dấu), `;ko` (Hàn), `;zh` (Trung), `;zhx` (chữ Hán ngoài BMP), `;long` (74 ký tự).
 
@@ -36,7 +36,7 @@ Câu mẫu cố định để thử cách xuất chữ (gõ `;` ở đầu): `;v
   2. dạng gõ thô, cho teencode và từ game tiếng Anh (`ko`, `dc`, `gg`, `farm`);
   3. dạng bỏ hết dấu.
 - **Bỏ đi:** các từ đệm (nhé, nha, ạ, ơi…) và chữ "đi" ở cuối câu.
-- **Từ điển:** khoảng 300 mục chat game trong `src/lexicon.rs`. Khi một từ không dấu trùng nhiều nghĩa, mục đứng trước thắng ("toi" → tôi, không phải tới).
+- **Từ điển:** khoảng 300 mục chat game trong `crates/ime-core/data/lexicon.vi-en.json` (dữ liệu, không phải code). Khi một từ không dấu trùng nhiều nghĩa, mục đứng trước thắng ("toi" → tôi, không phải tới).
 - **Chat lẫn tiếng Anh:** có từ vừa là tiếng Anh vừa đọc được là tiếng Việt khi bỏ dấu (`no`/nó, `do`/đồ, `may`/mày, `a`/à) hoặc sau Telex (`did`/đi). Bản thử không dùng luật cứng mà cho cả câu "bỏ phiếu":
   - từ chỉ có thể là tiếng Việt (có dấu Telex, hoặc là từ có dấu trong từ điển) đếm một phe;
   - từ chỉ có thể là tiếng Anh đếm phe kia;
@@ -59,14 +59,11 @@ Phiên tự huỷ khi: Esc, Pause, đổi cửa sổ, ngừng gõ 30 giây, phí
 
 | File | Việc |
 |---|---|
-| `src/session.rs` | 3 trạng thái Tắt → Đang gõ → Đang gửi, bộ đệm, chốt câu khi Enter, chia UTF-16 không tách cặp surrogate (unit test) |
-| `src/phrases.rs` | câu mẫu (unit test) |
-| `src/telex.rs` | Telex → tiếng Việt từng từ, đặt dấu, bỏ dấu (unit test) |
-| `src/lexicon.rs` | từ điển chat game Việt → Anh (unit test) |
-| `src/translate.rs` | tách từ, ghép cụm dài nhất, từ đệm, dấu câu (unit test) |
-| `src/hook.rs` | `WH_KEYBOARD_LL`, chỉ cài trong phiên; callback chỉ đọc cờ, xử lý Pause, đẩy sự kiện vào hàng đợi |
+| `crates/ime-core/` | lõi thuần, dùng chung với app sau này: phiên gõ (Tắt → Đang gõ → Đang gửi), Telex, dịch nhanh, từ điển JSON, câu mẫu (unit test) |
+| `src/keylogic.rs` | quyết định của hook dạng hàm thuần: cho qua hay giữ lại từng phím. Unit test, kèm phép thử ngẫu nhiên 20 000 chuỗi phím chứng minh game không bao giờ bị kẹt phím |
+| `src/hook.rs` | `WH_KEYBOARD_LL`, chỉ cài trong phiên; chỉ là vỏ Win32 quanh `keylogic` |
 | `src/foreground.rs` | theo dõi đổi cửa sổ bằng `SetWinEventHook` out-of-context |
-| `src/preview.rs` | khung xem trước Win32 + GDI, không lấy focus, xuyên chuột |
+| `src/preview.rs` | khung xem trước Win32 + GDI, không lấy focus, xuyên chuột, nét theo DPI từng màn hình |
 | `src/output.rs` | 3 cách xuất chữ |
 | `src/main.rs` | vòng lặp thông điệp, phím tắt, nối các phần |
 
@@ -148,7 +145,35 @@ Chạy lại các bài cũ: 21 câu dịch × 3 cách xuất vẫn đúng hết;
 
 **Rủi ro còn lại, chỉ biết khi thử trong game:**
 - Toàn màn hình thật (exclusive) có thể che mất khung xem trước.
-- Phải mở ô chat trước rồi mới bấm `Ctrl+Alt+G`.
+- Phải mở ô chat trước rồi mới bấm `Ctrl+Shift+G`.
 - Có game bỏ qua phím do phần mềm gửi.
 - Anti-cheat có thể để ý hook và SendInput.
 - Notepad mới của Windows 11 vẫn làm hỏng chữ, chưa rõ nguyên nhân.
+
+## Vòng tách kiến trúc (2026-12-20, sau kiểm chéo)
+
+Kiến trúc chốt nằm ở `docs/IME_ARCHITECTURE.md` (mục 7 ghi phần đã kiểm chéo với Gemini). Ở vòng này:
+
+- **Tách lõi:** lõi thuần chuyển sang `crates/ime-core`, chuyển cả lịch sử git. Từ điển thành file JSON (316 mục, giữ nguyên thứ tự ưu tiên).
+- **Hook:** phần quyết định thành hàm thuần (`keylogic.rs`).
+- **Lỗi kẹt phím (đã sửa):** phép thử ngẫu nhiên vừa viết đã bắt được nó ngay lần chạy đầu.
+  - Cách gây lỗi: giữ một chữ, bấm Ctrl, rồi buông.
+  - Hậu quả cũ: lần lặp phím của chữ đó lọt vào game thành Ctrl+chữ, nhưng lệnh buông lại bị giữ lại, nên game kẹt phím đó.
+  - Bây giờ: chữ đã bị giữ thì mọi lần lặp đều bị giữ cho tới khi buông.
+- **Phím tắt:** đổi sang `Ctrl+Shift`, vì `Ctrl+Alt` trùng phím AltGr trên bàn phím Đức, Ba Lan…
+- **Khung xem trước:** nét và đúng kích thước ở 125–150 % (DPI theo từng màn hình).
+- **Toàn màn hình exclusive:** nếu game đang chạy ở chế độ này thì không mở phiên gõ mù mà bíp cảnh báo. Chỉ hỏi Windows (`SHQueryUserNotificationState`), không đụng vào game.
+- **Script thử thật:** nằm trong repo ở `tools/e2e/`. Trang thử đếm các phím đang bị giữ xuống (`held=`), nên phát hiện được kẹt phím.
+
+**Kết quả thử thật trong Edge:**
+
+| Nhóm thử | Kết quả |
+|---|---|
+| Dịch (3 cách xuất) | 21/21 |
+| Các lỗi đã sửa, kể cả ca kẹt phím mới | 10/10 |
+| Mọi lượt thử | số lần nhấn bằng số lần buông, `held=` rỗng |
+| Esc, Pause, đổi cửa sổ, tắt tiến trình | đều trả bàn phím |
+
+**Chưa thử:**
+- Chưa chạy bản cũ để xem ca kẹt phím có thất bại thật trong Edge không. Lỗi được chứng minh bằng unit test.
+- Chưa thử chỗ dò toàn màn hình exclusive, vì máy thử không có game chạy chế độ đó.

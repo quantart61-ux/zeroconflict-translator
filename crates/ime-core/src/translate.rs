@@ -2,7 +2,7 @@
 //! Pure logic, no Win32, no network; runs on every key press.
 //!
 //! Words are matched greedily, longest phrase first (up to
-//! `lexicon::MAX_WORDS`). For each phrase it tries, in order: the Vietnamese
+//! `lexicon::max_words()`). For each phrase it tries, in order: the Vietnamese
 //! form exactly, the raw typed form exactly (teen-code, English game words),
 //! then the Vietnamese form ignoring diacritics (text typed without marks).
 //! A word it does not know is sent as typed and listed in `unknown`.
@@ -14,7 +14,7 @@
 //! and a tie keeps them as typed. "I do" stays "I do"; "lay do di" becomes
 //! "take items".
 
-use crate::lexicon::{self, MAX_WORDS};
+use crate::lexicon;
 use crate::telex;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -89,7 +89,7 @@ fn join(parts: &[Chunk], f: impl Fn(&Chunk) -> &str) -> String {
 
 /// Find the phrase starting at `i`: (number of words, English).
 fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static str)> {
-    for len in (1..=MAX_WORDS.min(cs.len() - i)).rev() {
+    for len in (1..=lexicon::max_words().min(cs.len() - i)).rev() {
         let part = &cs[i..i + len];
         // A phrase never crosses punctuation.
         let broken = part.iter().any(|c| c.raw.is_empty())

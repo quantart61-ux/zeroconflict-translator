@@ -3,7 +3,7 @@
 //! Enter and is never retried (a retry could send the message twice).
 
 use crate::hook::MAGIC;
-use crate::session::utf16_chunks;
+use ime_core::session::utf16_chunks;
 use std::time::Duration;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
 use windows::Win32::System::DataExchange::{

@@ -4,7 +4,7 @@
 //! There is no "armed without hook" state: without the hook the app cannot
 //! know when the user starts typing.
 
-use crate::phrases;
+use crate::samples;
 use crate::telex;
 use crate::translate::{self, Translation};
 use std::time::{Duration, Instant};
@@ -113,7 +113,7 @@ impl Session {
         match self.buffer.strip_prefix(';') {
             Some(key) => Translation {
                 source: self.buffer.clone(),
-                text: phrases::lookup(key).unwrap_or(key).to_owned(),
+                text: samples::lookup(key).unwrap_or(key).to_owned(),
                 unknown: Vec::new(),
             },
             None => translate::translate(&self.buffer),

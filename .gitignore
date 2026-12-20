@@ -9,3 +9,4 @@ src-tauri/gen/schemas/
 secrets.bin
 *-review.zip
 review-bundle/
+crates/*/target/

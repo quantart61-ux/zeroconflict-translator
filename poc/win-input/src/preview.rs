@@ -9,12 +9,14 @@ use windows::Win32::Graphics::Gdi::{
     FW_SEMIBOLD, FillRect, GetMonitorInfoW, HDC, HFONT, InvalidateRect, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
     MonitorFromWindow, OUT_DEFAULT_PRECIS, PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClientRect, HWND_TOPMOST, LWA_ALPHA, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetLayeredWindowAttributes,
     SetWindowPos, ShowWindow,
 };
 use windows::core::w;
 
+// Sizes below are at 96 DPI (100 %); `px` scales them to the monitor's DPI.
 const WIDTH: i32 = 680;
 /// Main line: one line high at least, six at most (the 200-character buffer
 /// always fits, so the whole sentence Enter sends is visible).
@@ -40,6 +42,17 @@ thread_local! {
     static CONTENT: RefCell<Content> = RefCell::new(Content::default());
     /// Height of the main text block for the current content.
     static MAIN_H: RefCell<i32> = const { RefCell::new(LINE) };
+    /// DPI of the monitor the box is on (96 = 100 %).
+    static DPI: RefCell<u32> = const { RefCell::new(96) };
+}
+
+/// Scale a 96-DPI size to the current monitor.
+fn px(v: i32) -> i32 {
+    DPI.with(|d| scale(v, *d.borrow()))
+}
+
+fn scale(v: i32, dpi: u32) -> i32 {
+    (v * dpi as i32 + 48) / 96
 }
 
 fn main_text(content: &Content) -> String {
@@ -49,17 +62,17 @@ fn main_text(content: &Content) -> String {
 /// Height the main text needs when wrapped to the box width.
 fn measure(hwnd: HWND, text: &str) -> i32 {
     let mut buf: Vec<u16> = text.encode_utf16().collect();
-    let mut rc = RECT { left: 0, top: 0, right: WIDTH - 32, bottom: 0 };
+    let mut rc = RECT { left: 0, top: 0, right: px(WIDTH - 32), bottom: 0 };
     unsafe {
         let hdc = GetDC(Some(hwnd));
-        let f = font(MAIN_SIZE, FW_SEMIBOLD.0);
+        let f = font(px(MAIN_SIZE), FW_SEMIBOLD.0);
         let old = SelectObject(hdc, f.into());
         DrawTextW(hdc, &mut buf, &mut rc, MAIN_FLAGS | DT_CALCRECT);
         SelectObject(hdc, old);
         let _ = DeleteObject(f.into());
         ReleaseDC(Some(hwnd), hdc);
     }
-    rc.bottom.clamp(LINE, LINE * MAX_LINES)
+    rc.bottom.clamp(px(LINE), px(LINE * MAX_LINES))
 }
 
 pub fn init(hwnd: HWND) {
@@ -70,20 +83,24 @@ pub fn init(hwnd: HWND) {
 
 /// Show `content` near the bottom of the monitor that holds `anchor`.
 pub fn show(hwnd: HWND, anchor: HWND, content: Content) {
+    let mon = unsafe { MonitorFromWindow(anchor, MONITOR_DEFAULTTOPRIMARY) };
+    let (mut dx, mut dy) = (96u32, 96u32);
+    let dpi = if unsafe { GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) }.is_ok() { dx.clamp(96, 480) } else { 96 };
+    DPI.with(|d| *d.borrow_mut() = dpi);
     let main_h = measure(hwnd, &main_text(&content));
     MAIN_H.with(|h| *h.borrow_mut() = main_h);
     CONTENT.with(|c| *c.borrow_mut() = content);
-    let height = 10 + main_h + SUB_H + 6;
+    let height = px(10) + main_h + px(SUB_H + 6);
     let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
     let work = unsafe {
-        let mon = MonitorFromWindow(anchor, MONITOR_DEFAULTTOPRIMARY);
         if GetMonitorInfoW(mon, &mut mi).as_bool() { mi.rcWork } else { RECT { left: 0, top: 0, right: 1280, bottom: 720 } }
     };
-    let x = work.left + ((work.right - work.left) - WIDTH) / 2;
+    let width = px(WIDTH).min(work.right - work.left);
+    let x = work.left + ((work.right - work.left) - width) / 2;
     // The bottom edge stays put; a longer sentence grows the box upward.
-    let y = work.top + ((work.bottom - work.top) * 72) / 100 + (10 + LINE + SUB_H + 6) - height;
+    let y = work.top + ((work.bottom - work.top) * 72) / 100 + px(10 + LINE + SUB_H + 6) - height;
     unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, WIDTH, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         let _ = InvalidateRect(Some(hwnd), None, true);
     }
 }
@@ -140,15 +157,28 @@ pub fn paint(hwnd: HWND) {
         FillRect(hdc, &rc, bg);
         let _ = DeleteObject(bg.into());
         let accent = CreateSolidBrush(COLORREF(if content.phrase { 0x00C8_A23C } else { 0x0090_8A84 }));
-        FillRect(hdc, &RECT { left: 0, top: 0, right: 4, bottom: rc.bottom }, accent);
+        FillRect(hdc, &RECT { left: 0, top: 0, right: px(4), bottom: rc.bottom }, accent);
         let _ = DeleteObject(accent.into());
 
         SetBkMode(hdc, TRANSPARENT);
         let main_h = MAIN_H.with(|h| *h.borrow());
-        let mut main_rc = RECT { left: 18, top: 10, right: rc.right - 14, bottom: 10 + main_h };
-        draw(hdc, &main_text(&content), &mut main_rc, MAIN_SIZE, FW_SEMIBOLD.0, 0x00F2_EEEA, MAIN_FLAGS);
-        let mut sub_rc = RECT { left: 18, top: 10 + main_h, right: rc.right - 14, bottom: rc.bottom - 6 };
-        draw(hdc, &content.sub, &mut sub_rc, 17, FW_NORMAL.0, 0x00A8_A29C, SUB_FLAGS);
+        let mut main_rc = RECT { left: px(18), top: px(10), right: rc.right - px(14), bottom: px(10) + main_h };
+        draw(hdc, &main_text(&content), &mut main_rc, px(MAIN_SIZE), FW_SEMIBOLD.0, 0x00F2_EEEA, MAIN_FLAGS);
+        let mut sub_rc = RECT { left: px(18), top: px(10) + main_h, right: rc.right - px(14), bottom: rc.bottom - px(6) };
+        draw(hdc, &content.sub, &mut sub_rc, px(17), FW_NORMAL.0, 0x00A8_A29C, SUB_FLAGS);
         let _ = EndPaint(hwnd, &ps);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scale;
+
+    #[test]
+    fn sizes_follow_dpi() {
+        assert_eq!(scale(680, 96), 680);
+        assert_eq!(scale(680, 120), 850);
+        assert_eq!(scale(38, 144), 57);
+        assert_eq!(scale(17, 120), 21);
     }
 }

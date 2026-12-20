@@ -1,5 +1,5 @@
-//! Fixed sample phrases for the PoC. Typing a key (ASCII, no diacritics) shows
-//! the mapped sentence; anything else is sent as typed.
+//! Fixed sample sentences for output-path tests. In a session, `;` followed by
+//! a key (`;vi`, `;ko`...) shows the mapped sentence.
 //!
 //! The set deliberately covers Vietnamese with diacritics, Korean, Chinese,
 //! a Han character outside the BMP (surrogate pair) and a long sentence, so a
