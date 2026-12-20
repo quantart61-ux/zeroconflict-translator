@@ -287,8 +287,8 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     if provider_changed || new.native_lang != old.native_lang || new.game_name != old.game_name {
         state.cache.guard().clear();
     }
-    if new.direct_typing != old.direct_typing {
-        direct_typing::sync(&app, new.direct_typing);
+    if new.direct_typing != old.direct_typing || new.typing_method != old.typing_method {
+        direct_typing::sync(&app, new.direct_typing, new.typing_method == crate::core::settings::TypingMethod::Vni);
     }
     if new.trigger_mode != old.trigger_mode {
         state.double_copy.guard().reset();

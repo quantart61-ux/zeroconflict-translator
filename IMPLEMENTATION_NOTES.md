@@ -406,3 +406,11 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - **Errors:** `i18n::error_text` turns an error code into the same words the UI shows, for the helper preview.
 - **Setting:** `ai_refine` (default **off** since the architecture audit: a v2 feature that spends API calls while typing). Off: the bar shows only the fast line, and the helper is told nothing (`refine_off` → empty reply).
 - **No new dependencies.** windows crate features added: `Win32_System_Pipes`, `Win32_System_IO` (win-input), `Win32_System_Pipes` (app).
+
+## VNI cho gõ thẳng (2026-12-20)
+
+- `ime_core::telex::Method { Telex, Vni }`. VNI là bộ chuyển riêng (`convert_vni`), không đổi sang phím Telex rồi chạy lại, vì `w` của Telex chọn nguyên âm khác VNI (`cu7a` phải ra "cưa"). Dùng chung phần đặt dấu thanh (`render`, `tone_position`).
+- Số chỉ là dấu khi trong từ đã có nguyên âm (`9` cho đ thì luôn được): "15", "lv3" giữ nguyên số. Gõ cùng số hai lần thì bỏ dấu, giống Unikey.
+- Ô gõ vẫn giữ phím đã gõ (ví dụ `to6i`). Vì vậy từ lạ không dịch được vẫn hiện đúng như người dùng gõ, và Backspace xoá một chữ đã hiện qua `to_vni` + `delete_last_letter_with`.
+- Cài đặt `typing_method` (mặc định `telex`; file cấu hình cũ chưa có trường này cũng đọc ra Telex, có test). App truyền `--vni` cho helper; đổi kiểu gõ thì khởi động lại helper.
+- Chạy thật trên trang chat mẫu: `to6i kho6ng hie63u` hiện "tôi không hiểu", ra "I don't understand", Enter gõ câu vào ô. Đổi Telex ↔ VNI trong Cài đặt thì helper khởi động lại đúng cờ.

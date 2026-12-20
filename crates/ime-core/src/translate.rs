@@ -69,7 +69,7 @@ fn vote(cs: &mut [Chunk]) -> (Lean, bool) {
     (if vi_votes > en_votes { Lean::Vietnamese } else { Lean::English }, en_votes > vi_votes)
 }
 
-fn chunks(input: &str) -> Vec<Chunk> {
+fn chunks(input: &str, method: telex::Method) -> Vec<Chunk> {
     input
         .split_whitespace()
         .map(|piece| {
@@ -84,7 +84,7 @@ fn chunks(input: &str) -> Vec<Chunk> {
             Chunk {
                 lead: piece[..start].to_string(),
                 raw: raw.to_string(),
-                vi: telex::convert(raw),
+                vi: telex::convert_with(method, raw),
                 trail: piece[end..].to_string(),
                 ambiguous: false,
             }
@@ -141,7 +141,12 @@ pub fn translate(input: &str) -> Translation {
 
 /// Translate with a game's own words layered over the base lexicon.
 pub fn translate_for(input: &str, game: Option<&'static Game>) -> Translation {
-    let mut cs = chunks(input);
+    translate_with(input, game, telex::Method::Telex)
+}
+
+/// `translate_for` with the keys typed in the given input method (Telex or VNI).
+pub fn translate_with(input: &str, game: Option<&'static Game>, method: telex::Method) -> Translation {
+    let mut cs = chunks(input, method);
     let (lean, english) = vote(&mut cs);
     let source = cs.iter().map(|c| format!("{}{}{}", c.lead, shown(c), c.trail)).collect::<Vec<_>>().join(" ");
     let last_word = cs.iter().rposition(|c| !c.raw.is_empty());
@@ -367,5 +372,14 @@ mod tests {
     fn empty_input() {
         assert_eq!(translate(""), Translation::default());
         assert_eq!(en("nhes"), "");
+    }
+
+    #[test]
+    fn vni_sentences_translate_like_telex() {
+        let vni = translate_with("to6i d9ang ba65n", None, telex::Method::Vni);
+        let tx = translate("tooi ddang baanj");
+        assert_eq!(vni.source, "tôi đang bận");
+        assert_eq!(vni.text, tx.text);
+        assert_eq!(translate_with("15 phu1t", None, telex::Method::Vni).source, "15 phút");
     }
 }

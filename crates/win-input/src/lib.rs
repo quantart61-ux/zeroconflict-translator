@@ -34,6 +34,9 @@ pub const PARENT_FLAG: &str = "--parent";
 /// Followed by the name of the local pipe for the AI tier (chosen by the app).
 pub const PIPE_FLAG: &str = "--pipe";
 
+/// Read the user's keys as VNI instead of Telex.
+pub const VNI_FLAG: &str = "--vni";
+
 /// Prefix every pipe name must have (`\\.\pipe\` is the local namespace).
 pub const PIPE_PREFIX: &str = r"\\.\pipe\ZeroConflictTranslator-";
 

@@ -53,6 +53,8 @@ pub struct Options {
     pub verbose: bool,
     /// Local pipe the app reads for the AI tier (only when started by the app).
     pub pipe: Option<String>,
+    /// Read keys as VNI instead of Telex.
+    pub vni: bool,
 }
 
 /// Process exit codes, so the app can tell the user why the helper stopped.
@@ -103,7 +105,11 @@ fn render(app: &App) {
     // The game profile in use, so the player knows which word list applies.
     let game = app.session.game().map(|g| format!("{}  ·  ", g.name)).unwrap_or_default();
     let content = if app.session.source().is_empty() {
-        Content { main: "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)".into(), sub: format!("{game}{}", hint(app.mode)), phrase: false }
+        let example = match app.session.method() {
+            ime_core::telex::Method::Vni => "Gõ VNI… (vd: d9i ru7ng2 → go jungle)",
+            ime_core::telex::Method::Telex => "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)",
+        };
+        Content { main: example.into(), sub: format!("{game}{}", hint(app.mode)), phrase: false }
     } else {
         let view = app.session.view();
         let mut sub = format!("{game}VI: {}", view.source);
@@ -475,7 +481,11 @@ pub fn run(opts: Options) -> i32 {
         ime_core::lexicon::warm();
         ime_core::games::warm();
         APP.with(|a| {
-            *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, refine: None })
+            let mut session = Session::new();
+        if opts.vni {
+            session.set_method(ime_core::telex::Method::Vni);
+        }
+        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, refine: None })
         });
         // AI tier: only when the app started us and gave a pipe name.
         if let (Some(name), Some(pid)) = (opts.pipe.clone(), opts.parent) {
@@ -505,7 +515,7 @@ pub fn run(opts: Options) -> i32 {
             SetTimer(Some(hwnd), TIMER_PARENT, 1000, None);
         }
         log("ready. Ctrl+Shift+G: start typing in the front window. Ctrl+Shift+1/2/3: output mode. Ctrl+Shift+Q: quit.");
-        log("type Telex or without diacritics: the preview shows English, Enter sends it.");
+        log(if opts.vni { "type VNI: the preview shows English, Enter sends it." } else { "type Telex or without diacritics: the preview shows English, Enter sends it." });
         log("fixed samples for output tests: ;vi ;ko ;zh ;zhx ;long");
 
         let mut msg = MSG::default();

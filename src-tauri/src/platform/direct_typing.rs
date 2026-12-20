@@ -26,9 +26,11 @@ struct Helper {
     /// Bumped on every start/stop, so an old watcher thread stops quietly.
     generation: u64,
     error: Option<String>,
+    /// The running helper reads keys as VNI.
+    vni: bool,
 }
 
-static HELPER: Mutex<Helper> = Mutex::new(Helper { child: None, generation: 0, error: None });
+static HELPER: Mutex<Helper> = Mutex::new(Helper { child: None, generation: 0, error: None, vni: false });
 
 fn lock() -> std::sync::MutexGuard<'static, Helper> {
     HELPER.lock().unwrap_or_else(|e| e.into_inner())
@@ -44,9 +46,21 @@ fn exit_reason(code: Option<i32>) -> &'static str {
     }
 }
 
-/// Start or stop the helper to match the setting.
-pub fn sync(app: &AppHandle, enabled: bool) {
-    if enabled { start(app) } else { stop() }
+/// Start or stop the helper to match the settings. A change of typing method
+/// restarts it (the method is fixed for the life of the helper).
+pub fn sync(app: &AppHandle, enabled: bool, vni: bool) {
+    if !enabled {
+        stop();
+        return;
+    }
+    let same = {
+        let h = lock();
+        h.child.is_some() && h.vni == vni
+    };
+    if !same {
+        stop();
+        start(app, vni);
+    }
 }
 
 pub fn status() -> DirectTypingStatus {
@@ -54,18 +68,22 @@ pub fn status() -> DirectTypingStatus {
     DirectTypingStatus { running: h.child.is_some(), error: h.error.clone() }
 }
 
-fn start(app: &AppHandle) {
+fn start(app: &AppHandle, vni: bool) {
     let mut h = lock();
     if h.child.is_some() {
         return;
     }
     h.generation += 1;
     h.error = None;
+    h.vni = vni;
     let pipe = super::refine_link::pipe_name();
     let spawned = std::env::current_exe().and_then(|exe| {
         let mut cmd = Command::new(exe);
         cmd.args([win_input::HELPER_FLAG, win_input::PARENT_FLAG, &std::process::id().to_string()]);
         cmd.args([win_input::PIPE_FLAG, &pipe]);
+        if vni {
+            cmd.arg(win_input::VNI_FLAG);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;

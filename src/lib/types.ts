@@ -5,6 +5,7 @@ export const ALL_LANGS: Lang[] = ["zh-CN", "zh-TW", "ko", "en", "vi"];
 
 export type UiLang = "vi" | "en";
 export type TriggerMode = "double_copy" | "single_copy";
+export type TypingMethod = "telex" | "vni";
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 export interface ToastPoint {
   x_pct: number;
@@ -73,6 +74,7 @@ export interface Settings {
   fast_translate: boolean;
   ai_refine: boolean;
   direct_typing: boolean;
+  typing_method: TypingMethod;
   connections: Connection[];
   disclaimer_accepted: boolean;
   launch_at_startup: boolean;

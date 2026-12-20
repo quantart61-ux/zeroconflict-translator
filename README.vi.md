@@ -45,7 +45,7 @@ Một popup nhỏ hiện câu vừa chép kèm nghĩa dịch ngược, để b�
 Không cần Ctrl+V:
 1. Bật trong **Cài đặt → Ngôn ngữ & Phím tắt → Gõ thẳng vào game**. Đọc cảnh báo rồi bấm xác nhận.
 2. Trong game, mở ô chat rồi nhấn **Ctrl+Shift+G**.
-3. Gõ tiếng Việt (Telex hoặc không dấu). Câu tiếng Anh hiện ngay trên một khung nhỏ.
+3. Gõ tiếng Việt (Telex, VNI hoặc không dấu; chọn kiểu gõ ở Cài đặt → Ngôn ngữ & phím tắt). Câu tiếng Anh hiện ngay trên một khung nhỏ.
 4. Nhấn **Enter** để gõ câu đó vào ô chat. **Esc** để huỷ, **Pause** là nút thoát khẩn cấp.
 
 > **Rủi ro anti-cheat:** chế độ này giữ phím lại (hook bàn phím) trong lúc bạn gõ. Một số anti-cheat (Vanguard, EAC, BattlEye…) có thể coi đó là đáng ngờ, và lệnh cấm có thể theo cả máy. Với game có anti-cheat nặng, hãy dùng thanh dịch Ctrl+Alt+T. Game chạy toàn màn hình exclusive thì chuyển sang borderless, nếu không khung xem trước không hiện được (app sẽ bíp báo).

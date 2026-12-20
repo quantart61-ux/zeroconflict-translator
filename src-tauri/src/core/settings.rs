@@ -14,6 +14,15 @@ pub enum UiLang {
     En,
 }
 
+/// How direct typing reads the keys the user types Vietnamese with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum TypingMethod {
+    #[default]
+    Telex,
+    Vni,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum TriggerMode {
@@ -236,6 +245,8 @@ pub struct Settings {
     /// Type straight into the game's chat box (Ctrl+Shift+G). Runs a helper
     /// process with a keyboard hook while a sentence is typed. OFF by default.
     pub direct_typing: bool,
+    /// Telex (default) or VNI keys for direct typing.
+    pub typing_method: TypingMethod,
     /// API connections in failover order (1..=5). The first working one is used.
     pub connections: Vec<Connection>,
     pub disclaimer_accepted: bool,
@@ -272,6 +283,7 @@ impl Default for Settings {
             fast_translate: true,
             ai_refine: false,
             direct_typing: false,
+            typing_method: TypingMethod::Telex,
             connections: vec![Connection::default()],
             disclaimer_accepted: false,
             launch_at_startup: false,
@@ -442,6 +454,14 @@ mod tests {
         assert_eq!(s.game_name, "bValorantb");
         let s = Settings::default();
         assert!(s.back_translate && s.reply_follows_sender && s.toast_custom.is_none());
+    }
+
+    #[test]
+    fn typing_method_defaults_to_telex_and_reads_vni() {
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.typing_method, TypingMethod::Telex, "configs saved before VNI keep Telex");
+        let vni: Settings = serde_json::from_str(r#"{"typing_method":"vni"}"#).unwrap();
+        assert_eq!(vni.typing_method, TypingMethod::Vni);
     }
 
     #[test]

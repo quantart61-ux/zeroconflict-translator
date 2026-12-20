@@ -82,6 +82,8 @@ pub struct Session {
     /// AI tier state and the revision it belongs to. Any key press makes it
     /// stale, so a late answer can never replace newer typing.
     ai: Option<(u64, AiSlot)>,
+    /// Telex or VNI: how the typed keys are read.
+    method: telex::Method,
 }
 
 impl Default for Session {
@@ -92,7 +94,7 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None, ai: None }
+        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None, ai: None, method: telex::Method::Telex }
     }
 
     pub fn state(&self) -> State {
@@ -110,6 +112,15 @@ impl Session {
 
     pub fn game(&self) -> Option<&'static Game> {
         self.game
+    }
+
+    pub fn method(&self) -> telex::Method {
+        self.method
+    }
+
+    /// Read typed keys as Telex or VNI (a setting; kept across sessions).
+    pub fn set_method(&mut self, method: telex::Method) {
+        self.method = method;
     }
 
     pub fn revision(&self) -> u64 {
@@ -154,7 +165,7 @@ impl Session {
                 unknown: Vec::new(),
             },
             None => {
-                let fast = translate::translate_for(&self.buffer, self.game);
+                let fast = translate::translate_with(&self.buffer, self.game, self.method);
                 match self.slot() {
                     Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new() },
                     _ => fast,
@@ -184,7 +195,7 @@ impl Session {
         if self.state != State::Composing || self.buffer.starts_with(';') || self.slot().is_some() {
             return None;
         }
-        let fast = translate::translate_for(&self.buffer, self.game);
+        let fast = translate::translate_with(&self.buffer, self.game, self.method);
         (!fast.unknown.is_empty() && !fast.source.trim().is_empty()).then_some((self.revision, fast.source))
     }
 
@@ -241,7 +252,7 @@ impl Session {
                     self.buffer.pop();
                 } else {
                     // Delete one shown letter (á, ư, đ...), not one key.
-                    let kept = telex::delete_last_letter(word);
+                    let kept = telex::delete_last_letter_with(self.method, word);
                     self.buffer.truncate(start);
                     self.buffer.push_str(&kept);
                 }
@@ -384,6 +395,21 @@ mod tests {
         s.start(now);
         typed(&mut s, "nhes", now);
         assert_eq!(s.on_key(Key::Enter, now), Effect::Cancel);
+    }
+
+    #[test]
+    fn vni_typing_reads_digits_as_marks() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.set_method(telex::Method::Vni);
+        s.start(now);
+        for c in "to6i kho6ng hie63u".chars() {
+            s.on_key(Key::Char(c), now);
+        }
+        assert_eq!(s.view().source, "tôi không hiểu");
+        assert_eq!(s.output(), "I don't understand");
+        s.on_key(Key::Backspace, now);
+        assert_eq!(s.view().source, "tôi không hiể", "one shown letter goes");
     }
 
     #[test]

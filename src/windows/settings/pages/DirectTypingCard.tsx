@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Banner, Card, Field } from "../../../components/Card";
 import { Button } from "../../../components/Button";
+import { Segmented } from "../../../components/Segmented";
 import { Toggle } from "../../../components/Toggle";
 import { errorMessage } from "../../../i18n";
+import type { TypingMethod } from "../../../lib/types";
 import type { PageProps } from "./types";
 
 /** Direct typing (opt-in): turning it on needs a second, explicit click after the warning. */
@@ -36,6 +38,14 @@ export function DirectTypingCard({ t, view, update }: Pick<PageProps, "t" | "vie
           {t("settings.lang.directWarn")}
         </Banner>
       )}
+      <Field label={t("settings.lang.typingMethod")} hint={t("settings.lang.typingMethodHint")}>
+        <Segmented<TypingMethod> label={t("settings.lang.typingMethod")} value={view.settings.typing_method}
+          options={[
+            { value: "telex", label: "Telex" },
+            { value: "vni", label: "VNI" },
+          ]}
+          onChange={(v) => void update({ typing_method: v })} />
+      </Field>
       {on && status.running && <Banner tone="info">{t("settings.lang.directRunning")}</Banner>}
       {on && !status.running && status.error && <Banner tone="danger">{errorMessage(t, status.error)}</Banner>}
     </Card>

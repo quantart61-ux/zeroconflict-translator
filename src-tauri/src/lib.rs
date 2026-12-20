@@ -52,7 +52,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
     hotkeys::start_conflict_retry(&handle);
     if settings.direct_typing {
-        platform::direct_typing::sync(&handle, true);
+        platform::direct_typing::sync(&handle, true, settings.typing_method == core::settings::TypingMethod::Vni);
     }
 
     // Keep the OS autostart entry in sync with the stored preference.

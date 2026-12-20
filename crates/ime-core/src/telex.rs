@@ -9,6 +9,18 @@
 //! - pressing the same key again undoes it (`aaa` -> aa, `ass` -> as).
 //!
 //! Tones go where the classic style puts them (hòa, thủy, khỏe).
+//!
+//! VNI is supported too (`convert_with(Method::Vni, ..)`): digits after a
+//! vowel are marks, `1-5` tones, `0` clears, `6` hat, `7` horn, `8` breve,
+//! `9` đ. A digit with no vowel before it stays a digit ("15", "lv3").
+
+/// Which keys the user types Vietnamese with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Method {
+    #[default]
+    Telex,
+    Vni,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tone {
@@ -112,6 +124,129 @@ pub fn convert(raw: &str) -> String {
         }
     }
     render(&letters, tone)
+}
+
+/// Convert one typed word with the given input method.
+pub fn convert_with(method: Method, raw: &str) -> String {
+    match method {
+        Method::Telex => convert(raw),
+        Method::Vni => convert_vni(raw),
+    }
+}
+
+fn vni_tone(c: char) -> Option<Tone> {
+    match c {
+        '1' => Some(Tone::Sac),
+        '2' => Some(Tone::Huyen),
+        '3' => Some(Tone::Hoi),
+        '4' => Some(Tone::Nga),
+        '5' => Some(Tone::Nang),
+        _ => None,
+    }
+}
+
+/// Convert one typed word (ASCII VNI) to Vietnamese. Case is kept per letter.
+fn convert_vni(raw: &str) -> String {
+    let mut letters: Letters = Vec::new();
+    let mut tone: Option<Tone> = None;
+    for ch in raw.chars() {
+        let upper = ch.is_uppercase();
+        let lc = ch.to_lowercase().next().unwrap_or(ch);
+        let has_vowel = letters.iter().any(|(c, _)| is_vowel(*c));
+        let consumed = match lc {
+            '1'..='5' if has_vowel => {
+                let t = vni_tone(lc);
+                if tone == t {
+                    tone = None;
+                    false
+                } else {
+                    tone = t;
+                    true
+                }
+            }
+            '0' if has_vowel && tone.is_some() => {
+                tone = None;
+                true
+            }
+            '6' if has_vowel => vni_hat(&mut letters),
+            '7' if has_vowel => vni_horn(&mut letters),
+            '8' if has_vowel => vni_breve(&mut letters),
+            '9' => stroke(&mut letters),
+            _ => false,
+        };
+        if !consumed {
+            letters.push((lc, upper));
+        }
+    }
+    render(&letters, tone)
+}
+
+/// `6`: circumflex on the last a / e / o of the last vowel run; again undoes.
+fn vni_hat(letters: &mut Letters) -> bool {
+    let Some((s, e)) = last_cluster(letters) else { return false };
+    for i in (s..e).rev() {
+        let (next, done) = match letters[i].0 {
+            'a' => ('â', true),
+            'e' => ('ê', true),
+            'o' => ('ô', true),
+            'â' => ('a', false),
+            'ê' => ('e', false),
+            'ô' => ('o', false),
+            _ => continue,
+        };
+        letters[i].0 = next;
+        return done;
+    }
+    false
+}
+
+/// `7`: horn on o and u (`uo` -> ươ); again undoes.
+fn vni_horn(letters: &mut Letters) -> bool {
+    let Some((s, e)) = last_cluster(letters) else { return false };
+    for i in s..e.saturating_sub(1) {
+        let (a, b) = (letters[i].0, letters[i + 1].0);
+        if matches!(a, 'u' | 'ư') && matches!(b, 'o' | 'ô' | 'ơ') {
+            if a == 'ư' && b == 'ơ' {
+                letters[i].0 = 'u';
+                letters[i + 1].0 = 'o';
+                return false;
+            }
+            letters[i].0 = 'ư';
+            letters[i + 1].0 = 'ơ';
+            return true;
+        }
+    }
+    for i in (s..e).rev() {
+        let (next, done) = match letters[i].0 {
+            'o' | 'ô' => ('ơ', true),
+            'u' => ('ư', true),
+            'ơ' => ('o', false),
+            'ư' => ('u', false),
+            _ => continue,
+        };
+        letters[i].0 = next;
+        return done;
+    }
+    false
+}
+
+/// `8`: breve on a; again undoes.
+fn vni_breve(letters: &mut Letters) -> bool {
+    let Some((s, e)) = last_cluster(letters) else { return false };
+    for i in (s..e).rev() {
+        match letters[i].0 {
+            'a' | 'â' => {
+                letters[i].0 = 'ă';
+                return true;
+            }
+            'ă' => {
+                letters[i].0 = 'a';
+                return false;
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// `aa ee oo`: put a circumflex on the matching vowel of the last cluster.
@@ -266,11 +401,51 @@ pub fn to_telex(word: &str) -> String {
     out
 }
 
+/// The VNI keys that type `word`, with the tone key last: "được" -> "d9u7o7c5".
+pub fn to_vni(word: &str) -> String {
+    let mut out = String::new();
+    let mut tone_key = None;
+    for c in word.chars() {
+        let upper = c.is_uppercase();
+        let lc = c.to_lowercase().next().unwrap_or(c);
+        let (base, tone) = TONED
+            .iter()
+            .find_map(|(b, row)| row.iter().position(|&x| x == lc).map(|i| (*b, Some(i))))
+            .unwrap_or((lc, None));
+        if let Some(i) = tone {
+            tone_key = Some(['1', '2', '3', '4', '5'][i]);
+        }
+        let (letter, mark) = match base {
+            'ă' => ('a', Some('8')),
+            'â' => ('a', Some('6')),
+            'ê' => ('e', Some('6')),
+            'ô' => ('o', Some('6')),
+            'ơ' => ('o', Some('7')),
+            'ư' => ('u', Some('7')),
+            'đ' => ('d', Some('9')),
+            other => (other, None),
+        };
+        if upper {
+            out.extend(letter.to_uppercase());
+        } else {
+            out.push(letter);
+        }
+        out.extend(mark);
+    }
+    out.extend(tone_key);
+    out
+}
+
 /// Delete the last shown letter of a typed word, the way Unikey does: "as"
 /// (á) -> "", "tooi" (tôi) -> "too" (tô). Returns the new typed keys. Falls
 /// back to dropping the last key when the word cannot be re-typed exactly.
 pub fn delete_last_letter(raw: &str) -> String {
-    let shown = convert(raw);
+    delete_last_letter_with(Method::Telex, raw)
+}
+
+/// `delete_last_letter` for either input method.
+pub fn delete_last_letter_with(method: Method, raw: &str) -> String {
+    let shown = convert_with(method, raw);
     let mut fallback = raw.to_string();
     fallback.pop();
     if shown == raw {
@@ -279,8 +454,11 @@ pub fn delete_last_letter(raw: &str) -> String {
     let mut kept: Vec<char> = shown.chars().collect();
     kept.pop();
     let kept: String = kept.into_iter().collect();
-    let keys = to_telex(&kept);
-    if convert(&keys) == kept { keys } else { fallback }
+    let keys = match method {
+        Method::Telex => to_telex(&kept),
+        Method::Vni => to_vni(&kept),
+    };
+    if convert_with(method, &keys) == kept { keys } else { fallback }
 }
 
 /// Lower-case and remove every Vietnamese mark (đ -> d), for matching text
@@ -396,6 +574,50 @@ mod tests {
         assert_eq!(convert(&delete_last_letter("dduwowcj")), "đượ");
         assert_eq!(delete_last_letter("hello"), "hell");
         assert_eq!(delete_last_letter("x"), "");
+    }
+
+    #[test]
+    fn vni_words() {
+        for (typed, want) in [
+            ("to6i", "tôi"),
+            ("d9i", "đi"),
+            ("ru7ng2", "rừng"),
+            ("d9u7o7c5", "được"),
+            ("duoc75", "dược"),
+            ("ngu7o7i2", "người"),
+            ("nguoi72", "người"),
+            ("cu7a", "cưa"),
+            ("tra8ng", "trăng"),
+            ("hoa2", "hòa"),
+            ("thuy3", "thủy"),
+            ("qua1", "quá"),
+            ("gi2", "gì"),
+            ("nhie6u2", "nhiều"),
+            ("tie61ng", "tiếng"),
+            ("pho73", "phở"),
+            ("D9i", "Đi"),
+            ("TO6I", "TÔI"),
+        ] {
+            assert_eq!(convert_with(Method::Vni, typed), want, "typed {typed:?}");
+        }
+    }
+
+    #[test]
+    fn vni_digits_without_a_vowel_stay_digits() {
+        for (typed, want) in [("15", "15"), ("lv3", "lv3"), ("2", "2"), ("a11", "a1"), ("a66", "a6"), ("a10", "a")] {
+            assert_eq!(convert_with(Method::Vni, typed), want, "typed {typed:?}");
+        }
+    }
+
+    #[test]
+    fn vni_round_trips_and_backspace() {
+        for w in ["được", "người", "giữa", "rừng", "Đi", "tôi", "hòa", "khỏe", "cứu", "nhiều", "trăng"] {
+            assert_eq!(convert_with(Method::Vni, &to_vni(w)), w, "word {w:?}");
+        }
+        assert_eq!(delete_last_letter_with(Method::Vni, "a1"), "");
+        assert_eq!(delete_last_letter_with(Method::Vni, "to6i"), "to6");
+        assert_eq!(convert_with(Method::Vni, &delete_last_letter_with(Method::Vni, "d9u7o7c5")), "đượ");
+        assert_eq!(delete_last_letter_with(Method::Vni, "15"), "1");
     }
 
     #[test]

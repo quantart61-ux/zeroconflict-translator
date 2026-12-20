@@ -68,7 +68,7 @@ You only ever read and write your own language. The app handles the rest.
 - **Two-way.** Read foreign messages in your language and send replies in theirs.
 - **Smart reply language.** The quick bar follows the last foreign language you read. `Tab` cycles through your chosen languages.
 - **Instant offline preview.** For Vietnamese → English, a built-in chat word list shows the sentence as you type. If it knows every word, `Enter` copies at once: no network, no API call.
-- **Telex built in.** Type `tooi ddang baanj` and it reads *tôi đang bận*, even without a Vietnamese keyboard. Words it cannot translate stay as you typed them.
+- **Telex and VNI built in.** Type `tooi ddang baanj` (Telex) or `to6i d9ang ba65n` (VNI) and it reads *tôi đang bận*, even without a Vietnamese keyboard. Words it cannot translate stay as you typed them.
 - **Up to five connections, with fallback.** When one key runs out of quota or fails, the next one takes over, and the app tells you why.
 - **Clear errors.** Timeouts, a bad key, an empty quota or no network are shown in plain words, never as silent failures.
 - **Tiny and quiet.** Native Rust core, a tray icon, a 2 MB installer. Nothing runs in the background except a clipboard listener.
@@ -213,8 +213,7 @@ The full specification is in [`DESIGN.md`](DESIGN.md).
 
 ## Roadmap
 
-- [x] **v0.1** Read and write in five languages, instant offline Vietnamese → English, five connections with fallback, direct typing (experimental)
-- [ ] VNI input method for direct typing
+- [x] **v0.1** Read and write in five languages, instant offline Vietnamese → English, five connections with fallback, direct typing (experimental) with Telex or VNI
 - [ ] More languages for the offline engine
 - [ ] One-shot screen region translation, for apps that do not let you select text (always triggered by you, never continuous)
 - [ ] Signed installer and automatic updates
