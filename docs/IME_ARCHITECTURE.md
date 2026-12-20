@@ -124,6 +124,7 @@ Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi nhữn
 - **Lợi ích:**
   - WebView2 treo hay khởi động lại cũng không làm treo bàn phím.
   - Tiến trình phụ chết thì Windows tự gỡ hook, đúng nguyên tắc "lỗi thì trả bàn phím".
+  - Tiến trình phụ còn sống mà vòng lặp bị treo: một luồng canh riêng (`watchdog.rs`) gỡ hook sau 300 ms và tự thoát (mã 5) sau 800 ms. Hàng đợi phím có giới hạn 128; đầy thì thôi giữ phím và huỷ phiên. Không bao giờ tự gửi Enter hay gửi dở câu.
   - Anti-cheat chỉ thấy một file exe nhỏ, dễ ký số.
   - Đây chính là cấu trúc bản thử đang có, nên chuyển lên chứ không phải viết lại.
 

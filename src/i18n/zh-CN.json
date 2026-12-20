@@ -41,6 +41,7 @@
     "direct_typing_already_running": "直接输入无法启动：输入测试工具正在运行。请先关闭它，再到设置中重新开启直接输入。",
     "direct_typing_hotkey_taken": "直接输入无法启动：另一个应用占用了 Ctrl+Shift+G。请关闭该应用，再到设置中重新开启直接输入。",
     "direct_typing_start_failed": "直接输入无法启动。请在设置中关闭后再开启。",
+    "direct_typing_watchdog": "直接输入无响应，已自动退出以恢复键盘，未发送任何内容。请在设置中关闭后再开启。",
     "direct_typing_stopped": "直接输入意外停止，键盘已恢复正常。请在设置中关闭后再开启。",
     "missing_api_key": "还没有翻译密钥。请打开 设置 → 翻译与 API → 获取免费密钥。",
     "invalid_api_key": "密钥无效、已删除或已被吊销。请创建新密钥，并粘贴到 设置 → 翻译与 API。",

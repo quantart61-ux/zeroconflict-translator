@@ -464,3 +464,12 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
   - Đo độ rộng bằng `DrawTextW(DT_CALCRECT)` trên khung rộng 0 cho số sai, hai đoạn chữ đè lên nhau. Đổi sang `GetTextExtentPoint32W`.
 - Đã chụp 3 trạng thái ●, ○ và Enter bị từ chối (chụp đúng cửa sổ khung xem trước bằng PrintWindow theo pid). Trạng thái ✦ cần app chạy kèm để có AI: chưa chụp.
 - Chạy lại 14/14 ca "fixes" trên Edge sau khi đổi khung, tiến trình phụ vẫn sống.
+## Gõ thẳng: trả bàn phím khi tiến trình phụ treo (2026-12-20, bước 4)
+- Hook và vòng lặp tin nhắn chạy chung một luồng. Nếu luồng đó treo trong lúc đang giữ phím, Windows chỉ bỏ qua hook sau thời gian chờ của nó, và bàn phím bị khựng. Có hai lớp chặn việc này.
+- **Hàng đợi có giới hạn** (`hook::QUEUE_MAX` = 128). Đầy nghĩa là vòng lặp không theo kịp: hook thôi giữ phím mới (phím lại tới game), vòng lặp huỷ phiên khi chạy lại (`queue_full`). Phím đã giữ vẫn được nhả đúng, nên không kẹt phím.
+- **Luồng canh** (`watchdog.rs`). Chỉ canh khi hook đang cài. Vòng lặp báo còn sống sau mỗi tin nhắn và theo nhịp 100 ms.
+  - Im 300 ms: luồng canh gỡ hook ngay từ luồng của nó (Windows cho phép, có unit test) và gửi `WM_WATCHDOG` để vòng lặp huỷ phiên nếu chạy lại.
+  - Vẫn im tới 800 ms: thoát tiến trình với mã 5. Windows gỡ mọi thứ của tiến trình chết. App hiện thông báo `direct_typing_watchdog` (5 thứ tiếng).
+  - Không bao giờ tự gửi Enter, không gửi dở câu, không ghi gì ra đĩa.
+- Thử thật trên Edge (`run.ps1 -Phase stall`): đóng băng riêng luồng chính của tiến trình phụ giữa phiên, có và không có phím đang giữ. Cả hai lần tự thoát mã 5 sau khoảng 0,8 giây. Chữ "ok " gõ sau đó vào đúng trang, chữ đã gõ trong phiên không bị gửi, không phím nào kẹt. Ca `kill` và 14/14 ca `fixes` vẫn đúng.
+- Bài học khi thử: lần đầu tưởng bàn phím không trở lại sau khi treo, nhưng do bộ gõ Telex của máy giữ "ok" (không có dấu cách) và phím số trong ô soạn, nên chữ chưa vào ô nhập. Ca thử giờ luôn kết thúc bằng dấu cách. Kiểm tra lại cách đo trước khi sửa code.

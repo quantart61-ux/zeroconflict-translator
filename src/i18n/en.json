@@ -41,6 +41,7 @@
     "direct_typing_already_running": "Direct typing could not start: the typing test tool is running. Close it, then turn direct typing on again in Settings.",
     "direct_typing_hotkey_taken": "Direct typing could not start: another app uses Ctrl+Shift+G. Close that app, then turn direct typing on again in Settings.",
     "direct_typing_start_failed": "Direct typing could not start. Turn it off and on again in Settings.",
+    "direct_typing_watchdog": "Direct typing stopped responding, so it shut itself down to give the keyboard back; nothing was sent. Turn it off and on again in Settings.",
     "direct_typing_stopped": "Direct typing stopped unexpectedly; the keyboard was given back. Turn it off and on again in Settings.",
     "missing_api_key": "No translation key yet. Open Settings → Translation & API → Get a free key.",
     "invalid_api_key": "The key is invalid, deleted or revoked. Create a new key and paste it in Settings → Translation & API.",

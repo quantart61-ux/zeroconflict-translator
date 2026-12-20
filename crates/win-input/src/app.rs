@@ -10,6 +10,7 @@ use crate::keylogic::HookEvent;
 use crate::output::{self, Mode};
 use crate::preview::{self, Badge, Content};
 use crate::refine::{self, WM_REFINED};
+use crate::watchdog::{self, WM_WATCHDOG};
 use ime_core::session::{Ai, Effect, Session, State, Status};
 use ime_core::wire::Request;
 use std::sync::mpsc::Sender;
@@ -43,6 +44,8 @@ const DRAIN_MS: u32 = 300;
 const SHIFT_WAIT: Duration = Duration::from_secs(2);
 const TIMER_PARENT: usize = 4;
 const TIMER_REFINE: usize = 5;
+/// Keeps the loop beating for the watchdog while the hook is installed.
+const TIMER_BEAT: usize = 6;
 /// Pause after the last key before asking the AI (design D4).
 const REFINE_MS: u32 = 700;
 
@@ -66,6 +69,9 @@ pub mod exit {
     pub const INIT_FAILED: i32 = 3;
     /// Ctrl+Shift+G is registered by another program.
     pub const HOTKEY_TAKEN: i32 = 4;
+    /// The message loop stopped responding while the hook was installed;
+    /// the watchdog ended the process so Windows gave the keyboard back.
+    pub const WATCHDOG: i32 = 5;
 }
 
 struct App {
@@ -197,6 +203,7 @@ fn end_session(app: &mut App, reason: &str) {
     hook::uninstall();
     foreground::uninstall();
     unsafe {
+        let _ = KillTimer(Some(app.hwnd), TIMER_BEAT);
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
@@ -234,6 +241,10 @@ fn start_session(app: &mut App) {
     log(&format!("game profile: {}", game.map_or("none", |g| g.id.as_str())));
     // Read characters with the target window's own keyboard layout.
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(target, None)) };
+    watchdog::beat();
+    unsafe {
+        SetTimer(Some(app.hwnd), TIMER_BEAT, watchdog::BEAT_MS, None);
+    }
     if !hook::install(app.hwnd, layout) {
         log("keyboard hook could not be installed");
         app.session.cancel();
@@ -300,6 +311,7 @@ fn commit(app: &mut App, text: String) {
     hook::uninstall();
     foreground::uninstall();
     unsafe {
+        let _ = KillTimer(Some(app.hwnd), TIMER_BEAT);
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
     }
@@ -362,7 +374,18 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             LRESULT(0)
         }
         WM_HOOK_EVENT => {
-            with_app(on_hook_events);
+            with_app(|app| {
+                if hook::take_overflow() {
+                    end_session(app, "queue_full");
+                } else {
+                    on_hook_events(app);
+                }
+            });
+            LRESULT(0)
+        }
+        WM_WATCHDOG => {
+            with_app(|app| end_session(app, "watchdog_stall"));
+            watchdog::stall_handled();
             LRESULT(0)
         }
         WM_HOOK_DRAINED => {
@@ -514,6 +537,7 @@ pub fn run(opts: Options) -> i32 {
             return exit::INIT_FAILED;
         };
         preview::init(hwnd);
+        watchdog::start(hwnd, hook::is_installed, hook::force_unhook, exit::WATCHDOG);
         ime_core::lexicon::warm();
         ime_core::games::warm();
         APP.with(|a| {
@@ -558,6 +582,7 @@ pub fn run(opts: Options) -> i32 {
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            watchdog::beat();
         }
         hook::uninstall();
         foreground::uninstall();

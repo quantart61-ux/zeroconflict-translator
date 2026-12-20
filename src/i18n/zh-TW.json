@@ -41,6 +41,7 @@
     "direct_typing_already_running": "直接輸入無法啟動：輸入測試工具正在執行。請先關閉它，再到設定中重新開啟直接輸入。",
     "direct_typing_hotkey_taken": "直接輸入無法啟動：另一個應用程式佔用了 Ctrl+Shift+G。請關閉該應用程式，再到設定中重新開啟直接輸入。",
     "direct_typing_start_failed": "直接輸入無法啟動。請在設定中關閉後再開啟。",
+    "direct_typing_watchdog": "直接輸入無回應，已自動結束以恢復鍵盤，未傳送任何內容。請在設定中關閉後再開啟。",
     "direct_typing_stopped": "直接輸入意外停止，鍵盤已恢復正常。請在設定中關閉後再開啟。",
     "missing_api_key": "還沒有翻譯金鑰。請開啟 設定 → 翻譯與 API → 取得免費金鑰。",
     "invalid_api_key": "金鑰無效、已刪除或已被撤銷。請建立新金鑰，並貼到 設定 → 翻譯與 API。",

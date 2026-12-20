@@ -42,6 +42,7 @@ fn exit_reason(code: Option<i32>) -> &'static str {
         Some(0) => "direct_typing_quit",
         Some(2) => "direct_typing_already_running",
         Some(4) => "direct_typing_hotkey_taken",
+        Some(5) => "direct_typing_watchdog",
         _ => "direct_typing_stopped",
     }
 }
@@ -162,6 +163,7 @@ mod tests {
         assert_eq!(exit_reason(Some(0)), "direct_typing_quit");
         assert_eq!(exit_reason(Some(2)), "direct_typing_already_running");
         assert_eq!(exit_reason(Some(4)), "direct_typing_hotkey_taken");
+        assert_eq!(exit_reason(Some(5)), "direct_typing_watchdog");
         assert_eq!(exit_reason(Some(3)), "direct_typing_stopped");
         assert_eq!(exit_reason(None), "direct_typing_stopped");
     }

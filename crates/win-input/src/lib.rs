@@ -23,6 +23,7 @@ mod output;
 mod preview;
 #[cfg(windows)]
 mod refine;
+mod watchdog;
 
 #[cfg(windows)]
 pub use app::{Options, exit, run};

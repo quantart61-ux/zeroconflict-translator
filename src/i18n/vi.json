@@ -41,6 +41,7 @@
     "direct_typing_already_running": "Gõ thẳng vào game không bật được: bản thử bộ gõ đang chạy. Tắt nó rồi bật lại trong Cài đặt.",
     "direct_typing_hotkey_taken": "Gõ thẳng vào game không bật được: Ctrl+Shift+G đang bị app khác dùng. Tắt app đó rồi bật lại trong Cài đặt.",
     "direct_typing_start_failed": "Không khởi động được gõ thẳng vào game. Tắt rồi bật lại trong Cài đặt.",
+    "direct_typing_watchdog": "Gõ thẳng vào game bị treo nên đã tự tắt để trả bàn phím, không gửi gì. Tắt rồi bật lại trong Cài đặt.",
     "direct_typing_stopped": "Gõ thẳng vào game đã dừng bất ngờ, bàn phím đã được trả lại. Tắt rồi bật lại trong Cài đặt.",
     "missing_api_key": "Chưa có key dịch. Mở Cài đặt → Dịch & API → Lấy key miễn phí.",
     "invalid_api_key": "Key không hợp lệ hoặc đã bị xóa/thu hồi. Tạo key mới rồi dán lại trong Cài đặt → Dịch & API.",

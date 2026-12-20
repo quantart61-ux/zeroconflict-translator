@@ -14,7 +14,7 @@
 use crate::keylogic::{HookEvent, KeyState, Mods, Verdict, vk};
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState, HKL, ToUnicodeEx};
@@ -30,6 +30,11 @@ pub const MAGIC: usize = 0x5A43_4950;
 pub const WM_HOOK_EVENT: u32 = WM_APP + 1;
 /// Posted once every held-back key has been released after Enter.
 pub const WM_HOOK_DRAINED: u32 = WM_APP + 3;
+/// Most events waiting for the message loop. Past this the loop is not
+/// keeping up: stop capturing (keys go to the game again) and let the app
+/// cancel the session.
+pub const QUEUE_MAX: usize = 128;
+static OVERFLOW: AtomicBool = AtomicBool::new(false);
 
 static HOOK: AtomicIsize = AtomicIsize::new(0);
 static NOTIFY: AtomicIsize = AtomicIsize::new(0);
@@ -57,6 +62,7 @@ pub fn install(notify: HWND, layout: HKL) -> bool {
         return true;
     }
     QUEUE.with(|q| q.borrow_mut().clear());
+    OVERFLOW.store(false, Ordering::SeqCst);
     STATE.with(|s| *s.borrow_mut() = KeyState::begin(pressed));
     NOTIFY.store(notify.0 as isize, Ordering::SeqCst);
     LAYOUT.store(layout.0 as isize, Ordering::SeqCst);
@@ -73,16 +79,34 @@ pub fn install(notify: HWND, layout: HKL) -> bool {
     }
 }
 
+/// Remove the hook; true if one was removed. Callable from any thread: the
+/// watchdog uses it when the loop that owns the hook stopped responding. Only
+/// the handle is touched; the loop thread's own state is reset by `uninstall`
+/// once it runs again.
+pub fn force_unhook() -> bool {
+    let h = HOOK.swap(0, Ordering::SeqCst);
+    h != 0 && unsafe { UnhookWindowsHookEx(HHOOK(h as *mut _)) }.is_ok()
+}
+
 /// Remove the hook. Safe to call when not installed.
 pub fn uninstall() {
-    let h = HOOK.swap(0, Ordering::SeqCst);
-    if h != 0 {
-        unsafe {
-            let _ = UnhookWindowsHookEx(HHOOK(h as *mut _));
-        }
-    }
+    force_unhook();
     STATE.with(|s| *s.borrow_mut() = KeyState::default());
     QUEUE.with(|q| q.borrow_mut().clear());
+}
+
+/// Queue `ev` unless the queue is full.
+fn enqueue(q: &mut VecDeque<HookEvent>, ev: HookEvent) -> bool {
+    if q.len() >= QUEUE_MAX {
+        return false;
+    }
+    q.push_back(ev);
+    true
+}
+
+/// True once after the queue overflowed.
+pub fn take_overflow() -> bool {
+    OVERFLOW.swap(false, Ordering::SeqCst)
 }
 
 /// Next queued event, if any.
@@ -169,7 +193,14 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     let scan = info.scanCode;
     let outcome = STATE.with(|s| s.borrow_mut().on_key(key, up, mods, |altgr| layout_char(key, scan, shift, caps, altgr)));
     if let Some(ev) = outcome.event {
-        QUEUE.with(|q| q.borrow_mut().push_back(ev));
+        let queued = QUEUE.with(|q| enqueue(&mut q.borrow_mut(), ev));
+        if !queued {
+            // Fail-open: capture nothing new. This key's press was already
+            // marked held (its release stays consistent), the session is
+            // cancelled, so nothing typed is ever sent.
+            STATE.with(|s| s.borrow_mut().stop());
+            OVERFLOW.store(true, Ordering::SeqCst);
+        }
         notify(WM_HOOK_EVENT);
     }
     if outcome.drained {
@@ -178,5 +209,46 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     match outcome.verdict {
         Verdict::Pass => pass(),
         Verdict::Hold => LRESULT(1),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ime_core::session::Key;
+
+    unsafe extern "system" fn passthrough(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        unsafe { CallNextHookEx(None, code, wparam, lparam) }
+    }
+
+    /// The watchdog removes the hook from its own thread while the thread that
+    /// installed it is stuck: Windows must accept that.
+    #[test]
+    fn hook_can_be_removed_from_another_thread() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+        let owner = std::thread::spawn(move || {
+            let module = unsafe { GetModuleHandleW(None) }.ok();
+            let h = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(passthrough), module.map(Into::into), 0) }.unwrap();
+            tx.send(h.0 as isize).unwrap();
+            // Stay alive (and "stuck": no message loop) until unhooked.
+            let _ = done_rx.recv();
+        });
+        HOOK.store(rx.recv().unwrap(), Ordering::SeqCst);
+        assert!(force_unhook());
+        assert!(!is_installed());
+        assert!(!force_unhook());
+        done_tx.send(()).unwrap();
+        owner.join().unwrap();
+    }
+
+    #[test]
+    fn queue_refuses_past_its_limit() {
+        let mut q = VecDeque::new();
+        for _ in 0..QUEUE_MAX {
+            assert!(enqueue(&mut q, HookEvent::Key(Key::Char('a'))));
+        }
+        assert!(!enqueue(&mut q, HookEvent::Key(Key::Char('a'))));
+        assert_eq!(q.len(), QUEUE_MAX);
     }
 }

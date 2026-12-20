@@ -1,4 +1,4 @@
-param([string]$Phase = "all", [string]$Target = "form", [string]$Modes = "1,2,3")
+param([string]$Phase = "all", [string]$Target = "form", [string]$Modes = "1,2,3", [int]$HoldKey = 1)
 # Drives the win-input PoC against a dedicated Notepad file and reads the result back.
 # Keys are only sent while that Notepad window is in front; otherwise the run stops.
 $ErrorActionPreference = 'Stop'
@@ -182,6 +182,29 @@ if ($Phase -eq "kill") {
   Start-Sleep -Milliseconds 400
   TypeAscii "bk "; Start-Sleep -Milliseconds 400
   $results += [pscustomobject]@{ mode = 0; case = "ab, kill, bk-space"; added = (Get-Text).Substring($before.Length) }
+}
+if ($Phase -eq "stall") {
+  # Freeze only the helper's main thread (message loop + hook callback) in the
+  # middle of a session, optionally with a letter held down. The watchdog
+  # thread must unhook and end the process (exit code 5) so the keyboard comes
+  # back; nothing typed may be sent and no key may stay down in the page.
+  # Probe text ends with a space: a Telex IME keeps "ok" in composition until then.
+  Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class T { [DllImport("kernel32.dll")] public static extern IntPtr OpenThread(uint a, bool i, uint id);
+[DllImport("kernel32.dll")] public static extern uint SuspendThread(IntPtr h); [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h); }
+"@
+  $poc = Get-Process win-input-poc | Select-Object -First 1; $null = $poc.Handle  # keep a handle so ExitCode is readable
+  $main = $poc.Threads | Sort-Object StartTime | Select-Object -First 1
+  $before = Get-Text
+  StartSession; TypeAscii "ab"; Assert-Front; if ($HoldKey) { [K]::Key(0x44, $false) }
+  $th = [T]::OpenThread(0x0002, $false, [uint32]$main.Id); [void][T]::SuspendThread($th); [void][T]::CloseHandle($th)
+  $t0 = Get-Date
+  $exited = $poc.WaitForExit(5000)
+  $ms = [int]((Get-Date) - $t0).TotalMilliseconds
+  if ($HoldKey) { [K]::Key(0x44, $true) }; Start-Sleep -Milliseconds 300
+  TypeAscii "ok "; Start-Sleep -Milliseconds 400
+  $results += [pscustomobject]@{ case = "stall, hold=$HoldKey"; exited = $exited; code = $(if ($exited) { $poc.ExitCode }); ms = $ms; added = (Get-Text).Substring($before.Length); title = [System.Windows.Automation.AutomationElement]::FromHandle($script:hwnd).Current.Name }
 }
 if ($Phase -eq "translate") {
   $tcases = [ordered]@{
