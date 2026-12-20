@@ -281,6 +281,8 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
   - Ô nhập Win32 cổ điển: cả 3 cách đều đúng với tiếng Việt, Hàn, Trung, chữ ngoài BMP và câu dài.
   - Esc và kill giữa phiên đều trả bàn phím ngay.
   - Notepad mới của Windows 11 làm hỏng chữ.
+  - Edge: cả 3 cách đều đúng, Enter được nhận như phím gửi chat.
+  - Pause, đổi cửa sổ và ngừng gõ 30 giây đều huỷ phiên đúng.
 - Chưa thử trong game. Việc thử trong game là quyết định của người dùng, vì có rủi ro anti-cheat.
 
 ## 6. Việc còn để ngỏ (v2)

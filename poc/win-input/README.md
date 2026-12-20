@@ -61,4 +61,19 @@ Máy thử: Windows 11, bộ gõ Telex tiếng Việt của Windows đang bật 
 
 Chữ do Unicode SendInput gửi đi vòng qua ô soạn của bộ gõ Telex Windows. Phím chữ thường (mã phím ảo) thì bị bộ gõ giữ lại chờ ghép vần.
 
-**Chưa thử:** huỷ khi đổi cửa sổ, huỷ sau 30 giây, phím Pause, trình duyệt, game.
+**Trình duyệt Edge (ô `textarea`, Enter = gửi chat như trong game):**
+- Cả 3 cách xuất đều đúng với cả 6 mẫu.
+- Trang nhận Enter như một phím Enter thật, nên dòng chat được "gửi" đúng lúc.
+- WM_CHAR cũng gửi được vào Edge.
+
+**Huỷ phiên (thử trên Edge):**
+
+| Cách huỷ | Kết quả |
+|---|---|
+| Phím Pause | phiên huỷ (`panic`), phím sau đó vào ô bình thường |
+| Đổi sang cửa sổ khác rồi quay lại | phiên huỷ (`focus_changed`), không gửi gì |
+| Ngừng gõ 33 giây | phiên huỷ (`idle`), phím sau đó vào ô bình thường |
+
+Trong mọi trường hợp huỷ, chữ đã gõ trong phiên không lọt ra ô nhập.
+
+**Chưa thử:** game, cửa sổ borderless toàn màn hình.
