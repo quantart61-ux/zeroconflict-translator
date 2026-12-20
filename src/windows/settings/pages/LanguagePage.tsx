@@ -1,10 +1,11 @@
 import { Card, Field } from "../../../components/Card";
 import { Segmented } from "../../../components/Segmented";
 import { Select } from "../../../components/Select";
+import { UiLangSelect } from "./UiLangSelect";
 import { Slider } from "../../../components/Slider";
 import { Toggle } from "../../../components/Toggle";
-import { ALL_LANGS, LANG_BADGE, MAX_GAME_NAME } from "../../../lib/types";
-import type { Lang, TriggerMode, UiLang } from "../../../lib/types";
+import { ALL_LANGS, LANG_BADGE, MAX_GAME_NAME, directTypingSupported } from "../../../lib/types";
+import type { Lang, TriggerMode } from "../../../lib/types";
 import { HotkeyField } from "../HotkeyField";
 import { CommitInput } from "./CommitInput";
 import { DirectTypingCard } from "./DirectTypingCard";
@@ -26,7 +27,8 @@ export function LanguagePage({ t, view, update }: PageProps) {
   return (
     <>
       <Card title={t("settings.lang.sectionLanguages")}>
-        <Field label={t("settings.lang.native")} hint={t("settings.lang.nativeHint")}>
+        <Field label={t("settings.lang.native")}
+          hint={`${t("settings.lang.nativeHint")} ${t(`settings.lang.input.${s.native_lang}`)}`}>
           <Select label={t("settings.lang.native")} value={s.native_lang} options={langOpts}
             onChange={(v) => void update({ native_lang: v })} />
         </Field>
@@ -45,9 +47,7 @@ export function LanguagePage({ t, view, update }: PageProps) {
           </div>
         </Field>
         <Field label={t("settings.lang.uiLang")}>
-          <Segmented<UiLang> label={t("settings.lang.uiLang")} value={s.ui_lang}
-            options={[{ value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }]}
-            onChange={(v) => void update({ ui_lang: v })} />
+          <UiLangSelect t={t} view={view} update={update} />
         </Field>
       </Card>
 
@@ -60,21 +60,31 @@ export function LanguagePage({ t, view, update }: PageProps) {
           <Toggle label={t("settings.lang.replyFollows")} checked={s.reply_follows_sender}
             onChange={(v) => void update({ reply_follows_sender: v })} />
         </Field>
-        <Field label={t("settings.lang.fastTranslate")} hint={t("settings.lang.fastTranslateHint")}>
-          <Toggle label={t("settings.lang.fastTranslate")} checked={s.fast_translate}
-            onChange={(v) => void update({ fast_translate: v })} />
-        </Field>
-        <Field label={t("settings.lang.aiRefine")} hint={t("settings.lang.aiRefineHint")}>
-          <Toggle label={t("settings.lang.aiRefine")} checked={s.ai_refine}
-            onChange={(v) => void update({ ai_refine: v })} />
-        </Field>
+        {/* The offline word list is Vietnamese -> English only (fast_tier::supports). */}
+        {s.native_lang === "vi" && (
+          <>
+            <Field label={t("settings.lang.fastTranslate")} hint={t("settings.lang.fastTranslateHint")}>
+              <Toggle label={t("settings.lang.fastTranslate")} checked={s.fast_translate}
+                onChange={(v) => void update({ fast_translate: v })} />
+            </Field>
+            <Field label={t("settings.lang.aiRefine")} hint={t("settings.lang.aiRefineHint")}>
+              <Toggle label={t("settings.lang.aiRefine")} checked={s.ai_refine}
+                onChange={(v) => void update({ ai_refine: v })} />
+            </Field>
+          </>
+        )}
         <Field label={t("settings.lang.backTranslate")} hint={t("settings.lang.backTranslateHint")}>
           <Toggle label={t("settings.lang.backTranslate")} checked={s.back_translate}
             onChange={(v) => void update({ back_translate: v })} />
         </Field>
       </Card>
 
-      <DirectTypingCard t={t} view={view} update={update} />
+      {directTypingSupported(s.native_lang)
+        ? <DirectTypingCard t={t} view={view} update={update} />
+        : (
+          <Card title={t("settings.lang.sectionDirect")}
+            desc={t("settings.lang.directOnlyVi", { hotkey: s.hotkey_quick_input })}>{null}</Card>
+        )}
 
       <Card title={t("settings.lang.sectionTrigger")} desc={t("settings.lang.triggerHint")}>
         <Field label={t("settings.lang.triggerMode")}>

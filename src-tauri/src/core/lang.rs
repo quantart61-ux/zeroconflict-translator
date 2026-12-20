@@ -69,6 +69,38 @@ impl Lang {
     pub fn is_chinese(self) -> bool {
         matches!(self, Lang::ZhCn | Lang::ZhTw)
     }
+
+    /// How people usually type this language on Windows. Direct typing reads
+    /// raw keys with a low-level hook, below any Windows input method, so it
+    /// only works for a language whose keys the app turns into text itself.
+    pub fn input(self) -> LangInput {
+        match self {
+            Lang::Vi => LangInput::AppConverts,
+            Lang::En => LangInput::PlainKeys,
+            Lang::ZhCn | Lang::ZhTw | Lang::Ko => LangInput::WindowsIme,
+        }
+    }
+
+    /// Direct typing needs the app to read the keys itself (Vietnamese
+    /// Telex/VNI) and an offline translator for the language (Vietnamese ->
+    /// English only for now). Every other language uses the quick bar, which
+    /// works with the person's own Windows input method.
+    pub fn direct_typing_supported(self) -> bool {
+        self.input() == LangInput::AppConverts
+    }
+}
+
+/// See [`Lang::input`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LangInput {
+    /// Letters on a plain keyboard turned into the language by the app
+    /// (Vietnamese Telex/VNI). Usually done by Unikey/EVKey outside the app.
+    AppConverts,
+    /// Plain letters, nothing to convert (English).
+    PlainKeys,
+    /// A Windows input method with a candidate window (Pinyin, Bopomofo,
+    /// Cangjie, Hangul). The app never sees the keys turn into characters.
+    WindowsIme,
 }
 
 #[cfg(test)]
@@ -82,6 +114,14 @@ mod tests {
         }
         assert_eq!(Lang::from_code("zh"), Some(Lang::ZhCn));
         assert_eq!(Lang::from_code("fr"), None);
+    }
+
+    #[test]
+    fn only_vietnamese_has_direct_typing() {
+        let yes: Vec<Lang> = Lang::ALL.into_iter().filter(|l| l.direct_typing_supported()).collect();
+        assert_eq!(yes, vec![Lang::Vi]);
+        assert_eq!(Lang::Ko.input(), LangInput::WindowsIme);
+        assert_eq!(Lang::ZhTw.input(), LangInput::WindowsIme);
     }
 
     #[test]

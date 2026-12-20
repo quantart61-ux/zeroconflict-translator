@@ -24,6 +24,11 @@ impl SettingsStore {
         &self.dir
     }
 
+    /// True once settings were saved (false on the very first run).
+    pub fn exists(&self) -> bool {
+        self.dir.join(SETTINGS_FILE).is_file()
+    }
+
     /// Missing or corrupt file => defaults (never crash on bad JSON).
     pub fn load(&self) -> Settings {
         std::fs::read(self.dir.join(SETTINGS_FILE))

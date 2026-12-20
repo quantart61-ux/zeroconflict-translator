@@ -1,10 +1,19 @@
 import vi from "./vi.json";
 import en from "./en.json";
+import zhCN from "./zh-CN.json";
+import zhTW from "./zh-TW.json";
+import ko from "./ko.json";
 import type { UiLang } from "../lib/types";
 
 type Dict = { [key: string]: string | Dict };
 
-const DICTS: Record<UiLang, Dict> = { vi: vi as Dict, en: en as Dict };
+const DICTS: Record<UiLang, Dict> = {
+  vi: vi as Dict,
+  en: en as Dict,
+  "zh-CN": zhCN as Dict,
+  "zh-TW": zhTW as Dict,
+  ko: ko as Dict,
+};
 
 function lookup(dict: Dict, key: string): string | undefined {
   let node: string | Dict | undefined = dict;

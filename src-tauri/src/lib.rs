@@ -41,7 +41,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // %AppData%\ZeroConflictTranslator\{settings.json, secrets.bin}
     let dir = app.path().config_dir()?.join(APP_DIR_NAME);
     let store = SettingsStore::new(dir.clone());
-    let settings = store.load();
+    // First run: interface and "your language" follow Windows (not saved
+    // until the user changes a setting, so it is re-read until then).
+    let settings = if store.exists() {
+        store.load()
+    } else {
+        core::settings::Settings::default().first_run(platform::locale::windows_lang())
+    };
     let http = providers::http::build_client().map_err(|_| "http client init failed")?;
     app.manage(AppState::new(settings.clone(), store, SecretStore::new(&dir), http));
 
@@ -51,7 +57,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A shortcut taken by another app is flagged in the tray and opens Settings below.
     let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
     hotkeys::start_conflict_retry(&handle);
-    if settings.direct_typing {
+    if settings.direct_typing_active() {
         platform::direct_typing::sync(&handle, true, settings.typing_method == core::settings::TypingMethod::Vni);
     }
 

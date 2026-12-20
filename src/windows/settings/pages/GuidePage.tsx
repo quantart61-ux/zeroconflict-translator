@@ -1,10 +1,13 @@
-import { ArrowRight, ExternalLink, KeyRound, Lightbulb, MessageCircleReply, MessageSquareText, Repeat, Keyboard } from "lucide-react";
+import { ArrowRight, ExternalLink, Globe, KeyRound, Lightbulb, MessageCircleReply, MessageSquareText, Repeat, Keyboard } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/Button";
-import { Banner, Card } from "../../../components/Card";
+import { Banner, Card, Field } from "../../../components/Card";
+import { Select } from "../../../components/Select";
 import { ipc } from "../../../lib/ipc";
+import { ALL_LANGS, LANG_BADGE, directTypingSupported } from "../../../lib/types";
 import type { PageId } from "../Sidebar";
 import type { PageProps } from "./types";
+import { UiLangSelect } from "./UiLangSelect";
 
 /** Numbered steps; each step is a plain-text i18n string. */
 function Steps({ items }: { items: string[] }) {
@@ -29,9 +32,18 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
 }
 
 /** How to use the app, in plain words. All text is plain i18n text. */
-export function GuidePage({ t, view, onGo }: PageProps & { onGo: (p: PageId) => void }) {
+export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: PageId) => void }) {
   const s = view.settings;
-  const vars = { hotkey: s.hotkey_quick_input, pause: s.hotkey_toggle_pause || "—" };
+  const vars = {
+    hotkey: s.hotkey_quick_input,
+    pause: s.hotkey_toggle_pause || "—",
+    active: t("common.active"),
+    paused: t("common.paused"),
+    trayPause: t("tray.pause"),
+    trayQuit: t("tray.quit"),
+  };
+  const vietnamese = directTypingSupported(s.native_lang);
+  const langOpts = ALL_LANGS.map((l) => ({ value: l, label: `${t(`langs.${l}`)} · ${LANG_BADGE[l]}` }));
   const g = (k: string) => t(`settings.guide.${k}`, vars);
   const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => g(`${prefix}${i + 1}`));
   const usable = s.connections.some((c) => c.enabled
@@ -39,6 +51,19 @@ export function GuidePage({ t, view, onGo }: PageProps & { onGo: (p: PageId) => 
 
   return (
     <>
+      {/* First, so someone who cannot read this language can switch it. */}
+      <Section icon={<Globe size={18} strokeWidth={1.5} aria-hidden />} title={g("startTitle")}>
+        <p>{g("langPickHint")}</p>
+        <Field label={t("settings.lang.uiLang")}>
+          <UiLangSelect t={t} view={view} update={update} />
+        </Field>
+        <Field label={t("settings.lang.native")} hint={t(`settings.lang.input.${s.native_lang}`)}>
+          <Select label={t("settings.lang.native")} value={s.native_lang} options={langOpts}
+            onChange={(v) => void update({ native_lang: v })} />
+        </Field>
+        <Steps items={range("run", 3)} />
+      </Section>
+
       <p className="guide-lead">{g("lead")}</p>
       {!usable && (
         <Banner tone="danger" action={<Button onClick={() => onGo("provider")}>{g("setupAction")}</Button>}>
@@ -57,12 +82,15 @@ export function GuidePage({ t, view, onGo }: PageProps & { onGo: (p: PageId) => 
       <Section icon={<MessageCircleReply size={18} strokeWidth={1.5} aria-hidden />} title={g("sendTitle")}>
         <Steps items={range("send", 4)} />
         <p className="guide-note">{g("sendNote")}</p>
-        <p className="guide-note">{g("sendFast")}</p>
+        {vietnamese && <p className="guide-note">{g("sendFast")}</p>}
       </Section>
 
+      {/* Direct typing reads raw keys (Telex/VNI), below any Windows input
+          method: shown only to people whose language it can read. */}
       <Section icon={<Keyboard size={18} strokeWidth={1.5} aria-hidden />} title={g("directTitle")}>
-        <Steps items={range("direct", 3)} />
-        <p className="guide-note">{g("directNote")}</p>
+        {vietnamese
+          ? <><Steps items={range("direct", 3)} /><p className="guide-note">{g("directNote")}</p></>
+          : <p>{t("settings.lang.directOnlyVi", { hotkey: s.hotkey_quick_input })}</p>}
       </Section>
 
       <Section icon={<Repeat size={18} strokeWidth={1.5} aria-hidden />} title={g("langTitle")}>

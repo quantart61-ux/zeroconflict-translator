@@ -14,7 +14,9 @@
     "version": "Phiên bản",
     "clear": "Xóa",
     "retry": "Thử lại",
-    "auto": "Tự nhận"
+    "auto": "Tự nhận",
+    "pauseHint": "Bấm để tạm dừng dịch tin nhắn khi copy",
+    "resumeHint": "Bấm để bật dịch lại"
   },
   "langs": {
     "vi": "Tiếng Việt",
@@ -164,6 +166,14 @@
       "directHint": "Tắt sẵn. Khi bật, chỉ lúc bạn đang gõ một câu app mới giữ phím lại (hook bàn phím), xong là trả ngay.",
       "typingMethod": "Kiểu gõ",
       "typingMethodHint": "Cách bạn gõ tiếng Việt: Telex (tooi → tôi) hay VNI (to6i → tôi). Khi gõ thẳng, app tự đọc phím, nên hãy chọn đúng kiểu bạn quen dùng.",
+      "input": {
+        "vi": "Bạn gõ tiếng Việt bằng Unikey hay EVKey như thường; thanh dịch nhanh dùng được với cả hai. Chế độ gõ thẳng tự đọc phím Telex hoặc VNI.",
+        "en": "Tiếng Anh không cần bộ gõ, cứ gõ như thường.",
+        "zh-CN": "Bạn gõ tiếng Trung giản thể bằng bộ gõ của Windows (Microsoft Pinyin, Wubi…). Thanh dịch nhanh chờ bạn chọn xong chữ trong danh sách gợi ý, nên Enter không bao giờ gửi một từ gõ dở.",
+        "zh-TW": "Bạn gõ tiếng Trung phồn thể bằng bộ gõ của Windows (Chú âm/Zhuyin, Thương Hiệt/Cangjie, Pinyin…). Thanh dịch nhanh chờ bạn chọn xong chữ trong danh sách gợi ý, nên Enter không bao giờ gửi một từ gõ dở.",
+        "ko": "Bạn gõ tiếng Hàn bằng bộ gõ tiếng Hàn của Windows (Dubeolsik). Thanh dịch nhanh chờ bạn gõ xong từng âm tiết, nên Enter không bao giờ gửi một chữ gõ dở."
+      },
+      "directOnlyVi": "Chế độ gõ thẳng hiện chỉ dành cho tiếng Việt. Nó đọc phím trước khi bộ gõ của Windows biến phím thành chữ, nên không thấy được Pinyin, Chú âm hay Hangul. Hãy dùng thanh dịch nhanh ({hotkey}): nó chạy cùng bộ gõ của bạn trong mọi ứng dụng.",
       "directWarn": "Rủi ro anti-cheat: app không đụng vào game, nhưng một số anti-cheat (Vanguard, EAC, BattlEye…) có thể coi hook bàn phím và phím giả lập là đáng ngờ. Lệnh cấm có thể theo cả máy, nên dùng tài khoản phụ không bảo vệ được tài khoản chính. Với game có anti-cheat nặng, hãy dùng thanh gõ nhanh thay thế.",
       "directConfirm": "Tôi hiểu rủi ro, bật",
       "directCancel": "Thôi",
@@ -283,6 +293,11 @@
       "diagCopied": "Đã sao chép"
     },
     "guide": {
+      "startTitle": "Ngôn ngữ và bật/tắt app",
+      "langPickHint": "Chọn ngôn ngữ hiển thị của app, và ngôn ngữ chính bạn đọc và viết.",
+      "run1": "Dưới tên app (góc trên bên trái) có nút hiện \"{active}\" (chấm xanh) hoặc \"{paused}\". Bấm vào nút đó để chuyển qua lại.",
+      "run2": "Khi tạm dừng: tin nhắn bạn copy không còn được dịch (tiện khi copy mật khẩu hay làm việc). Thanh dịch nhanh ({hotkey}) vẫn mở khi bạn bấm phím. Bạn cũng có thể bấm {pause}, hoặc bấm chuột phải vào biểu tượng app ở góc thanh tác vụ cạnh đồng hồ → {trayPause}.",
+      "run3": "Đóng cửa sổ này không thoát app; app vẫn chạy ở góc thanh tác vụ. Muốn thoát hẳn, bấm chuột phải vào biểu tượng đó → {trayQuit}.",
       "lead": "App giúp bạn đọc tin nhắn tiếng nước ngoài và trả lời bằng tiếng của họ, trong mọi ứng dụng: chat, trình duyệt, tài liệu hay game. Bạn chỉ cần đọc và gõ tiếng Việt.",
       "setupFirst": "App chưa có API key nên chưa dịch được. Làm phần \"API key là gì, lấy ở đâu?\" bên dưới (khoảng 1 phút, miễn phí).",
       "setupAction": "Gắn key ngay",

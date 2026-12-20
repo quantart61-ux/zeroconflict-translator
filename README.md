@@ -1,5 +1,7 @@
 <div align="center">
 
+**English** · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
+
 <img src="docs/assets/hero.svg" alt="ZeroConflict Translator: type in your language, send in theirs" width="100%">
 
 <br>
@@ -17,7 +19,7 @@
 
 <br><br>
 
-**[How it works](#how-it-works)** · **[Screenshots](#screenshots)** · **[Features](#features)** · **[Privacy](#privacy-and-safety)** · **[Tech & design](#technology-and-design)** · **[Roadmap](#roadmap)** · **[Tiếng Việt](README.vi.md)**
+**[How it works](#how-it-works)** · **[Screenshots](#screenshots)** · **[Features](#features)** · **[Privacy](#privacy-and-safety)** · **[Tech & design](#technology-and-design)** · **[Roadmap](#roadmap)**
 
 </div>
 
@@ -31,7 +33,7 @@ You read a message in Korean, copy it, switch to a translator, paste, read, writ
 
 - **Read:** select a message and press **Ctrl+C twice**. The translation appears in a small popup that never gets in your way.
 - **Write:** press **Ctrl+Alt+T**, type in your own language, press **Enter**. The translation is on your clipboard, ready for **Ctrl+V**.
-- **Type straight in** *(experimental)*: press **Ctrl+Shift+G** in any text box and type Vietnamese. The English sentence builds up as you type and goes into the box when you press Enter.
+- **Type straight in** *(experimental, for Vietnamese typists)*: press **Ctrl+Shift+G** in any text box and type Vietnamese. The English sentence builds up as you type and goes into the box when you press Enter.
 
 You only ever read and write your own language. The app handles the rest.
 
@@ -58,7 +60,7 @@ You only ever read and write your own language. The app handles the rest.
 <td><img src="docs/assets/screenshots/direct-typing-sent.png" alt="Both replies sent in the chat"><br><sub><b>Done.</b> Both replies sent without leaving the chat.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/assets/screenshots/settings-guide.png" alt="Settings: built-in guide"><br><sub><b>Built-in guide</b>, in English and Vietnamese.</sub></td>
+<td><img src="docs/assets/screenshots/settings-guide.png" alt="Settings: built-in guide"><br><sub><b>Built-in guide</b>, in five languages; the language picker comes first.</sub></td>
 <td><img src="docs/assets/screenshots/settings-connections.png" alt="Settings: API connections"><br><sub><b>Your own connections</b>, up to five, with automatic fallback.</sub></td>
 </tr>
 </table>
@@ -73,7 +75,8 @@ You only ever read and write your own language. The app handles the rest.
 - **Up to five connections, with fallback.** When one key runs out of quota or fails, the next one takes over, and the app tells you why.
 - **Clear errors.** Timeouts, a bad key, an empty quota or no network are shown in plain words, never as silent failures.
 - **Tiny and quiet.** Native Rust core, a tray icon, a 2 MB installer. Nothing runs in the background except a clipboard listener.
-- **Bilingual interface.** English and Vietnamese.
+- **Works with your input method.** Microsoft Pinyin, Zhuyin, Cangjie, the Korean IME, Unikey or EVKey: the quick bar waits until you have picked your characters, so `Enter` never sends half a word.
+- **Interface in five languages.** Vietnamese, English, Simplified Chinese, Traditional Chinese and Korean. The first launch follows your Windows language, and the language picker is the first thing in the built-in guide.
 
 ## Privacy and safety
 
@@ -110,7 +113,8 @@ The app does not resell translation. You connect the service you prefer, and you
 1. Download the installer from **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)**.
 2. Run it. It installs for your user only and never asks for administrator rights.
 3. Windows SmartScreen may warn about a new publisher, because the v0.1 installer is not code-signed yet. Click **More info → Run anyway**.
-4. The settings window opens on first launch. Add a connection under **Translation & API**, and you are ready.
+4. The settings window opens on first launch, in your Windows language (change it in the first card of the **Guide**). Add a connection under **Translation & API**, and you are ready.
+5. The app lives in the tray, near the clock. The **Active / Paused** button under the app name in Settings turns translation of copied text on and off; closing the window does not quit the app (right-click the tray icon → **Quit**).
 
 **Requirements:** Windows 10 or 11 (x64) with Microsoft Edge WebView2, which Windows already includes.
 
@@ -123,6 +127,7 @@ The app does not resell translation. You connect the service you prefer, and you
 | Translate with AI even if the word list knows the sentence | `Shift+Enter` in the quick bar |
 | Switch target language | `Tab` in the quick bar |
 | Type straight into an app *(when turned on)* | `Ctrl+Shift+G` |
+| Pause / resume translating what you copy | `Ctrl+Alt+P`, or click **Active / Paused** in Settings |
 | Cancel | `Esc` |
 
 ## Technology and design
@@ -216,7 +221,8 @@ The full specification is in [`DESIGN.md`](DESIGN.md).
 
 ## Roadmap
 
-- [x] **v0.1** Read and write in five languages, instant offline Vietnamese → English, five connections with fallback, direct typing (experimental) with Telex or VNI
+- [x] **v0.1** Read and write in five languages, interface in five languages, instant offline Vietnamese → English, five connections with fallback, direct typing (experimental) with Telex or VNI
+- [ ] Direct typing for more languages (it reads keys below the Windows input method, so Chinese and Korean need their own engine first)
 - [ ] More languages for the offline engine
 - [ ] One-shot screen region translation, for apps that do not let you select text (always triggered by you, never continuous)
 - [ ] Signed installer and automatic updates

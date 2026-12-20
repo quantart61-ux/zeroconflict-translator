@@ -9,14 +9,27 @@ static VI: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/vi.json")).expect("valid vi.json"));
 static EN: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/en.json")).expect("valid en.json"));
+static ZH_CN: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/zh-CN.json")).expect("valid zh-CN.json"));
+static ZH_TW: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/zh-TW.json")).expect("valid zh-TW.json"));
+static KO: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/ko.json")).expect("valid ko.json"));
+
+fn dict(lang: UiLang) -> &'static Value {
+    match lang {
+        UiLang::Vi => &VI,
+        UiLang::En => &EN,
+        UiLang::ZhCn => &ZH_CN,
+        UiLang::ZhTw => &ZH_TW,
+        UiLang::Ko => &KO,
+    }
+}
 
 /// Look up a dotted key (`tray.pause`); falls back to Vietnamese, then the key.
 pub fn t(lang: UiLang, key: &str) -> String {
     let pointer = format!("/{}", key.replace('.', "/"));
-    let primary = match lang {
-        UiLang::Vi => &*VI,
-        UiLang::En => &*EN,
-    };
+    let primary = dict(lang);
     primary
         .pointer(&pointer)
         .or_else(|| VI.pointer(&pointer))
@@ -77,20 +90,39 @@ mod tests {
         }
     }
 
+    fn placeholders(s: &str) -> Vec<&str> {
+        let mut out: Vec<&str> = s.split('{').skip(1).filter_map(|p| p.split_once('}').map(|(n, _)| n)).collect();
+        out.sort();
+        out
+    }
+
+    /// Every dictionary has exactly the Vietnamese keys, no empty text, and
+    /// the same `{placeholders}` in each string.
     #[test]
     fn dictionaries_have_identical_keys() {
-        let (mut a, mut b) = (Vec::new(), Vec::new());
-        keys(&VI, "", &mut a);
-        keys(&EN, "", &mut b);
-        a.sort();
-        b.sort();
-        assert_eq!(a, b);
+        let mut want = Vec::new();
+        keys(&VI, "", &mut want);
+        want.sort();
+        for lang in [UiLang::En, UiLang::ZhCn, UiLang::ZhTw, UiLang::Ko] {
+            let mut got = Vec::new();
+            keys(dict(lang), "", &mut got);
+            got.sort();
+            assert_eq!(got, want, "{lang:?} keys differ from vi");
+            for k in &want {
+                let (a, b) = (t(UiLang::Vi, k), t(lang, k));
+                assert!(!b.trim().is_empty(), "{lang:?} {k} is empty");
+                assert_eq!(placeholders(&a), placeholders(&b), "{lang:?} {k} placeholders");
+            }
+        }
     }
 
     #[test]
     fn lookup_and_fallback() {
         assert_eq!(t(UiLang::Vi, "tray.quit"), "Thoát");
         assert_eq!(t(UiLang::En, "tray.quit"), "Quit");
+        assert_eq!(t(UiLang::ZhCn, "tray.quit"), "退出");
+        assert_eq!(t(UiLang::ZhTw, "tray.quit"), "結束");
+        assert_eq!(t(UiLang::Ko, "tray.quit"), "종료");
         assert_eq!(t(UiLang::En, "no.such.key"), "no.such.key");
     }
 }

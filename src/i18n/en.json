@@ -14,7 +14,9 @@
     "version": "Version",
     "clear": "Clear",
     "retry": "Retry",
-    "auto": "Auto"
+    "auto": "Auto",
+    "pauseHint": "Click to pause translating copied messages",
+    "resumeHint": "Click to turn translation back on"
   },
   "langs": {
     "vi": "Tiếng Việt",
@@ -163,6 +165,14 @@
       "directHint": "Off by default. When on, keys are held back (keyboard hook) only while you type a sentence, then given back at once.",
       "typingMethod": "Typing method",
       "typingMethodHint": "How you type Vietnamese: Telex (tooi → tôi) or VNI (to6i → tôi). Direct typing reads the keys itself, so pick the one you use.",
+      "input": {
+        "vi": "You type Vietnamese with Unikey or EVKey as usual; the quick bar works with both. Direct typing reads Telex or VNI keys by itself.",
+        "en": "English needs no input method; type as usual.",
+        "zh-CN": "You type Simplified Chinese with your Windows input method (Microsoft Pinyin, Wubi…). The quick bar waits until you pick a character from the candidate list, so Enter never sends half a word.",
+        "zh-TW": "You type Traditional Chinese with your Windows input method (Bopomofo/Zhuyin, Cangjie, Pinyin…). The quick bar waits until you pick a character from the candidate list, so Enter never sends half a word.",
+        "ko": "You type Korean with the Windows Korean input method (Dubeolsik). The quick bar waits until each syllable is finished, so Enter never sends half a word."
+      },
+      "directOnlyVi": "Direct typing is for Vietnamese only for now. It reads the keys before your Windows input method turns them into characters, so it cannot see Pinyin, Zhuyin or Hangul. Use the quick bar ({hotkey}): it works with your input method in every app.",
       "directWarn": "Anti-cheat risk: the app never touches the game, but some anti-cheat (Vanguard, EAC, BattlEye…) may treat a keyboard hook and simulated keys as suspicious. Bans can apply to the whole PC, so a second account does not protect your main one. For games with strict anti-cheat, use the Quick-Input bar instead.",
       "directConfirm": "I understand the risk, turn on",
       "directCancel": "Cancel",
@@ -283,6 +293,11 @@
       "diagCopied": "Copied"
     },
     "guide": {
+      "startTitle": "Language and turning the app on or off",
+      "langPickHint": "Pick the language of these menus, and the language you read and write yourself.",
+      "run1": "Under the app name (top left) is a button that shows \"{active}\" (green dot) or \"{paused}\". Click it to switch.",
+      "run2": "Paused: copied messages are no longer translated (handy while you copy passwords or work). The quick bar ({hotkey}) still opens when you press it. You can also press {pause}, or right-click the app icon in the taskbar corner near the clock → {trayPause}.",
+      "run3": "Closing this window does not quit the app; it keeps running in the taskbar corner. To quit completely, right-click that icon → {trayQuit}.",
       "lead": "The app lets you read messages written in another language and answer in that language, in any app: chat, browser, documents or games. You only read and type your own language.",
       "setupFirst": "The app has no API key yet, so it cannot translate. Follow \"What is an API key?\" below (about 1 minute, free).",
       "setupAction": "Add a key now",

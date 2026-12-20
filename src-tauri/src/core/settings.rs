@@ -6,12 +6,69 @@ use super::lang::Lang;
 use super::placement::{ToastCorner, ToastPoint};
 use serde::{Deserialize, Serialize};
 
+/// Language of the app's own words (menus, guide, errors). Same codes as
+/// `Lang`, so old settings files ("vi", "en") still read the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
 pub enum UiLang {
     #[default]
+    #[serde(rename = "vi")]
     Vi,
+    #[serde(rename = "en")]
     En,
+    #[serde(rename = "zh-CN")]
+    ZhCn,
+    #[serde(rename = "zh-TW")]
+    ZhTw,
+    #[serde(rename = "ko")]
+    Ko,
+}
+
+impl UiLang {
+    pub fn from_lang(l: Lang) -> UiLang {
+        match l {
+            Lang::Vi => UiLang::Vi,
+            Lang::En => UiLang::En,
+            Lang::ZhCn => UiLang::ZhCn,
+            Lang::ZhTw => UiLang::ZhTw,
+            Lang::Ko => UiLang::Ko,
+        }
+    }
+}
+
+impl Settings {
+    /// Defaults for a first run (no settings file yet), from the Windows
+    /// display language; `None` (a language the app has no words for) keeps
+    /// the defaults. The interface and "your language" follow Windows; the
+    /// language written to becomes English, or Chinese for English users.
+    /// Both pickers are the first thing on the Guide page, so a wrong guess
+    /// (say, English Windows used by a Vietnamese speaker) is one click away.
+    /// Direct typing runs only when it is on AND "your language" is one the
+    /// helper can read keys for (see `Lang::direct_typing_supported`).
+    pub fn direct_typing_active(&self) -> bool {
+        self.direct_typing && self.native_lang.direct_typing_supported()
+    }
+
+    pub fn first_run(mut self, windows_lang: Option<Lang>) -> Settings {
+        if let Some(l) = windows_lang {
+            self.ui_lang = UiLang::from_lang(l);
+            self.native_lang = l;
+            self.target_lang = if l == Lang::En { Lang::ZhCn } else { Lang::En };
+        }
+        self.normalized()
+    }
+}
+
+/// Map a Windows LANGID (`GetUserDefaultUILanguage`) to an app language.
+/// Primary language is the low 10 bits; Chinese is split by sublanguage
+/// (Taiwan, Hong Kong, Macao use Traditional characters).
+pub fn lang_from_langid(langid: u16) -> Option<Lang> {
+    match langid & 0x3ff {
+        0x2a => Some(Lang::Vi),
+        0x09 => Some(Lang::En),
+        0x12 => Some(Lang::Ko),
+        0x04 => Some(if matches!(langid, 0x0404 | 0x0c04 | 0x1404 | 0x7c04) { Lang::ZhTw } else { Lang::ZhCn }),
+        _ => None,
+    }
 }
 
 /// How direct typing reads the keys the user types Vietnamese with.
@@ -462,6 +519,34 @@ mod tests {
         assert_eq!(old.typing_method, TypingMethod::Telex, "configs saved before VNI keep Telex");
         let vni: Settings = serde_json::from_str(r#"{"typing_method":"vni"}"#).unwrap();
         assert_eq!(vni.typing_method, TypingMethod::Vni);
+    }
+
+    #[test]
+    fn ui_lang_reads_old_and_new_codes() {
+        for (code, want) in [("vi", UiLang::Vi), ("en", UiLang::En), ("zh-CN", UiLang::ZhCn), ("zh-TW", UiLang::ZhTw), ("ko", UiLang::Ko)] {
+            let s: Settings = serde_json::from_str(&format!(r#"{{"ui_lang":"{code}"}}"#)).unwrap();
+            assert_eq!(s.ui_lang, want);
+            assert_eq!(serde_json::to_value(s).unwrap()["ui_lang"], code);
+        }
+    }
+
+    #[test]
+    fn windows_language_picks_first_run_defaults() {
+        assert_eq!(lang_from_langid(0x042a), Some(Lang::Vi));
+        assert_eq!(lang_from_langid(0x0409), Some(Lang::En));
+        assert_eq!(lang_from_langid(0x0809), Some(Lang::En));
+        assert_eq!(lang_from_langid(0x0412), Some(Lang::Ko));
+        assert_eq!(lang_from_langid(0x0804), Some(Lang::ZhCn));
+        assert_eq!(lang_from_langid(0x1004), Some(Lang::ZhCn)); // Singapore
+        assert_eq!(lang_from_langid(0x0404), Some(Lang::ZhTw));
+        assert_eq!(lang_from_langid(0x0c04), Some(Lang::ZhTw)); // Hong Kong
+        assert_eq!(lang_from_langid(0x040c), None); // French
+        let ko = Settings::default().first_run(Some(Lang::Ko));
+        assert_eq!((ko.ui_lang, ko.native_lang, ko.target_lang), (UiLang::Ko, Lang::Ko, Lang::En));
+        let en = Settings::default().first_run(Some(Lang::En));
+        assert_eq!((en.ui_lang, en.native_lang, en.target_lang), (UiLang::En, Lang::En, Lang::ZhCn));
+        let fr = Settings::default().first_run(None);
+        assert_eq!((fr.ui_lang, fr.native_lang), (UiLang::Vi, Lang::Vi));
     }
 
     #[test]

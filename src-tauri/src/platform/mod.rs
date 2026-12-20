@@ -13,6 +13,7 @@ pub mod focus;
 pub mod game;
 #[cfg(windows)]
 pub mod key_page;
+pub mod locale;
 #[cfg(windows)]
 pub mod monitor;
 #[cfg(windows)]

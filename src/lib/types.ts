@@ -3,7 +3,23 @@
 export type Lang = "vi" | "en" | "zh-CN" | "zh-TW" | "ko";
 export const ALL_LANGS: Lang[] = ["zh-CN", "zh-TW", "ko", "en", "vi"];
 
-export type UiLang = "vi" | "en";
+/** Language of the app's own words; same codes as `Lang` (mirrors Rust `UiLang`). */
+export type UiLang = Lang;
+/** BCP 47 locale for dates and times in each interface language. */
+export const LOCALE: Record<UiLang, string> = { vi: "vi-VN", en: "en-US", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR" };
+
+/** How people type each language (mirrors Rust `Lang::input`). Direct typing
+ * reads raw keys below any Windows input method, so it only works where the
+ * app turns plain keys into the language itself (Vietnamese Telex/VNI). */
+export type LangInput = "app_converts" | "plain_keys" | "windows_ime";
+export const LANG_INPUT: Record<Lang, LangInput> = {
+  vi: "app_converts",
+  en: "plain_keys",
+  "zh-CN": "windows_ime",
+  "zh-TW": "windows_ime",
+  ko: "windows_ime",
+};
+export const directTypingSupported = (l: Lang): boolean => LANG_INPUT[l] === "app_converts";
 export type TriggerMode = "double_copy" | "single_copy";
 export type TypingMethod = "telex" | "vni";
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";

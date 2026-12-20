@@ -414,3 +414,9 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Ô gõ vẫn giữ phím đã gõ (ví dụ `to6i`). Vì vậy từ lạ không dịch được vẫn hiện đúng như người dùng gõ, và Backspace xoá một chữ đã hiện qua `to_vni` + `delete_last_letter_with`.
 - Cài đặt `typing_method` (mặc định `telex`; file cấu hình cũ chưa có trường này cũng đọc ra Telex, có test). App truyền `--vni` cho helper; đổi kiểu gõ thì khởi động lại helper.
 - Chạy thật trên trang chat mẫu: `to6i kho6ng hie63u` hiện "tôi không hiểu", ra "I don't understand", Enter gõ câu vào ô. Đổi Telex ↔ VNI trong Cài đặt thì helper khởi động lại đúng cờ.
+## Giao diện 5 ngôn ngữ và cách gõ theo ngôn ngữ (2026-12-20)
+- `UiLang` có 5 mã giống `Lang` (`vi`, `en`, `zh-CN`, `zh-TW`, `ko`); file cài đặt cũ ("vi"/"en") đọc như trước. Bộ chữ `src/i18n/{zh-CN,zh-TW,ko}.json`; test kiểm tra 5 bộ cùng khóa và cùng `{placeholder}`. Bản dịch do AI viết, cần người bản ngữ đọc lại.
+- Lần đầu chạy (chưa có settings.json): giao diện và "ngôn ngữ của bạn" theo `GetUserDefaultUILanguage` (Win32_Globalization, chỉ đọc). Không lưu cho tới khi người dùng đổi một mục. Windows tiếng Anh do người Việt dùng sẽ đoán sai, nên bộ chọn ngôn ngữ là thẻ đầu tiên của trang Hướng dẫn.
+- Mỗi ngôn ngữ khai báo cách gõ (`Lang::input`, bản TS `LANG_INPUT`): tiếng Việt do app tự đổi phím (Telex/VNI), tiếng Anh gõ thường, tiếng Trung/Hàn qua bộ gõ Windows. Gõ thẳng đọc phím bằng hook mức thấp, nằm dưới bộ gõ Windows, nên chỉ chạy khi "ngôn ngữ của bạn" là tiếng Việt (`Settings::direct_typing_active`); ngôn ngữ khác thấy lời giải thích và được chỉ sang thanh Ctrl+Alt+T (đã có chống gửi sớm khi đang ghép chữ IME).
+- Nút Đang chạy/Tạm dừng có biểu tượng ▶/⏸ và chú thích. Tạm dừng chỉ dừng dịch chữ copy; thanh dịch nhanh vẫn mở khi bấm phím (hành động chủ động), ghi rõ trong Hướng dẫn.
+- README có thanh ngôn ngữ và bản vi/zh-CN/zh-TW/ko; hướng dẫn chi tiết tiếng Việt cũ chuyển sang `docs/HUONG_DAN.md`.

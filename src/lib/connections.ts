@@ -1,5 +1,6 @@
 // Connection presets and helpers for the "API connections" list.
-import type { Connection, ProviderKind } from "./types";
+import type { Connection, ProviderKind, UiLang } from "./types";
+import { LOCALE } from "./types";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest";
 export const DEFAULT_OPENAI_ENDPOINT = "https://api.openai.com/v1";
@@ -57,5 +58,5 @@ export function isLocalEndpoint(endpoint: string): boolean {
 }
 
 export function formatClock(ms: number, ui: string): string {
-  return new Date(ms).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-US", { hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleTimeString(LOCALE[ui as UiLang] ?? "en-US", { hour: "2-digit", minute: "2-digit" });
 }

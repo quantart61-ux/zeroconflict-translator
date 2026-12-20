@@ -54,6 +54,13 @@
 .status-pill:hover {
   border-color: var(--border-strong);
 }
+/* Play/pause glyph: says the pill is a switch, brighter on hover. */
+.status-pill__icon {
+  opacity: 0.6;
+}
+.status-pill:hover .status-pill__icon {
+  opacity: 1;
+}
 .status-pill--on {
   color: var(--success);
 }
