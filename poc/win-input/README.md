@@ -1,8 +1,15 @@
 # win-input PoC — bản thử bộ gõ dịch
 
-Bản thử độc lập (không thuộc app v1), chỉ để trả lời một câu: **chữ do bộ gõ bắt phím gõ ra có vào được ô chat không?** Luật cho phép nằm ở `CLAUDE.md` mục 7.
+Bản thử độc lập, không thuộc app v1. Luật cho phép nằm ở `CLAUDE.md` mục 7. Bản thử trả lời hai câu hỏi:
+1. Chữ do bộ gõ bắt phím gõ ra có vào được ô chat không?
+2. Gõ tiếng Việt có ra ngay tiếng Anh không?
 
-Không có AI, không có Telex, không nối mạng, không ghi gì ra ổ đĩa. Log trên console không bao giờ chứa chữ đã gõ hay đã gửi.
+**Dịch nhanh (không cần mạng):** bạn gõ Telex hoặc gõ không dấu. Khung xem trước hiện câu tiếng Anh, cập nhật theo từng phím. Enter gửi đúng câu tiếng Anh đang hiện.
+- Ví dụ: gõ `ddi` thấy `go`; gõ tiếp ` rwngf` thấy `go jungle`; gõ `di rung di` cũng ra `go jungle`.
+- Dòng dưới hiện câu tiếng Việt đã gõ. Nó cũng liệt kê những từ chưa có trong từ điển; các từ này được gửi nguyên văn.
+- Chấm vàng ● nghĩa là đã hiểu hết các từ.
+
+Không có AI, không nối mạng, không ghi gì ra ổ đĩa. Log trên console không bao giờ chứa chữ đã gõ hay đã gửi.
 
 ## Chạy
 
@@ -19,7 +26,17 @@ cargo run --manifest-path poc/win-input/Cargo.toml
 | `Pause` | thoát khẩn cấp, xử lý ngay trong hook |
 | `Ctrl+Alt+Q` | thoát |
 
-Câu mẫu (gõ không dấu): `vi` (tiếng Việt có dấu), `ko` (Hàn), `zh` (Trung), `zhx` (chữ Hán ngoài BMP), `long` (74 ký tự), `dirung`, `gg`, `ff`. Gõ gì khác thì gửi nguyên văn.
+Câu mẫu cố định để thử cách xuất chữ (gõ `;` ở đầu): `;vi` (tiếng Việt có dấu), `;ko` (Hàn), `;zh` (Trung), `;zhx` (chữ Hán ngoài BMP), `;long` (74 ký tự).
+
+**Bộ dịch nhanh làm gì:**
+- **Telex:** `aa ee oo` → â ê ô; `aw ow uw` → ă ơ ư; `uow` → ươ; `w` đứng riêng → ư; `dd` → đ; dấu bằng `s f r x j`, xoá dấu bằng `z`; bấm lại phím vừa bấm để huỷ (`aaa` → aa). Dấu đặt kiểu cũ (hòa, thủy).
+  - Phiên gõ giữ phím lại nên bộ gõ của Windows hay Unikey không thấy phím. Vì vậy bản thử tự đổi Telex.
+- **Ghép cụm:** ưu tiên cụm dài nhất, tối đa 3 từ (`gom lại` → group up, `về nhà` → recall). Mỗi cụm được dò theo thứ tự:
+  1. dạng có dấu;
+  2. dạng gõ thô, cho teencode và từ game tiếng Anh (`ko`, `dc`, `gg`, `farm`);
+  3. dạng bỏ hết dấu.
+- **Bỏ đi:** các từ đệm (nhé, nha, ạ, ơi…) và chữ "đi" ở cuối câu.
+- **Từ điển:** khoảng 300 mục chat game trong `src/lexicon.rs`. Khi một từ không dấu trùng nhiều nghĩa, mục đứng trước thắng ("toi" → tôi, không phải tới).
 
 Phiên tự huỷ khi: Esc, Pause, đổi cửa sổ, ngừng gõ 30 giây, phím hệ thống (Alt+Tab, Win, F1–F24, tổ hợp Ctrl/Alt), hoặc lỗi.
 
@@ -29,6 +46,9 @@ Phiên tự huỷ khi: Esc, Pause, đổi cửa sổ, ngừng gõ 30 giây, phí
 |---|---|
 | `src/session.rs` | 3 trạng thái Tắt → Đang gõ → Đang gửi, bộ đệm, chốt câu khi Enter, chia UTF-16 không tách cặp surrogate (unit test) |
 | `src/phrases.rs` | câu mẫu (unit test) |
+| `src/telex.rs` | Telex → tiếng Việt từng từ, đặt dấu, bỏ dấu (unit test) |
+| `src/lexicon.rs` | từ điển chat game Việt → Anh (unit test) |
+| `src/translate.rs` | tách từ, ghép cụm dài nhất, từ đệm, dấu câu (unit test) |
 | `src/hook.rs` | `WH_KEYBOARD_LL`, chỉ cài trong phiên; callback chỉ đọc cờ, xử lý Pause, đẩy sự kiện vào hàng đợi |
 | `src/foreground.rs` | theo dõi đổi cửa sổ bằng `SetWinEventHook` out-of-context |
 | `src/preview.rs` | khung xem trước Win32 + GDI, không lấy focus, xuyên chuột |
@@ -75,5 +95,19 @@ Chữ do Unicode SendInput gửi đi vòng qua ô soạn của bộ gõ Telex Wi
 | Ngừng gõ 33 giây | phiên huỷ (`idle`), phím sau đó vào ô bình thường |
 
 Trong mọi trường hợp huỷ, chữ đã gõ trong phiên không lọt ra ô nhập.
+
+**Dịch nhanh trên Edge:** 7 câu × 3 cách xuất = 21/21 đúng.
+
+| Gõ | Ô chat nhận |
+|---|---|
+| `ddi rwngf ddi` | go jungle |
+| `di rung di` | go jungle |
+| `caanr thaanj, ddichj owr buij` | careful, enemy at bush |
+| `gom laij mid nhanh leen` | group up mid hurry |
+| `cuwus tooi` | help me |
+| `ko dc` | no ok |
+| `;zhx` | câu mẫu chữ Hán ngoài BMP, đủ ký tự |
+
+Câu dịch ra là dịch từng cụm, chưa đúng ngữ pháp. Đây là tầng nhanh; tầng AI để sau.
 
 **Chưa thử:** game, cửa sổ borderless toàn màn hình.

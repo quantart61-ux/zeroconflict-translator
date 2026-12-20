@@ -14,12 +14,15 @@ fn main() {
 mod foreground;
 #[cfg(windows)]
 mod hook;
+mod lexicon;
 #[cfg(windows)]
 mod output;
 mod phrases;
 #[cfg(windows)]
 mod preview;
 mod session;
+mod telex;
+mod translate;
 
 #[cfg(windows)]
 fn main() {
@@ -79,12 +82,18 @@ mod app {
 
     fn render(app: &App) {
         let content = if app.session.source().is_empty() {
-            Content { main: "Gõ đi… (vd: vi, ko, zh, zhx, long, dirung)".into(), sub: hint(app.mode), phrase: false }
+            Content { main: "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)".into(), sub: hint(app.mode), phrase: false }
         } else {
+            let view = app.session.view();
+            let mut sub = format!("VI: {}", view.source);
+            if !view.unknown.is_empty() {
+                sub.push_str(&format!("   ·   chưa có trong từ điển: {}", view.unknown.join(", ")));
+            }
+            sub.push_str(&format!("   ·   {}", hint(app.mode)));
             Content {
-                main: app.session.output(),
-                sub: format!("Đã gõ: {}   ·   {}", app.session.source(), hint(app.mode)),
-                phrase: app.session.is_phrase(),
+                phrase: view.unknown.is_empty() && !view.text.is_empty(),
+                main: if view.text.is_empty() { "…".into() } else { view.text },
+                sub,
             }
         };
         preview::show(app.hwnd, app.target, content);
@@ -327,7 +336,8 @@ mod app {
                 }
             }
             log("ready. Ctrl+Alt+G: start typing in the front window. Ctrl+Alt+1/2/3: output mode. Ctrl+Alt+Q: quit.");
-            log("samples: vi, ko, zh, zhx, long, dirung, gg, ff (anything else is sent as typed)");
+            log("type Telex or without diacritics: the preview shows English, Enter sends it.");
+            log("fixed samples for output tests: ;vi ;ko ;zh ;zhx ;long");
 
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).0 > 0 {

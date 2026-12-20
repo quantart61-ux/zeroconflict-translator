@@ -24,7 +24,7 @@ pub struct Content {
     pub main: String,
     /// Small line: what was typed / hints / mode.
     pub sub: String,
-    /// True when `main` comes from the phrase table.
+    /// True when every typed word was understood (gold marker).
     pub phrase: bool,
 }
 

@@ -283,6 +283,13 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
   - Notepad mới của Windows 11 làm hỏng chữ.
   - Edge: cả 3 cách đều đúng, Enter được nhận như phím gửi chat.
   - Pause, đổi cửa sổ và ngừng gõ 30 giây đều huỷ phiên đúng.
+- Tầng dịch nhanh (không mạng, không dependency mới):
+  - `telex.rs` tự đổi Telex, vì phiên gõ giữ phím nên bộ gõ của Windows không thấy phím. Dấu đặt kiểu cũ.
+  - `lexicon.rs` là từ điển chat game Việt → Anh.
+  - `translate.rs` ghép cụm dài nhất, tối đa 3 từ. Thứ tự dò: có dấu, rồi dạng gõ thô, rồi bỏ dấu.
+  - Từ chưa có được gửi nguyên văn dạng gõ thô, để từ tiếng Anh không bị Telex làm hỏng ("good" không thành "gôd").
+  - Câu mẫu cũ chuyển sang tiền tố `;`.
+  - Trên Edge: 21/21 câu dịch đúng qua cả 3 cách xuất.
 - Chưa thử trong game. Việc thử trong game là quyết định của người dùng, vì có rủi ro anti-cheat.
 
 ## 6. Việc còn để ngỏ (v2)

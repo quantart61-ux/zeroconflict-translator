@@ -5,6 +5,7 @@
 //! know when the user starts typing.
 
 use crate::phrases;
+use crate::translate::{self, Translation};
 use std::time::{Duration, Instant};
 
 /// A session with no key for this long is cancelled. Independent of any
@@ -90,14 +91,25 @@ impl Session {
         &self.buffer
     }
 
-    /// The sentence shown in the preview, which is exactly what Enter sends.
-    pub fn output(&self) -> String {
-        phrases::lookup(&self.buffer).map(str::to_owned).unwrap_or_else(|| self.buffer.clone())
+    /// What the preview shows. `view().text` is exactly what Enter sends.
+    ///
+    /// Text starting with `;` picks a fixed sample sentence (output-path
+    /// tests: `;vi`, `;ko`, `;zh`...); anything else goes through the fast
+    /// lexicon translator.
+    pub fn view(&self) -> Translation {
+        match self.buffer.strip_prefix(';') {
+            Some(key) => Translation {
+                source: self.buffer.clone(),
+                text: phrases::lookup(key).unwrap_or(key).to_owned(),
+                unknown: Vec::new(),
+            },
+            None => translate::translate(&self.buffer),
+        }
     }
 
-    /// True when the shown sentence comes from the phrase table.
-    pub fn is_phrase(&self) -> bool {
-        phrases::lookup(&self.buffer).is_some()
+    /// The sentence Enter would send.
+    pub fn output(&self) -> String {
+        self.view().text
     }
 
     pub fn on_key(&mut self, key: Key, now: Instant) -> Effect {
@@ -204,8 +216,7 @@ mod tests {
         assert_eq!(s.state(), State::Off);
         assert!(s.start(now));
         assert!(!s.start(now), "second start while composing is refused");
-        typed(&mut s, "vi", now);
-        assert!(s.is_phrase());
+        typed(&mut s, ";vi", now);
         assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("Đi rừng đi, mid nguy hiểm rồi!".into()));
         assert_eq!(s.state(), State::Committing);
         // Keys during commit change nothing.
@@ -216,13 +227,34 @@ mod tests {
     }
 
     #[test]
+    fn telex_is_translated_and_enter_sends_the_english() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi", now);
+        assert_eq!(s.view().text, "go");
+        typed(&mut s, " rwngf", now);
+        assert_eq!(s.view().source, "đi rừng");
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("go jungle".into()));
+    }
+
+    #[test]
     fn unknown_text_is_sent_as_typed() {
         let now = Instant::now();
         let mut s = Session::new();
         s.start(now);
-        typed(&mut s, "hello", now);
-        assert!(!s.is_phrase());
-        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("hello".into()));
+        typed(&mut s, "xyzw", now);
+        assert_eq!(s.view().unknown.len(), 1);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("xyzw".into()));
+    }
+
+    #[test]
+    fn only_particles_cancels_on_enter() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "nhes", now);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Cancel);
     }
 
     #[test]
