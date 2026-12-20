@@ -230,6 +230,11 @@ fn send_clipboard(text: &str) -> Outcome {
         key_input(VK_CONTROL, 0, KEYEVENTF_KEYUP),
     ]);
     std::thread::sleep(Duration::from_millis(60));
+    // Someone else wrote the clipboard before the target read it: the box
+    // may hold their text (say, a password just copied), so never press Enter.
+    if pasted && unsafe { GetClipboardSequenceNumber() } != our_seq {
+        return Outcome::fail(units, "clipboard_changed_before_enter");
+    }
     let entered = pasted && press(VK_RETURN);
     std::thread::sleep(CLIPBOARD_HOLD);
     // Put the old clipboard back only if nobody wrote to it meanwhile.

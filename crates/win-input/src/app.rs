@@ -349,6 +349,27 @@ fn commit(app: &mut App, text: String) {
         "session {id} commit mode={:?} units={} ok={} detail={}",
         app.mode, outcome.units, outcome.ok, outcome.detail
     ));
+    if !outcome.ok {
+        // Say why, so the player checks the chat box instead of guessing.
+        preview::show(
+            app.hwnd,
+            app.target,
+            Content { main: "Chưa gửi xong".into(), status: send_failure(outcome.detail).into(), sub: "Kiểm tra ô chat trước khi tự gửi".into(), badge: Badge::None },
+        );
+        unsafe {
+            SetTimer(Some(app.hwnd), TIMER_HIDE, 4000, None);
+        }
+    }
+}
+
+/// What a failed send means for the player (detail codes from `output`).
+fn send_failure(detail: &str) -> &'static str {
+    match detail {
+        "clipboard_changed_before_enter" => "Clipboard vừa bị chương trình khác ghi nên không nhấn Enter",
+        "clipboard_holds_non_text" => "Clipboard đang chứa ảnh hoặc tệp: đổi cách xuất (Ctrl+Shift+1)",
+        "clipboard_busy" => "Clipboard đang bị chương trình khác giữ",
+        _ => "Windows không nhận phím gửi tới cửa sổ này",
+    }
 }
 
 fn on_hook_events(app: &mut App) {

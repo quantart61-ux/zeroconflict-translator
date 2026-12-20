@@ -18,7 +18,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/e2e/run.ps1 -Phase
   - `edge`: Edge chạy profile riêng trong `%TEMP%`, mở `poc-edge.html`;
   - `form`: ô nhập WinForms;
   - `notepad`.
-- **`-Phase`:** `translate`, `fixes`, `modes`, `esc`, `pause`, `focus`, `idle`, `kill`, `plain`.
+- **`-Phase`:** `translate`, `fixes`, `modes`, `matrix`, `clipboard`, `stall`, `esc`, `pause`, `focus`, `idle`, `kill`, `plain`.
+  - `matrix`: EN/VI/KO/ZH qua 3 cách xuất chữ (kết quả trong `docs/DIRECT_TYPING_COMPATIBILITY.md`).
+  - `clipboard`: đường dán clipboard khi app đã cài đang nghe clipboard. Script đọc clipboard của bạn trước và ghi lại sau khi xong.
+  - `stall`: đóng băng luồng chính của tiến trình phụ giữa phiên, kiểm tra watchdog trả bàn phím.
 - **Tiêu đề trang `poc-edge.html`:**
   - đếm số lần nhấn và buông Enter (`d=`, `u=`);
   - liệt kê các phím đang bị giữ xuống (`held=`).
@@ -38,7 +41,7 @@ Script gõ thẳng vào ô chat của skribbl.io. Lần thử ngày 2026-12-20 �
 
 2. Tạo phòng riêng (Create Private Room), để không ai thấy tin thử.
 3. Chạy tiến trình phụ: `zeroconflict-translator.exe --direct-typing` (hoặc bật Gõ thẳng trong Cài đặt).
-4. Chạy `powershell.exe -File tools\e2e\web-game.ps1`.
+4. Chạy `powershell.exe -File tools\e2e\web-game.ps1`. Thêm `-Mode 1|2|3` để chọn cách xuất chữ; câu bắt đầu bằng `S:` được gửi bằng Shift+Enter.
 
 Script làm các bước sau:
 - Bấm chuột thật vào ô chat. Script tự nhận DPI, vì PowerShell 5.1 không nhận DPI thì toạ độ bị lệch.

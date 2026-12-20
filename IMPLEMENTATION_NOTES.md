@@ -491,3 +491,13 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
   - `cargo run --example uipi_check -- <pid>`: Task Manager trả `true`, Notepad trả `false`.
   - Chạy lại trên Edge: 14/14 ca `fixes` và 21/21 ca `translate` vẫn đúng.
 - Chưa kiểm được: bấm phím tắt thật trong cửa sổ admin. Windows cũng chặn phím giả lập tới cửa sổ admin, nên script không bấm được Ctrl+Shift+G ở đó; cần bấm bằng bàn phím thật.
+## Gõ thẳng: kiểm tra đường clipboard và bảng tương thích (2026-12-20, bước 6)
+- Bảng đầy đủ: `docs/DIRECT_TYPING_COMPATIBILITY.md`. Edge 15/15 và chat thật của skribbl.io 15/15 (EN, VI bằng Shift+Enter, KO, ZH, ZH ngoài BMP × 3 cách xuất). Cột game borderless chưa thử: cần tải game, chờ bạn cho phép.
+- Kiểm tra clipboard a/b/c chạy với app đã cài đang nghe clipboard. Có ca đối chứng (copy thường thì app hiện ô dịch) để chứng minh app nghe thật.
+  - App đang ở chế độ "copy hai lần" nên ca đối chứng phải copy hai lần.
+  - Ca a0 copy hai lần nhưng có cờ của tiến trình phụ: app không dịch.
+- **Lỗi tìm ra và đã sửa (ca b):**
+  - Nếu chương trình khác ghi clipboard trong vài mili giây giữa lúc tiến trình phụ ghi câu và lúc game đọc, ô chat có thể nhận thứ khác (ví dụ mật khẩu vừa copy), mà tiến trình phụ vẫn nhấn Enter. Lần thử thật đã gửi một dòng trống.
+  - Giờ `send_clipboard` kiểm tra số thứ tự clipboard ngay trước Enter. Đổi rồi thì không nhấn Enter (`clipboard_changed_before_enter`).
+- **Báo lỗi gửi:** trước đây gửi thất bại thì im lặng. Giờ khung xem trước hiện "Chưa gửi xong" kèm lý do trong 4 giây, nhắc kiểm tra ô chat.
+- Script thử bảo vệ clipboard của bạn: đọc trước, ghi lại sau (kèm cờ để không vào lịch sử). Nếu clipboard không phải chữ thì không ghi lại được: script báo trước.

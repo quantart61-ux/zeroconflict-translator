@@ -206,7 +206,148 @@ public static class T { [DllImport("kernel32.dll")] public static extern IntPtr 
   TypeAscii "ok "; Start-Sleep -Milliseconds 400
   $results += [pscustomobject]@{ case = "stall, hold=$HoldKey"; exited = $exited; code = $(if ($exited) { $poc.ExitCode }); ms = $ms; added = (Get-Text).Substring($before.Length); title = [System.Windows.Automation.AutomationElement]::FromHandle($script:hwnd).Current.Name }
 }
-if ($Phase -eq "translate") {
+if ($Phase -eq "clipboard" -or $Phase -eq "matrix") {
+  Add-Type @"
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class Cb {
+  [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
+  [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll")] static extern bool EmptyClipboard();
+  [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
+  [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint f, IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint f);
+  [DllImport("user32.dll")] static extern int CountClipboardFormats();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterClipboardFormatW(string s);
+  [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint f, UIntPtr n);
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
+  [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
+  static bool Open() { for (int i = 0; i < 20; i++) { if (OpenClipboard(IntPtr.Zero)) return true; System.Threading.Thread.Sleep(10); } return false; }
+  static void Put(uint f, byte[] b) { IntPtr h = GlobalAlloc(2, (UIntPtr)Math.Max(1, b.Length)); IntPtr p = GlobalLock(h); Marshal.Copy(b, 0, p, b.Length); GlobalUnlock(h); SetClipboardData(f, h); }
+  public static uint Exclude() { return RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"); }
+  // Write text; with exclude, clipboard watchers, history and cloud skip it.
+  public static bool Write(string text, bool exclude) {
+    if (!Open()) return false;
+    try {
+      EmptyClipboard();
+      if (exclude) { var z = new byte[4]; Put(Exclude(), z); Put(RegisterClipboardFormatW("CanIncludeInClipboardHistory"), z); Put(RegisterClipboardFormatW("CanUploadToCloudClipboard"), z); }
+      if (text != null) Put(13, Encoding.Unicode.GetBytes(text + "\0"));
+      return true;
+    } finally { CloseClipboard(); }
+  }
+  // null: not plain text only (or unreadable); "" : empty clipboard.
+  public static string Read() {
+    if (!Open()) return null;
+    try {
+      if (CountClipboardFormats() == 0) return "";
+      if (!IsClipboardFormatAvailable(13)) return null;
+      IntPtr h = GetClipboardData(13); IntPtr p = GlobalLock(h); string s = Marshal.PtrToStringUni(p); GlobalUnlock(h); return s;
+    } finally { CloseClipboard(); }
+  }
+  public static bool HasExclude() { if (!Open()) return false; try { return IsClipboardFormatAvailable(Exclude()); } finally { CloseClipboard(); } }
+  public delegate bool EP(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EP p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+  // The translation toast of the app process `pid` is on screen (read only).
+  public static bool ToastShown(uint pid) {
+    bool seen = false;
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) { var t = new StringBuilder(64); GetWindowTextW(h, t, 64); if (t.ToString() == "ZeroConflict Toast" && IsWindowVisible(h)) { seen = true; return false; } } return true; }, IntPtr.Zero);
+    return seen;
+  }
+}
+"@
+}
+if ($Phase -eq "clipboard") {
+  # Clipboard output path (step 6, a/b/c). Uses output mode 2 (clipboard).
+  # The user's own clipboard is read first and written back at the end.
+  $app = Get-Process zeroconflict-translator -ErrorAction SilentlyContinue | Select-Object -First 1
+  function ToastSeen([int]$ms) { if (-not $app) { return $null }; $t = Get-Date; while (((Get-Date) - $t).TotalMilliseconds -lt $ms) { if ([Cb]::ToastShown([uint32]$app.Id)) { return $true }; Start-Sleep -Milliseconds 20 }; return $false }
+  function WaitToastGone { if ($app) { $t = Get-Date; while ([Cb]::ToastShown([uint32]$app.Id) -and ((Get-Date) - $t).TotalSeconds -lt 20) { Start-Sleep -Milliseconds 200 } } }
+  function WaitSeqChange([uint32]$s0) { $t = Get-Date; while ([Cb]::GetClipboardSequenceNumber() -eq $s0 -and ((Get-Date) - $t).TotalMilliseconds -lt 3000) { Start-Sleep -Milliseconds 2 }; return [Cb]::GetClipboardSequenceNumber() -ne $s0 }
+  $userClip = [Cb]::Read()
+  "user clipboard saved: " + $(if ($userClip -eq $null) { "not plain text, will not be restored" } else { "text, " + $userClip.Length + " chars" })
+  try {
+    SetMode 2
+    if ($app) {
+      # Copied twice within 100 ms, so it also triggers the app's "double copy" mode.
+      # Control: plain copies (no Exclude flag) must show the app's toast, or (a) proves nothing.
+      WaitToastGone
+      [void][Cb]::Write("good game well played", $false); Start-Sleep -Milliseconds 100; [void][Cb]::Write("good game well played", $false)
+      $results += [pscustomobject]@{ case = "control: plain copy x2 shows the toast"; ok = (ToastSeen 6000); detail = "app pid " + $app.Id }
+      WaitToastGone
+      # a0: the same copy carrying the flags the helper sets: no toast.
+      [void][Cb]::Write("nice try team", $true); Start-Sleep -Milliseconds 100; [void][Cb]::Write("nice try team", $true)
+      $t = ToastSeen 4000
+      $results += [pscustomobject]@{ case = "a0: flagged copy x2, app listening"; ok = ($t -eq $false); detail = "toast=$t" }
+    }
+    # (a) the helper pastes while the app listens: no toast.
+    $before = Get-Text
+    StartSession; TypeAscii "ddi rwngf ddi"; Tap 0x0D
+    $toast = ToastSeen 3000
+    $got = ((Get-Text).Substring($before.Length)).TrimEnd("`n").TrimEnd([char]0x23CE)
+    $results += [pscustomobject]@{ case = "a: helper paste, app listening"; ok = ($got -ceq "go jungle" -and $toast -eq $false); detail = "got=[$got] toast=$toast clip_after=[" + [Cb]::Read() + "]" }
+    # (b) the user copies something while the helper is pasting: the copy stays, and
+    # if it lands before Enter, Enter is not pressed (the box may hold the user's copy).
+    foreach ($delay in 0, 150) {
+      [void][Cb]::Write("before b", $true)
+      $before = Get-Text; $s0 = [Cb]::GetClipboardSequenceNumber()
+      StartSession; TypeAscii "ddi rwngf ddi"; Tap 0x0D
+      $changed = WaitSeqChange $s0
+      if ($delay) { Start-Sleep -Milliseconds $delay }
+      [void][Cb]::Write("user copy b", $true); $mine = [Cb]::GetClipboardSequenceNumber()
+      Start-Sleep -Milliseconds 1200
+      $clip = [Cb]::Read(); $raw = (Get-Text).Substring($before.Length)
+      $sent = $raw.Contains([string][char]0x23CE)
+      $okSend = if ($sent) { $raw.TrimEnd("`n").TrimEnd([char]0x23CE) -ceq "go jungle" } else { $true }
+      $results += [pscustomobject]@{ case = "b: user copy ${delay}ms after the helper wrote"; ok = ($changed -and $clip -ceq "user copy b" -and [Cb]::GetClipboardSequenceNumber() -eq $mine -and $okSend); detail = "box=[$raw] enter_sent=$sent clip=[$clip]" }
+      if (-not $sent) { Tap 0x1B; Start-Sleep -Milliseconds 200 }
+    }
+    # (c) the helper is killed during the hold: record what is left.
+    [void][Cb]::Write("before c", $true)
+    $poc = Get-Process win-input-poc | Select-Object -First 1
+    $before = Get-Text; $s0 = [Cb]::GetClipboardSequenceNumber()
+    StartSession; TypeAscii "ddi rwngf ddi"; Tap 0x0D
+    $changed = WaitSeqChange $s0
+    Stop-Process -Id $poc.Id -Force
+    $toast = ToastSeen 2500
+    $clip = [Cb]::Read(); $ex = [Cb]::HasExclude(); $got = ((Get-Text).Substring($before.Length)).TrimEnd("`n").TrimEnd([char]0x23CE)
+    $results += [pscustomobject]@{ case = "c: helper killed during the hold"; ok = ($changed -and $toast -eq $false -and $ex); detail = "got=[$got] clip=[$clip] exclude_flag=$ex toast=$toast" }
+  } finally {
+    if ($userClip -ne $null) { [void][Cb]::Write($userClip, $true); "user clipboard written back" }
+  }
+}
+if ($Phase -eq "matrix") {
+  # Output matrix: language x output mode. Expected text built from code points (file stays ASCII).
+  function FromCodes([int[]]$c) { -join ($c | ForEach-Object { [char]$_ }) }
+  $ko = FromCodes 0xC815,0xAE00,0x0020,0xAC31,0x0020,0xC640,0xC918,0x002C,0x0020,0xBBF8,0xB4DC,0x0020,0xC704,0xD5D8,0xD574
+  $zh = FromCodes 0x6211,0x4EEC,0x53BB,0x6253,0x5C0F,0x9F99,0x5427
+  $vi = FromCodes 0x0111,0x0069,0x0020,0x0072,0x1EEB,0x006E,0x0067
+  $userClip = [Cb]::Read()
+  try {
+    foreach ($mode in ($Modes -split ',' | ForEach-Object { [int]$_ })) {
+      SetMode $mode
+      foreach ($row in @(
+          @{ lang = "EN"; keys = "ddi rwngf ddi"; shift = $false; want = "go jungle" },
+          @{ lang = "VI"; keys = "ddi rwngf"; shift = $true; want = $vi },
+          @{ lang = "KO"; keys = ";ko"; shift = $false; want = $ko },
+          @{ lang = "ZH"; keys = ";zh"; shift = $false; want = $zh },
+          @{ lang = "ZH-ext"; keys = ";zhx"; shift = $false; want = "" })) {
+        $before = Get-Text
+        StartSession; TypeAscii $row.keys
+        if ($row.shift) { Combo @($SHIFT) 0x0D } else { Tap 0x0D }
+        Start-Sleep -Milliseconds 700
+        $got = ((Get-Text).Substring($before.Length)).TrimEnd("`n").TrimEnd([char]0x23CE)
+        $ok = if ($row.lang -eq "ZH-ext") { $got.Length -eq 12 -and [char]::ConvertToUtf32($got, 0) -eq 0x20BB7 } else { $got -ceq $row.want }
+        $title = [System.Windows.Automation.AutomationElement]::FromHandle($script:hwnd).Current.Name
+        $results += [pscustomobject]@{ mode = $mode; lang = $row.lang; ok = $ok; held = ($title -replace '.*held=', ''); got = $got }
+      }
+    }
+  } finally {
+    if ($userClip -ne $null) { [void][Cb]::Write($userClip, $true) }
+  }
+}if ($Phase -eq "translate") {
   $tcases = [ordered]@{
     "ddi rwngf ddi" = "go jungle"
     "di rung di" = "go jungle"
