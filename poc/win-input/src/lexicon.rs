@@ -339,9 +339,30 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("z", ""),
 ];
 
+/// Common English chat words. Some of them also read as Vietnamese once the
+/// diacritics are gone ("no" / nó, "do" / đồ, "may" / mày, "a" / à) or once
+/// Telex has run ("did" / đi, "as" / á). For those the translator looks at the
+/// rest of the sentence before deciding (see `translate.rs`).
+pub const ENGLISH: &[&str] = &[
+    "a", "i", "am", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of",
+    "oh", "on", "or", "so", "to", "up", "us", "we", "all", "and", "any", "are", "bad", "ban", "but", "can", "did",
+    "for", "get", "got", "had", "has", "her", "him", "his", "how", "its", "let", "man", "may", "not", "now", "off",
+    "our", "out", "see", "she", "the", "too", "try", "two", "use", "was", "way", "who", "why", "yes", "yet", "you",
+    "also", "back", "been", "call", "care", "come", "does", "done", "down", "each", "even", "from", "game", "give",
+    "good", "have", "here", "just", "keep", "kill", "last", "like", "look", "lose", "lost", "make", "many", "mine",
+    "more", "much", "must", "need", "next", "only", "over", "play", "push", "said", "same", "side", "site", "some",
+    "soon", "stay", "stop", "sure", "take", "than", "that", "them", "then", "they", "this", "time", "very", "wait",
+    "want", "well", "went", "were", "what", "when", "will", "with", "your", "ready", "there", "where", "which",
+];
+
+pub fn is_english(word: &str) -> bool {
+    ENGLISH.contains(&word)
+}
+
 struct Maps {
     exact: HashMap<&'static str, &'static str>,
-    loose: HashMap<String, &'static str>,
+    /// Diacritic-free key -> (original key, English).
+    loose: HashMap<String, (&'static str, &'static str)>,
 }
 
 fn maps() -> &'static Maps {
@@ -351,10 +372,14 @@ fn maps() -> &'static Maps {
         let mut loose = HashMap::new();
         for (k, v) in ENTRIES {
             exact.entry(*k).or_insert(*v);
-            loose.entry(strip(k)).or_insert(*v);
+            loose.entry(strip(k)).or_insert((*k, *v));
         }
         Maps { exact, loose }
     })
+}
+
+fn has_marks(s: &str) -> bool {
+    strip(s) != s
 }
 
 /// Exact match on a lower-case, single-spaced key.
@@ -364,7 +389,14 @@ pub fn exact(key: &str) -> Option<&'static str> {
 
 /// Match ignoring every diacritic.
 pub fn loose(key: &str) -> Option<&'static str> {
-    maps().loose.get(&strip(key)).copied()
+    maps().loose.get(&strip(key)).map(|(_, en)| *en)
+}
+
+/// True when `word` (lower-case) can be read as a Vietnamese word with
+/// diacritics from the lexicon: "di" (đi), "rung" (rừng), "no" (nó).
+/// Teen-code and English game words ("ko", "gg") do not count.
+pub fn vietnamese_reading(word: &str) -> bool {
+    (has_marks(word) && exact(word).is_some()) || maps().loose.get(&strip(word)).is_some_and(|(k, _)| has_marks(k))
 }
 
 /// Longest key, in words.
@@ -393,5 +425,35 @@ mod tests {
         assert_eq!(loose("di"), Some("go"));
         assert_eq!(exact("nhé"), Some(""));
         assert_eq!(exact("unknownword"), None);
+    }
+
+    #[test]
+    fn vietnamese_readings() {
+        assert!(vietnamese_reading("di"));
+        assert!(vietnamese_reading("no"), "nó");
+        assert!(vietnamese_reading("đi"));
+        assert!(!vietnamese_reading("gg"));
+        assert!(!vietnamese_reading("ko"));
+        assert!(!vietnamese_reading("the"));
+    }
+
+    #[test]
+    fn every_vietnamese_key_can_be_typed_in_telex() {
+        // Catches keys written in a tone style the Telex converter never
+        // produces ("hoà" instead of "hòa"): those could never match.
+        for (k, _) in ENTRIES {
+            for word in k.split(' ').filter(|w| has_marks(w)) {
+                assert_eq!(crate::telex::convert(&crate::telex::to_telex(word)), word, "key {k:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn english_list_is_clean() {
+        let mut seen = std::collections::HashSet::new();
+        for w in ENGLISH {
+            assert_eq!(*w, w.to_lowercase());
+            assert!(seen.insert(*w), "duplicate {w:?}");
+        }
     }
 }

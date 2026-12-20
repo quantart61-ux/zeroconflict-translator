@@ -290,6 +290,16 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
   - Từ chưa có được gửi nguyên văn dạng gõ thô, để từ tiếng Anh không bị Telex làm hỏng ("good" không thành "gôd").
   - Câu mẫu cũ chuyển sang tiền tố `;`.
   - Trên Edge: 21/21 câu dịch đúng qua cả 3 cách xuất.
+- Vá lỗi sau khi rà soát (2026-12-20):
+  - **Chat lẫn tiếng Anh:** cả câu "bỏ phiếu" Việt hay Anh, từ mơ hồ theo phe đông, hoà thì giữ nguyên như gõ. Chọn cách này thay vì danh sách chặn cứng, vì cùng một chữ "do" phải ra "do" trong "I do" nhưng ra "items" trong "lay do di".
+  - **Backspace:** xoá một chữ đang hiện bằng cách dựng lại phím Telex từ chữ đã đổi (`telex::to_telex`). Thêm test bảo đảm mọi từ có dấu trong từ điển đều gõ được bằng Telex, để chặn việc thêm từ viết kiểu dấu mới ("hoà") mà không bao giờ khớp.
+  - **Phím:** chữ được đọc bằng `ToUnicodeEx` theo bố cục của cửa sổ đích, cờ `0x4` để không đổi trạng thái bàn phím (Windows 10 1607 trở lên). Bố cục US là dự phòng khi không lấy được bố cục.
+  - **Ctrl+Backspace** xoá từ, thay vì huỷ phiên.
+  - **Phím không gõ ra chữ** bị giữ lại và khung xem trước báo.
+  - **Phím đang giữ trước phiên:** bỏ qua phím lặp, phím nhả vẫn tới game.
+  - **Enter:** bản thử đợi nhả Enter (tối đa 300 ms) rồi mới gỡ hook và gửi. Hook vẫn được gỡ trước khi gửi, đúng mục 7; trong lúc chờ, hook không giữ phím mới nào, chỉ giữ lại phím nhả và phím lặp của Enter. Trang thử đếm nhấn/nhả Enter: luôn bằng nhau.
+  - **Khung xem trước:** câu dài thì xuống dòng (tối đa 6 dòng), khung cao lên phía trên.
+  - 40 unit test; các bài thử thật trên Edge đều đạt (xem README).
 - Chưa thử trong game. Việc thử trong game là quyết định của người dùng, vì có rủi ro anti-cheat.
 
 ## 6. Việc còn để ngỏ (v2)

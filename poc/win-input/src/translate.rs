@@ -6,6 +6,13 @@
 //! form exactly, the raw typed form exactly (teen-code, English game words),
 //! then the Vietnamese form ignoring diacritics (text typed without marks).
 //! A word it does not know is sent as typed and listed in `unknown`.
+//!
+//! Mixed chat: some English words also read as Vietnamese ("no" / nó, "do" /
+//! đồ, "did" / đi). Instead of a fixed rule, the sentence votes: words that
+//! can only be Vietnamese (Telex marks, lexicon words with diacritics) against
+//! words that can only be English. The ambiguous words follow the majority,
+//! and a tie keeps them as typed. "I do" stays "I do"; "lay do di" becomes
+//! "take items".
 
 use crate::lexicon::{self, MAX_WORDS};
 use crate::telex;
@@ -25,6 +32,32 @@ struct Chunk {
     raw: String,
     vi: String,
     trail: String,
+    /// Reads both as an English word and as a Vietnamese lexicon word.
+    ambiguous: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Lean {
+    Vietnamese,
+    English,
+}
+
+/// Classify each word and let the sentence vote (see the module comment).
+fn vote(cs: &mut [Chunk]) -> Lean {
+    let (mut vi_votes, mut en_votes) = (0, 0);
+    for c in cs.iter_mut().filter(|c| !c.raw.is_empty()) {
+        let raw = c.raw.to_lowercase();
+        let vi = c.vi.to_lowercase();
+        let english = lexicon::is_english(&raw);
+        let viet = lexicon::vietnamese_reading(&vi) || vi != raw;
+        c.ambiguous = english && viet;
+        match (english, viet) {
+            (true, false) => en_votes += 1,
+            (false, true) => vi_votes += 1,
+            _ => {}
+        }
+    }
+    if vi_votes > en_votes { Lean::Vietnamese } else { Lean::English }
 }
 
 fn chunks(input: &str) -> Vec<Chunk> {
@@ -44,6 +77,7 @@ fn chunks(input: &str) -> Vec<Chunk> {
                 raw: raw.to_string(),
                 vi: telex::convert(raw),
                 trail: piece[end..].to_string(),
+                ambiguous: false,
             }
         })
         .collect()
@@ -54,7 +88,7 @@ fn join(parts: &[Chunk], f: impl Fn(&Chunk) -> &str) -> String {
 }
 
 /// Find the phrase starting at `i`: (number of words, English).
-fn match_at(cs: &[Chunk], i: usize) -> Option<(usize, &'static str)> {
+fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static str)> {
     for len in (1..=MAX_WORDS.min(cs.len() - i)).rev() {
         let part = &cs[i..i + len];
         // A phrase never crosses punctuation.
@@ -64,8 +98,15 @@ fn match_at(cs: &[Chunk], i: usize) -> Option<(usize, &'static str)> {
         if broken {
             continue;
         }
-        let vi = join(part, |c| &c.vi);
         let raw = join(part, |c| &c.raw);
+        if lean == Lean::English && part.iter().any(|c| c.ambiguous) {
+            // An English-leaning sentence keeps "no", "do", "did" as English.
+            if let Some(en) = lexicon::exact(&raw) {
+                return Some((len, en));
+            }
+            continue;
+        }
+        let vi = join(part, |c| &c.vi);
         if let Some(en) = lexicon::exact(&vi).or_else(|| lexicon::exact(&raw)).or_else(|| lexicon::loose(&vi)) {
             return Some((len, en));
         }
@@ -82,7 +123,8 @@ fn shown(c: &Chunk) -> &str {
 }
 
 pub fn translate(input: &str) -> Translation {
-    let cs = chunks(input);
+    let mut cs = chunks(input);
+    let lean = vote(&mut cs);
     let source = cs.iter().map(|c| format!("{}{}{}", c.lead, shown(c), c.trail)).collect::<Vec<_>>().join(" ");
     let last_word = cs.iter().rposition(|c| !c.raw.is_empty());
     let mut out: Vec<String> = Vec::new();
@@ -90,7 +132,8 @@ pub fn translate(input: &str) -> Translation {
     let mut i = 0;
     while i < cs.len() {
         let c = &cs[i];
-        let (len, en) = match match_at(&cs, i) {
+        let found = match_at(&cs, i, lean);
+        let (len, en) = match found {
             Some((len, en)) => {
                 // A final "đi" after other words is the imperative particle:
                 // "đi rừng đi" -> "go jungle".
@@ -99,7 +142,10 @@ pub fn translate(input: &str) -> Translation {
             }
             None if c.raw.is_empty() || c.raw.chars().all(|ch| ch.is_ascii_digit()) => (1, ""),
             None => {
-                unknown.push(shown(c).to_string());
+                // English words are known: they are sent as typed on purpose.
+                if !lexicon::is_english(&c.raw.to_lowercase()) {
+                    unknown.push(shown(c).to_string());
+                }
                 (1, "")
             }
         };
@@ -108,7 +154,7 @@ pub fn translate(input: &str) -> Translation {
         let word = match (en.is_empty(), c.raw.is_empty()) {
             (false, _) => en.to_string(),
             // Unknown word or a number: send as typed.
-            (true, false) if match_at(&cs, i).is_none() => c.raw.clone(),
+            (true, false) if found.is_none() => c.raw.clone(),
             _ => String::new(),
         };
         if word.is_empty() {
@@ -180,6 +226,25 @@ mod tests {
         assert_eq!(t.text, "go xyzw");
         assert_eq!(t.unknown, vec![telex::convert("xyzw")]);
         assert!(translate("ddi rwngf").unknown.is_empty());
+    }
+
+    #[test]
+    fn english_words_survive_in_english_sentences() {
+        assert_eq!(en("I did"), "I did");
+        assert_eq!(en("no"), "no");
+        assert_eq!(en("I do"), "I do");
+        assert_eq!(en("site a"), "site a");
+        assert_eq!(en("ban him"), "ban him");
+        assert_eq!(en("you may go"), "you may go");
+        assert!(translate("I did").unknown.is_empty(), "English words are not 'unknown'");
+    }
+
+    #[test]
+    fn the_same_words_become_vietnamese_in_vietnamese_sentences() {
+        assert_eq!(en("lay do di"), "take items");
+        assert_eq!(en("may oi"), "you");
+        assert_eq!(en("did rung"), "go jungle");
+        assert_eq!(en("no o mid"), "they at mid");
     }
 
     #[test]

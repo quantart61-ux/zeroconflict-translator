@@ -207,6 +207,62 @@ fn render(letters: &[(char, bool)], tone: Option<Tone>) -> String {
     out.into_iter().map(|(c, up)| if up { c.to_uppercase().next().unwrap_or(c) } else { c }).collect()
 }
 
+/// The Telex keys that type `word` (the reverse of `convert`), with the tone
+/// key last: "được" -> "dduwowcj". Used to delete one shown letter at a time.
+pub fn to_telex(word: &str) -> String {
+    let mut out = String::new();
+    let mut tone_key = None;
+    for c in word.chars() {
+        let upper = c.is_uppercase();
+        let lc = c.to_lowercase().next().unwrap_or(c);
+        let (base, tone) = TONED
+            .iter()
+            .find_map(|(b, row)| row.iter().position(|&x| x == lc).map(|i| (*b, Some(i))))
+            .unwrap_or((lc, None));
+        if let Some(i) = tone {
+            tone_key = Some(['s', 'f', 'r', 'x', 'j'][i]);
+        }
+        let keys = match base {
+            'ă' => "aw".to_string(),
+            'â' => "aa".to_string(),
+            'ê' => "ee".to_string(),
+            'ô' => "oo".to_string(),
+            'ơ' => "ow".to_string(),
+            'ư' => "uw".to_string(),
+            'đ' => "dd".to_string(),
+            other => other.to_string(),
+        };
+        let mut chars = keys.chars();
+        if let Some(first) = chars.next() {
+            if upper {
+                out.extend(first.to_uppercase());
+            } else {
+                out.push(first);
+            }
+            out.extend(chars);
+        }
+    }
+    out.extend(tone_key);
+    out
+}
+
+/// Delete the last shown letter of a typed word, the way Unikey does: "as"
+/// (á) -> "", "tooi" (tôi) -> "too" (tô). Returns the new typed keys. Falls
+/// back to dropping the last key when the word cannot be re-typed exactly.
+pub fn delete_last_letter(raw: &str) -> String {
+    let shown = convert(raw);
+    let mut fallback = raw.to_string();
+    fallback.pop();
+    if shown == raw {
+        return fallback;
+    }
+    let mut kept: Vec<char> = shown.chars().collect();
+    kept.pop();
+    let kept: String = kept.into_iter().collect();
+    let keys = to_telex(&kept);
+    if convert(&keys) == kept { keys } else { fallback }
+}
+
 /// Lower-case and remove every Vietnamese mark (đ -> d), for matching text
 /// typed without diacritics.
 pub fn strip(s: &str) -> String {
@@ -292,6 +348,24 @@ mod tests {
             ("Ddi", "Đi"),
             ("TOOI", "TÔI"),
         ]);
+    }
+
+    #[test]
+    fn to_telex_round_trips() {
+        for w in ["được", "người", "giữa", "rừng", "Đi", "tôi", "hòa", "khỏe", "cứu", "nhiều", "ừm"] {
+            assert_eq!(convert(&to_telex(w)), w, "word {w:?}");
+        }
+        assert_eq!(to_telex("được"), "dduwowcj");
+    }
+
+    #[test]
+    fn backspace_deletes_a_whole_shown_letter() {
+        assert_eq!(delete_last_letter("as"), "", "á goes in one press");
+        assert_eq!(delete_last_letter("tooi"), "too");
+        assert_eq!(convert(&delete_last_letter("rwngf")), "rừn");
+        assert_eq!(convert(&delete_last_letter("dduwowcj")), "đượ");
+        assert_eq!(delete_last_letter("hello"), "hell");
+        assert_eq!(delete_last_letter("x"), "");
     }
 
     #[test]

@@ -37,6 +37,21 @@ Câu mẫu cố định để thử cách xuất chữ (gõ `;` ở đầu): `;v
   3. dạng bỏ hết dấu.
 - **Bỏ đi:** các từ đệm (nhé, nha, ạ, ơi…) và chữ "đi" ở cuối câu.
 - **Từ điển:** khoảng 300 mục chat game trong `src/lexicon.rs`. Khi một từ không dấu trùng nhiều nghĩa, mục đứng trước thắng ("toi" → tôi, không phải tới).
+- **Chat lẫn tiếng Anh:** có từ vừa là tiếng Anh vừa đọc được là tiếng Việt khi bỏ dấu (`no`/nó, `do`/đồ, `may`/mày, `a`/à) hoặc sau Telex (`did`/đi). Bản thử không dùng luật cứng mà cho cả câu "bỏ phiếu":
+  - từ chỉ có thể là tiếng Việt (có dấu Telex, hoặc là từ có dấu trong từ điển) đếm một phe;
+  - từ chỉ có thể là tiếng Anh đếm phe kia;
+  - từ mơ hồ theo phe đông hơn; nếu hoà thì giữ nguyên như đã gõ.
+
+  Ví dụ: `I did` → "I did", `site a` → "site a", nhưng `lay do di` → "take items", `may oi` → "you".
+- **Sửa chữ:**
+  - Backspace xoá cả một chữ đang hiện, giống Unikey: `as` (á) bấm một lần là hết, dấu của các chữ còn lại vẫn giữ.
+  - Ctrl+Backspace xoá một từ.
+  - Phím mũi tên, Delete… bị giữ lại, không lọt vào game, và khung xem trước ghi "phím này không dùng khi đang gõ".
+- **Bàn phím:** chữ được đọc theo bố cục bàn phím của chính cửa sổ đích (`ToUnicodeEx`, không đổi trạng thái bàn phím). Nhờ vậy số bên bàn phím phụ, bàn phím AZERTY và các phím AltGr đều ra đúng ký tự in trên phím.
+- **Không để game nhận phím nửa vời:**
+  - Bản thử đợi bạn nhả Enter rồi mới gửi câu, tối đa 300 ms. Hook được gỡ trước khi gửi, đúng luật `CLAUDE.md` mục 7.
+  - Phím đang giữ từ trước khi bắt đầu phiên (ví dụ W để di chuyển) không bị gõ lặp vào câu; lúc nhả phím, game vẫn nhận được.
+- **Khung xem trước:** câu dài thì xuống dòng và khung cao lên (tối đa 6 dòng), nên luôn thấy đủ câu mà Enter sẽ gửi.
 
 Phiên tự huỷ khi: Esc, Pause, đổi cửa sổ, ngừng gõ 30 giây, phím hệ thống (Alt+Tab, Win, F1–F24, tổ hợp Ctrl/Alt), hoặc lỗi.
 
@@ -110,4 +125,30 @@ Trong mọi trường hợp huỷ, chữ đã gõ trong phiên không lọt ra �
 
 Câu dịch ra là dịch từng cụm, chưa đúng ngữ pháp. Đây là tầng nhanh; tầng AI để sau.
 
-**Chưa thử:** game, cửa sổ borderless toàn màn hình.
+**Sau khi sửa lỗi (thử trên Edge):**
+
+Trang thử đếm số lần nhấn và nhả Enter trên tiêu đề, để bắt lỗi "nhả phím lọt vào game".
+
+| Trường hợp | Kết quả |
+|---|---|
+| `i did` | "i did" (giữ tiếng Anh) |
+| `site a` | "site a" (không còn mất chữ a) |
+| `lay do di` | "take items" |
+| `ddi rwngf` + Backspace + `g` | "go jungle" (dấu huyền vẫn giữ) |
+| `ddi rwngf` + Ctrl+Backspace + `mid` | "go mid" |
+| `1` `5` trên numpad + ` phuts` | "15 min" |
+| mũi tên ← giữa câu | không ảnh hưởng câu, không lọt vào trang |
+| giữ W trước phiên, W lặp 5 lần | câu "go", không dính "wwww" |
+| giữ Enter 150 ms | câu gửi sau khi nhả |
+| nhấn/nhả Enter sau 9 câu, và sau 21 câu dịch × 3 cách xuất | luôn bằng nhau (9 = 9, 21 = 21) |
+
+Chạy lại các bài cũ: 21 câu dịch × 3 cách xuất vẫn đúng hết; Esc, Pause, đổi cửa sổ, kill vẫn huỷ đúng.
+
+**Chưa thử:** game, cửa sổ borderless toàn màn hình, máy đang chạy Unikey/EVKey, bàn phím AZERTY/AltGr thật (mới kiểm qua code và bố cục US).
+
+**Rủi ro còn lại, chỉ biết khi thử trong game:**
+- Toàn màn hình thật (exclusive) có thể che mất khung xem trước.
+- Phải mở ô chat trước rồi mới bấm `Ctrl+Alt+G`.
+- Có game bỏ qua phím do phần mềm gửi.
+- Anti-cheat có thể để ý hook và SendInput.
+- Notepad mới của Windows 11 vẫn làm hỏng chữ, chưa rõ nguyên nhân.

@@ -31,7 +31,7 @@ fn main() {
 
 #[cfg(windows)]
 mod app {
-    use crate::hook::{self, HookEvent, WM_HOOK_EVENT};
+    use crate::hook::{self, HookEvent, WM_HOOK_DRAINED, WM_HOOK_EVENT};
     use crate::output::{self, Mode};
     use crate::preview::{self, Content};
     use crate::session::{Effect, Session, State};
@@ -41,9 +41,9 @@ mod app {
     use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::CreateMutexW;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow, GetMessageW, KillTimer,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, KillTimer,
         MSG, PostQuitMessage, RegisterClassExW, SetTimer, TranslateMessage, WM_DESTROY, WM_HOTKEY, WM_PAINT, WM_TIMER,
         WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
     };
@@ -56,12 +56,17 @@ mod app {
     const HK_QUIT: i32 = 5;
     const TIMER_IDLE: usize = 1;
     const TIMER_HIDE: usize = 2;
+    const TIMER_DRAIN: usize = 3;
+    /// Longest wait for the Enter key to be released before sending anyway.
+    const DRAIN_MS: u32 = 300;
 
     struct App {
         session: Session,
         mode: Mode,
         target: HWND,
         hwnd: HWND,
+        /// Frozen sentence waiting for the Enter release.
+        pending: Option<String>,
     }
 
     thread_local! {
@@ -89,6 +94,9 @@ mod app {
             if !view.unknown.is_empty() {
                 sub.push_str(&format!("   ·   chưa có trong từ điển: {}", view.unknown.join(", ")));
             }
+            if app.session.notice() {
+                sub.push_str("   ·   phím này không dùng khi đang gõ");
+            }
             sub.push_str(&format!("   ·   {}", hint(app.mode)));
             Content {
                 phrase: view.unknown.is_empty() && !view.text.is_empty(),
@@ -106,7 +114,9 @@ mod app {
         foreground::uninstall();
         unsafe {
             let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
+            let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
         }
+        app.pending = None;
         let was_active = app.session.cancel();
         if was_hooked || was_active {
             log(&format!("session {} ended: {reason}", app.session.id()));
@@ -124,7 +134,9 @@ mod app {
         if !app.session.start(Instant::now()) {
             return;
         }
-        if !hook::install(app.hwnd) {
+        // Read characters with the target window's own keyboard layout.
+        let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(target, None)) };
+        if !hook::install(app.hwnd, layout) {
             log("keyboard hook could not be installed");
             app.session.cancel();
             return;
@@ -139,6 +151,30 @@ mod app {
         }
         log(&format!("session {} started ({})", app.session.id(), app.mode.label()));
         render(app);
+    }
+
+    /// Enter froze `text`. The hook no longer captures anything new, but the
+    /// Enter release is still on its way: wait for it (at most DRAIN_MS) so the
+    /// game never gets a release without a press, then send.
+    fn begin_commit(app: &mut App, text: String) {
+        preview::hide(app.hwnd);
+        app.pending = Some(text);
+        if hook::pending_keyups() {
+            unsafe {
+                SetTimer(Some(app.hwnd), TIMER_DRAIN, DRAIN_MS, None);
+            }
+        } else {
+            send_pending(app);
+        }
+    }
+
+    fn send_pending(app: &mut App) {
+        unsafe {
+            let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
+        }
+        if let Some(text) = app.pending.take() {
+            commit(app, text);
+        }
     }
 
     fn commit(app: &mut App, text: String) {
@@ -173,7 +209,7 @@ mod app {
                     Effect::None => {}
                     Effect::Render => render(app),
                     Effect::Cancel => return end_session(app, "escape_or_empty"),
-                    Effect::Commit(text) => return commit(app, text),
+                    Effect::Commit(text) => return begin_commit(app, text),
                 },
             }
         }
@@ -207,10 +243,14 @@ mod app {
                 with_app(on_hook_events);
                 LRESULT(0)
             }
+            WM_HOOK_DRAINED => {
+                with_app(send_pending);
+                LRESULT(0)
+            }
             WM_FOREGROUND => {
                 let fg = HWND(lparam.0 as *mut _);
                 with_app(|app| {
-                    if app.session.state() == State::Composing && fg != app.target && fg != app.hwnd {
+                    if app.session.state() != State::Off && fg != app.target && fg != app.hwnd {
                         end_session(app, "focus_changed");
                     }
                 });
@@ -218,6 +258,7 @@ mod app {
             }
             WM_TIMER => {
                 with_app(|app| match wparam.0 {
+                    TIMER_DRAIN => send_pending(app),
                     TIMER_IDLE if app.session.idle_expired(Instant::now()) => end_session(app, "idle"),
                     TIMER_IDLE if !hook::is_installed() && app.session.state() == State::Composing => {
                         end_session(app, "hook_lost")
@@ -319,7 +360,7 @@ mod app {
             };
             preview::init(hwnd);
             APP.with(|a| {
-                *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd })
+                *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None })
             });
 
             let mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;

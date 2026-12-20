@@ -5,6 +5,7 @@
 //! know when the user starts typing.
 
 use crate::phrases;
+use crate::telex;
 use crate::translate::{self, Translation};
 use std::time::{Duration, Instant};
 
@@ -25,8 +26,13 @@ pub enum State {
 pub enum Key {
     Char(char),
     Backspace,
+    /// Ctrl+Backspace: delete the last word.
+    DeleteWord,
     Enter,
     Escape,
+    /// A key that types nothing here (arrows, Delete, a dead key...). It is
+    /// held back from the game and the preview says so.
+    Unsupported,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +54,8 @@ pub struct Session {
     revision: u64,
     buffer: String,
     last_key: Option<Instant>,
+    /// The last key was one that does nothing in a session.
+    notice: bool,
 }
 
 impl Default for Session {
@@ -58,7 +66,7 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None }
+        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false }
     }
 
     pub fn state(&self) -> State {
@@ -67,6 +75,11 @@ impl Session {
 
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    /// True right after a key that does nothing in a session.
+    pub fn notice(&self) -> bool {
+        self.notice
     }
 
     pub fn revision(&self) -> u64 {
@@ -117,6 +130,7 @@ impl Session {
             return Effect::None;
         }
         self.last_key = Some(now);
+        self.notice = false;
         match key {
             Key::Char(c) => {
                 if c.is_control() || self.buffer.chars().count() >= MAX_CHARS {
@@ -127,12 +141,35 @@ impl Session {
                 Effect::Render
             }
             Key::Backspace => {
-                if self.buffer.pop().is_some() {
-                    self.revision += 1;
-                    Effect::Render
-                } else {
-                    Effect::None
+                if self.buffer.is_empty() {
+                    return Effect::None;
                 }
+                let start = self.buffer.rfind(' ').map_or(0, |i| i + 1);
+                let word = &self.buffer[start..];
+                if word.is_empty() || self.buffer.starts_with(';') {
+                    self.buffer.pop();
+                } else {
+                    // Delete one shown letter (á, ư, đ...), not one key.
+                    let kept = telex::delete_last_letter(word);
+                    self.buffer.truncate(start);
+                    self.buffer.push_str(&kept);
+                }
+                self.revision += 1;
+                Effect::Render
+            }
+            Key::DeleteWord => {
+                if self.buffer.is_empty() {
+                    return Effect::None;
+                }
+                let trimmed = self.buffer.trim_end().len();
+                let start = self.buffer[..trimmed].rfind(' ').map_or(0, |i| i + 1);
+                self.buffer.truncate(start);
+                self.revision += 1;
+                Effect::Render
+            }
+            Key::Unsupported => {
+                self.notice = true;
+                Effect::Render
             }
             Key::Escape => {
                 self.end();
@@ -269,6 +306,35 @@ mod tests {
         assert_eq!(s.revision(), 3);
         s.on_key(Key::Backspace, now);
         assert_eq!(s.on_key(Key::Backspace, now), Effect::None);
+    }
+
+    #[test]
+    fn backspace_deletes_shown_letters_and_ctrl_backspace_a_word() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi rwngf", now);
+        s.on_key(Key::Backspace, now);
+        assert_eq!(s.view().source, "đi rừn");
+        typed(&mut s, "g", now);
+        assert_eq!(s.view().source, "đi rừng", "the tone survives the edit");
+        s.on_key(Key::DeleteWord, now);
+        assert_eq!(s.view().source, "đi");
+        typed(&mut s, " ", now);
+        s.on_key(Key::DeleteWord, now);
+        assert_eq!(s.source(), "");
+        assert_eq!(s.on_key(Key::DeleteWord, now), Effect::None);
+    }
+
+    #[test]
+    fn unsupported_key_shows_a_notice_until_the_next_key() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        assert_eq!(s.on_key(Key::Unsupported, now), Effect::Render);
+        assert!(s.notice());
+        typed(&mut s, "a", now);
+        assert!(!s.notice());
     }
 
     #[test]
