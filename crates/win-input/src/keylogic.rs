@@ -61,6 +61,8 @@ pub struct Mods {
     pub win: bool,
     /// Right Alt, which is AltGr on many layouts.
     pub right_alt: bool,
+    /// Shift: only read for Shift+Enter (Shift itself always passes).
+    pub shift: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,6 +193,7 @@ impl KeyState {
             return Outcome::pass().with(HookEvent::Key(Key::Escape));
         }
         let key = match code {
+            vk::RETURN if mods.shift => Key::EnterOriginal,
             vk::RETURN => Key::Enter,
             vk::BACK => Key::Backspace,
             _ => match altgr.or_else(|| char_of(false)) {
@@ -245,6 +248,19 @@ mod tests {
     }
 
     #[test]
+    fn shift_enter_sends_the_original_and_shift_always_passes() {
+        let mut s = KeyState::begin(|_| false);
+        assert_eq!(key(&mut s, vk::LSHIFT, false), Outcome::pass(), "the game sees Shift");
+        let shift = Mods { shift: true, ..Mods::default() };
+        let out = s.on_key(vk::RETURN, false, shift, |_| None);
+        assert_eq!(out, Outcome::hold().with(HookEvent::Key(Key::EnterOriginal)));
+        assert_eq!(key(&mut s, vk::LSHIFT, true), Outcome::pass(), "and its release");
+        let mut s = KeyState::begin(|_| false);
+        let caps_a = s.on_key(A, false, shift, |_| Some('A'));
+        assert_eq!(caps_a.event, Some(HookEvent::Key(Key::Char('A'))), "Shift+letter still types");
+    }
+
+    #[test]
     fn refused_enter_keeps_capturing() {
         let mut s = KeyState::begin(|_| false);
         key(&mut s, vk::RETURN, false);
@@ -291,7 +307,7 @@ mod tests {
         let ctrl = Mods { ctrl: true, ..Mods::default() };
         assert_eq!(s.on_key(vk::BACK, false, ctrl, |_| None).event, Some(HookEvent::Key(Key::DeleteWord)));
         // AltGr is seen as Ctrl+Alt: it types when the layout gives a character.
-        let altgr = Mods { ctrl: true, alt: true, right_alt: true, win: false };
+        let altgr = Mods { ctrl: true, alt: true, right_alt: true, win: false, shift: false };
         let euro = |g: bool| g.then_some('€');
         assert_eq!(s.on_key(0x45, false, altgr, euro).event, Some(HookEvent::Key(Key::Char('€'))));
         assert_eq!(key(&mut s, LEFT, false), Outcome::hold().with(HookEvent::Key(Key::Unsupported)));
@@ -304,6 +320,7 @@ mod tests {
     #[test]
     fn game_never_ends_with_a_stuck_key() {
         let pool = [A, W, LEFT, vk::RETURN, vk::ESCAPE, vk::BACK, vk::TAB, vk::PAUSE, vk::LSHIFT, vk::LCONTROL, vk::LMENU, vk::RMENU];
+        // (Shift is in the pool: Shift+Enter must keep every invariant too.)
         let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
         let mut next = |n: u64| {
             seed ^= seed << 13;
@@ -338,7 +355,8 @@ mod tests {
                 let right_alt = physical[usize::from(vk::RMENU)];
                 let alt = right_alt || physical[usize::from(vk::LMENU)];
                 // AltGr is reported as Ctrl+Alt.
-                let mods = Mods { ctrl: right_alt || physical[usize::from(vk::LCONTROL)], alt, win: false, right_alt };
+                let shift = physical[usize::from(vk::LSHIFT)];
+                let mods = Mods { ctrl: right_alt || physical[usize::from(vk::LCONTROL)], alt, win: false, right_alt, shift };
                 let verdict = if hooked { s.on_key(k, up, mods, letters(k)).verdict } else { Verdict::Pass };
                 if is_modifier(k) {
                     assert_eq!(verdict, Verdict::Pass, "modifiers always pass");

@@ -222,6 +222,15 @@ if ($Phase -eq "fixes") {
   Check "english: site a" "site a" { StartSession; TypeAscii "site a"; Tap 0x0D }
   Check "viet: lay do di" "take items" { StartSession; TypeAscii "lay do di"; Tap 0x0D }
   Check "word by word: Enter sends nothing" "" { StartSession; TypeAscii "tooi muoons ddi rwngf"; Tap 0x0D; Start-Sleep -Milliseconds 400; Tap 0x1B }
+  # "toi muon di rung" with its marks, built from code points (this file stays ASCII).
+  $vi = "t" + [char]0xF4 + "i mu" + [char]0x1ED1 + "n " + [char]0x111 + "i r" + [char]0x1EEB + "ng"
+  Check "shift+enter sends the vietnamese" $vi { StartSession; TypeAscii "tooi muoons ddi rwngf"; Combo @($SHIFT) 0x0D }
+  # Shift still down 600 ms after Enter: the send waits, and the page must get a plain Enter (no <S>).
+  Check "shift released late" $vi {
+    StartSession; TypeAscii "tooi muoons ddi rwngf"; Assert-Front
+    [K]::Key($SHIFT, $false); Tap 0x0D; Start-Sleep -Milliseconds 600; [K]::Key($SHIFT, $true)
+  }
+  Check "enter after refused enter still works" "go jungle" { StartSession; TypeAscii "xyzw"; Tap 0x0D; Combo @($CTRL) 0x08; TypeAscii "ddi rwngf"; Tap 0x0D }
   Check "backspace keeps tone" "go jungle" { StartSession; TypeAscii "ddi rwngf"; Tap 0x08; TypeAscii "g"; Tap 0x0D }
   Check "ctrl+backspace" "go mid" { StartSession; TypeAscii "ddi rwngf"; Combo @($CTRL) 0x08; TypeAscii "mid"; Tap 0x0D }
   Check "numpad digits" "15 min" { StartSession; Tap 0x61; Tap 0x65; TypeAscii " phuts"; Tap 0x0D }

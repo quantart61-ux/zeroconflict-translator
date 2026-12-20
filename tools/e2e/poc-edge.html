@@ -6,7 +6,7 @@
   // A chat box: Enter submits a line (like a game chat), Shift+Enter is a newline.
   const t = document.getElementById('t');
   t.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); t.value += '\u23CE\n'; }
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); t.value += (e.shiftKey ? '<S>' : '') + '\u23CE\n'; }
   });
   // Count real Enter presses and releases in the title, to catch a release
   // without a press (the page sees every key event, injected or not).

@@ -15,7 +15,7 @@ use ime_core::wire::Request;
 use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
 use std::cell::RefCell;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -39,6 +39,8 @@ const TIMER_HIDE: usize = 2;
 const TIMER_DRAIN: usize = 3;
 /// Longest wait for the Enter key to be released before sending anyway.
 const DRAIN_MS: u32 = 300;
+/// Longest wait for Shift to be released after Shift+Enter.
+const SHIFT_WAIT: Duration = Duration::from_secs(2);
 const TIMER_PARENT: usize = 4;
 const TIMER_REFINE: usize = 5;
 /// Pause after the last key before asking the AI (design D4).
@@ -73,6 +75,8 @@ struct App {
     hwnd: HWND,
     /// Frozen sentence waiting for the Enter release.
     pending: Option<String>,
+    /// When the pending text was frozen (to bound the wait for Shift).
+    pending_since: Option<Instant>,
     /// Link to the app for the AI tier; `None` when run alone (PoC).
     refine: Option<Sender<Request>>,
 }
@@ -98,7 +102,7 @@ fn log(line: &str) {
 }
 
 fn hint(mode: Mode) -> String {
-    format!("Enter: gửi  ·  Esc: huỷ  ·  Pause: thoát khẩn  ·  {}", mode.label())
+    format!("Enter: gửi  ·  Shift+Enter: gửi tiếng Việt  ·  Esc: huỷ  ·  Pause: thoát khẩn  ·  {}", mode.label())
 }
 
 fn render(app: &App) {
@@ -132,7 +136,7 @@ fn render(app: &App) {
             sub.push_str("   ·   phím này không dùng khi đang gõ");
         }
         if app.session.blocked() {
-            sub.push_str("   ·   Enter chưa gửi: câu này chưa dịch trọn vẹn");
+            sub.push_str("   ·   Enter chưa gửi: câu này chưa dịch trọn vẹn (Shift+Enter: gửi nguyên tiếng Việt)");
         }
         sub.push_str(&format!("   ·   {}", hint(app.mode)));
         Content {
@@ -251,6 +255,7 @@ fn begin_commit(app: &mut App, text: String) {
     hook::stop_capturing();
     preview::hide(app.hwnd);
     app.pending = Some(text);
+    app.pending_since = Some(Instant::now());
     if hook::pending_keyups() {
         unsafe {
             SetTimer(Some(app.hwnd), TIMER_DRAIN, DRAIN_MS, None);
@@ -263,6 +268,24 @@ fn begin_commit(app: &mut App, text: String) {
 fn send_pending(app: &mut App) {
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
+    }
+    // Shift+Enter: Shift may still be down. Sent now, our Enter would reach
+    // the game as Shift+Enter (a new line in many chats, not "send"). Wait
+    // for the release; if it never comes, send nothing rather than the wrong key.
+    if app.pending.is_some() && hook::shift_down() {
+        let waited = app.pending_since.map_or(Duration::ZERO, |t| t.elapsed());
+        if waited < SHIFT_WAIT {
+            unsafe {
+                SetTimer(Some(app.hwnd), TIMER_DRAIN, 30, None);
+            }
+        } else {
+            app.pending = None;
+            app.session.finish_commit();
+            hook::uninstall();
+            foreground::uninstall();
+            log(&format!("session {} not sent: shift_held", app.session.id()));
+        }
+        return;
     }
     if let Some(text) = app.pending.take() {
         commit(app, text);
@@ -495,7 +518,7 @@ pub fn run(opts: Options) -> i32 {
         if opts.vni {
             session.set_method(ime_core::telex::Method::Vni);
         }
-        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, refine: None })
+        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, pending_since: None, refine: None })
         });
         // AI tier: only when the app started us and gave a pipe name.
         if let (Some(name), Some(pid)) = (opts.pipe.clone(), opts.parent) {

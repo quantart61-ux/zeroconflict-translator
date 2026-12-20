@@ -448,3 +448,10 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Thanh gõ nhanh v1 (`fast_tier.rs`) không đổi hành vi: chỉ thêm trường mới.
 - Chạy thật trên Edge (`tools/e2e/run.ps1`): 21/21 ở cả 3 cách xuất chữ (câu `○` không gửi gì), 11/11 ca "fixes" gồm Enter bị từ chối; số lần nhấn và nhả Enter của trang bằng nhau, không phím nào kẹt, Enter bị từ chối không tới trang.
 - Lưu ý: "Hỏi AI khi có từ lạ" đang tắt sẵn. Khi tắt, câu `○` chỉ gửi được bằng Shift+Enter (bước 2) hoặc viết lại cho gọn.
+
+## Gõ thẳng: Shift+Enter gửi nguyên văn tiếng Việt (2026-12-20, bước 2)
+- Hook đọc Shift (`Mods::shift`); Enter khi Shift đang giữ thành `Key::EnterOriginal`, gửi đúng câu tiếng Việt đang hiện. Shift vẫn luôn đi qua tới game (bất biến 2 giữ nguyên, có test).
+- Trước khi gửi, app đợi người dùng nhả Shift (tối đa 2 s). Nếu gửi khi Shift còn giữ, phím Enter app gửi sẽ thành Shift+Enter, nhiều ô chat hiểu là xuống dòng chứ không phải gửi. Quá 2 s vẫn giữ Shift thì không gửi gì (log `shift_held`), không gửi sai phím. Nhánh quá 2 s chưa thử thật.
+- Thanh gõ nhanh v1 (Ctrl+Alt+T) không đổi: ở đó Shift+Enter vẫn là "dịch bằng AI".
+- Trang thử `poc-edge.html` giờ ghi `<S>` khi nhận Enter kèm Shift, để bắt lỗi trên.
+- Chạy thật trên Edge: 14/14 ca "fixes", gồm Shift+Enter, Shift nhả trễ 600 ms (trang nhận Enter thường) và Enter sau một lần bị từ chối; số lần nhấn và nhả Enter bằng nhau, không phím nào kẹt.

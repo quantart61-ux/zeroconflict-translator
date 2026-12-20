@@ -90,6 +90,11 @@ pub fn next_event() -> Option<HookEvent> {
     QUEUE.with(|q| q.borrow_mut().pop_front())
 }
 
+/// Shift is physically down right now.
+pub fn shift_down() -> bool {
+    pressed(vk::SHIFT)
+}
+
 /// The session committed: hold back nothing new (keylogic invariant 4).
 pub fn stop_capturing() {
     STATE.with(|s| s.borrow_mut().stop());
@@ -157,8 +162,9 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         alt: pressed(vk::MENU),
         win: pressed(vk::LWIN) || pressed(vk::RWIN),
         right_alt: pressed(vk::RMENU),
+        shift: pressed(vk::SHIFT),
     };
-    let shift = pressed(vk::SHIFT);
+    let shift = mods.shift;
     let caps = unsafe { GetKeyState(i32::from(vk::CAPITAL)) } & 1 == 1;
     let scan = info.scanCode;
     let outcome = STATE.with(|s| s.borrow_mut().on_key(key, up, mods, |altgr| layout_char(key, scan, shift, caps, altgr)));
