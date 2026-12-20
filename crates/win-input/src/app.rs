@@ -8,7 +8,7 @@
 use crate::hook::{self, WM_HOOK_DRAINED, WM_HOOK_EVENT};
 use crate::keylogic::HookEvent;
 use crate::output::{self, Mode};
-use crate::preview::{self, Content};
+use crate::preview::{self, Badge, Content};
 use crate::refine::{self, WM_REFINED};
 use ime_core::session::{Ai, Effect, Session, State, Status};
 use ime_core::wire::Request;
@@ -113,37 +113,40 @@ fn render(app: &App) {
             ime_core::telex::Method::Vni => "Gõ VNI… (vd: d9i ru7ng2 → go jungle)",
             ime_core::telex::Method::Telex => "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)",
         };
-        Content { main: example.into(), sub: format!("{game}{}", hint(app.mode)), phrase: false }
+        Content { main: example.into(), status: String::new(), sub: format!("{game}{}", hint(app.mode)), badge: Badge::Empty }
     } else {
         let view = app.session.view();
         let status = app.session.status();
-        let mark = match status {
-            Status::Ai => "✦ AI",
-            Status::Local => "● dịch sẵn",
-            Status::None => "○ chưa có bản dịch hoàn chỉnh",
+        // The small line is cut at the right edge: what Enter does comes first.
+        let mut parts: Vec<String> = match status {
+            Status::Ai => vec!["AI".into(), "Enter: gửi".into()],
+            Status::Local => vec!["Dịch sẵn".into(), "Enter: gửi".into()],
+            Status::None if app.session.blocked() => vec!["Enter chưa gửi: câu chưa dịch trọn vẹn".into(), "Shift+Enter: gửi tiếng Việt".into()],
+            Status::None => vec!["Chưa dịch trọn vẹn".into(), "Shift+Enter: gửi tiếng Việt".into()],
         };
-        let mut sub = format!("{game}{mark}   ·   VI: {}", view.source);
         match app.session.ai() {
-            Ai::Ready => sub.push_str("   ·   AI"),
-            Ai::Waiting => sub.push_str("   ·   đang hỏi AI…"),
-            Ai::Failed(why) if !why.is_empty() => sub.push_str(&format!("   ·   AI chưa trả lời: {why}")),
+            Ai::Waiting => parts.push("đang hỏi AI…".into()),
+            Ai::Failed(why) if !why.is_empty() => parts.push(format!("AI chưa trả lời: {why}")),
             _ => {}
         }
         if !view.unknown.is_empty() {
-            sub.push_str(&format!("   ·   chưa có trong từ điển: {}", view.unknown.join(", ")));
+            parts.push(format!("chưa có trong từ điển: {}", view.unknown.join(", ")));
         }
         if app.session.notice() {
-            sub.push_str("   ·   phím này không dùng khi đang gõ");
+            parts.push("phím này không dùng khi đang gõ".into());
         }
-        if app.session.blocked() {
-            sub.push_str("   ·   Enter chưa gửi: câu này chưa dịch trọn vẹn (Shift+Enter: gửi nguyên tiếng Việt)");
+        parts.push(format!("VI: {}", view.source));
+        if let Some(g) = app.session.game() {
+            parts.push(g.name.clone());
         }
-        sub.push_str(&format!("   ·   {}", hint(app.mode)));
-        Content {
-            phrase: status != Status::None && !view.text.is_empty(),
-            main: if view.text.is_empty() { "…".into() } else { view.text },
-            sub,
-        }
+        parts.push(format!("Esc: huỷ  ·  {}", app.mode.label()));
+        let badge = match status {
+            Status::Ai => Badge::Ai,
+            Status::Local => Badge::Local,
+            Status::None => Badge::None,
+        };
+        let status = parts.remove(0);
+        Content { main: if view.text.is_empty() { "…".into() } else { view.text }, status, sub: parts.join("   ·   "), badge }
     };
     preview::show(app.hwnd, app.target, content);
 }
@@ -342,7 +345,7 @@ fn set_mode(app: &mut App, mode: Mode) {
         preview::show(
             app.hwnd,
             anchor,
-            Content { main: format!("Cách xuất: {}", mode.label()), sub: "Ctrl+Shift+G để bắt đầu gõ".into(), phrase: false },
+            Content { main: format!("Cách xuất: {}", mode.label()), status: String::new(), sub: "Ctrl+Shift+G để bắt đầu gõ".into(), badge: Badge::Empty },
         );
         unsafe {
             SetTimer(Some(app.hwnd), TIMER_HIDE, 1500, None);

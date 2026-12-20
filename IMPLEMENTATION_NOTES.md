@@ -455,3 +455,12 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Thanh gõ nhanh v1 (Ctrl+Alt+T) không đổi: ở đó Shift+Enter vẫn là "dịch bằng AI".
 - Trang thử `poc-edge.html` giờ ghi `<S>` khi nhận Enter kèm Shift, để bắt lỗi trên.
 - Chạy thật trên Edge: 14/14 ca "fixes", gồm Shift+Enter, Shift nhả trễ 600 ms (trang nhận Enter thường) và Enter sau một lần bị từ chối; số lần nhấn và nhả Enter bằng nhau, không phím nào kẹt.
+
+## Gõ thẳng: khung xem trước có nhãn ✦ ● ○ (2026-12-20, bước 3)
+- `preview::Badge`: dấu màu trước câu lớn và màu thanh bên trái, theo token DESIGN.md: ✦ AI `#38BDF8`, ● dịch sẵn `#34D399`, ○ chưa trọn vẹn `#FBBF24`. Ở ○ câu lớn hiện màu phụ `#9CA3AF` để thấy rõ nó sẽ không được gửi.
+- Dòng nhỏ bị cắt ở mép phải, nên điều Enter sẽ làm đứng đầu và in đậm cùng màu nhãn: "Dịch sẵn · Enter: gửi", "Chưa dịch trọn vẹn · Shift+Enter: gửi tiếng Việt", sau Enter bị từ chối là "Enter chưa gửi: câu chưa dịch trọn vẹn". Sau đó mới tới chữ tiếng Việt, tên game, Esc và cách xuất chữ.
+- Hai lỗi chỉ thấy khi chụp khung thật:
+  - `DrawTextW` với chuỗi rỗng (nhãn trống lúc chưa gõ) làm tiến trình phụ chết trong hàm vẽ (mã 0xC000041D) ngay khi bắt đầu phiên. `draw` giờ bỏ qua chuỗi rỗng.
+  - Đo độ rộng bằng `DrawTextW(DT_CALCRECT)` trên khung rộng 0 cho số sai, hai đoạn chữ đè lên nhau. Đổi sang `GetTextExtentPoint32W`.
+- Đã chụp 3 trạng thái ●, ○ và Enter bị từ chối (chụp đúng cửa sổ khung xem trước bằng PrintWindow theo pid). Trạng thái ✦ cần app chạy kèm để có AI: chưa chụp.
+- Chạy lại 14/14 ca "fixes" trên Edge sau khi đổi khung, tiến trình phụ vẫn sống.
