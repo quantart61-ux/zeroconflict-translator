@@ -18,6 +18,7 @@ use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
+use zeroize::Zeroizing;
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -81,7 +82,7 @@ struct App {
     target: HWND,
     hwnd: HWND,
     /// Frozen sentence waiting for the Enter release.
-    pending: Option<String>,
+    pending: Option<Zeroizing<String>>,
     /// When the pending text was frozen (to bound the wait for Shift).
     pending_since: Option<Instant>,
     /// Link to the app for the AI tier; `None` when run alone (PoC).
@@ -291,7 +292,7 @@ fn start_session(app: &mut App) {
 fn begin_commit(app: &mut App, text: String) {
     hook::stop_capturing();
     preview::hide(app.hwnd);
-    app.pending = Some(text);
+    app.pending = Some(Zeroizing::new(text));
     app.pending_since = Some(Instant::now());
     if hook::pending_keyups() {
         unsafe {
@@ -334,7 +335,7 @@ fn send_pending(app: &mut App) {
     }
 }
 
-fn commit(app: &mut App, text: String) {
+fn commit(app: &mut App, text: Zeroizing<String>) {
     // Give the keyboard back first: nothing of ours sees the output.
     hook::uninstall();
     foreground::uninstall();
@@ -351,7 +352,7 @@ fn commit(app: &mut App, text: String) {
         log(&format!("session {id} not sent: focus_changed"));
         return;
     }
-    let outcome = output::send(app.mode, &text, app.target);
+    let outcome = output::send(app.mode, text.as_str(), app.target);
     app.session.finish_commit();
     log(&format!(
         "session {id} commit mode={:?} units={} ok={} detail={}",

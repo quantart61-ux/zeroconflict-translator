@@ -155,6 +155,10 @@ impl KeyState {
         self.enter_sends = sends;
     }
 
+    pub fn enter_sends(&self) -> bool {
+        self.enter_sends
+    }
+
     /// The session refused an Enter that stopped capturing: capture again.
     /// A key the game saw go down meanwhile is treated like a key held before
     /// the session (invariant 3): its repeat is held back, its release passes.

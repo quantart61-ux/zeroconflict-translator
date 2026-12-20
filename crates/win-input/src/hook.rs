@@ -61,7 +61,12 @@ pub fn install(notify: HWND, layout: HKL) -> bool {
     if is_installed() {
         return true;
     }
-    QUEUE.with(|q| q.borrow_mut().clear());
+    QUEUE.with(|q| {
+        let mut q = q.borrow_mut();
+        q.clear();
+        // Allocate now, so the callback never has to grow the queue.
+        q.reserve(QUEUE_MAX);
+    });
     OVERFLOW.store(false, Ordering::SeqCst);
     STATE.with(|s| *s.borrow_mut() = KeyState::begin(pressed));
     NOTIFY.store(notify.0 as isize, Ordering::SeqCst);
@@ -204,7 +209,23 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     let shift = mods.shift;
     let caps = unsafe { GetKeyState(i32::from(vk::CAPITAL)) } & 1 == 1;
     let scan = info.scanCode;
-    let outcome = STATE.with(|s| s.borrow_mut().on_key(key, up, mods, |altgr| layout_char(key, scan, shift, caps, altgr)));
+    // The app's "Enter will send" flag is up to date only when it has handled
+    // every queued key: this callback runs on the loop's own thread, so it
+    // never runs in the middle of that work. With keys still queued (fast
+    // typing) the flag may be stale, and a stale "sends" would let the keys
+    // after a refused Enter reach the game. Then treat Enter as "may not
+    // send": keep capturing, and the app calls `stop` if it does send.
+    let fresh = QUEUE.with(|q| q.borrow().is_empty());
+    let outcome = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let sends = s.enter_sends();
+        if !fresh {
+            s.set_enter_sends(false);
+        }
+        let out = s.on_key(key, up, mods, |altgr| layout_char(key, scan, shift, caps, altgr));
+        s.set_enter_sends(sends);
+        out
+    });
     if let Some(ev) = outcome.event {
         let queued = QUEUE.with(|q| enqueue(&mut q.borrow_mut(), ev));
         if !queued {

@@ -301,7 +301,7 @@ if ($Phase -eq "clipboard") {
       $clip = [Cb]::Read(); $raw = (Get-Text).Substring($before.Length)
       $sent = $raw.Contains([string][char]0x23CE)
       $okSend = if ($sent) { $raw.TrimEnd("`n").TrimEnd([char]0x23CE) -ceq "go jungle" } else { $true }
-      $results += [pscustomobject]@{ case = "b: user copy ${delay}ms after the helper wrote"; ok = ($changed -and $clip -ceq "user copy b" -and [Cb]::GetClipboardSequenceNumber() -eq $mine -and $okSend); detail = "box=[$raw] enter_sent=$sent clip=[$clip]" }
+      $results += [pscustomobject]@{ case = "b: user copy ${delay}ms after the helper wrote"; ok = ($changed -and $clip -ceq "user copy b" -and [Cb]::GetClipboardSequenceNumber() -eq $mine -and $okSend); detail = "box=[$($raw -replace "`r?`n",'\n')] enter_sent=$sent clip=[$clip] seq_same=$([Cb]::GetClipboardSequenceNumber() -eq $mine)" }
       if (-not $sent) { Tap 0x1B; Start-Sleep -Milliseconds 200 }
     }
     # (c) the helper is killed during the hold: record what is left.

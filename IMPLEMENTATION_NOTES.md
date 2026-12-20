@@ -515,3 +515,18 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - **Shift+Enter mà Shift giữ quá 2 giây (đã sửa).** Trước đây câu bị bỏ mà không báo gì, và hẹn giờ còn chạy. Giờ phiên kết thúc đúng cách và khung xem trước báo "Chưa gửi".
 - **Script DDNet có thể làm kẹt Ctrl/Shift (đã sửa).** Phím bổ trợ giờ luôn được nhả trong `finally`.
 - **Câu dài:** thêm câu mẫu `;max` (433 ký tự), một hàng câu tiếng Việt gõ 113 phím, và so SHA-256 trong `run.ps1 -Phase matrix`. Edge 24/24. DDNet cắt câu quá khoảng 255 byte (giới hạn của game).
+## Kiểm chéo lần 2: Gemini và GPT (2026-12-20)
+Cả hai chưa đọc được mã, chỉ nêu các kịch bản cần kiểm tra. Mình kiểm từng kịch bản trên mã thật:
+- **Sửa: Enter đoán sai khi gõ nhanh.** Cờ "Enter sẽ gửi" chỉ đúng khi app đã xử lý hết các phím đang chờ. Nếu còn phím chờ, hook coi như Enter có thể không gửi và tiếp tục giữ phím. Trước đây, khi gõ nhanh một phím làm câu thành chưa trọn vẹn rồi Enter rồi W, phím W có thể lọt vào ô chat của game. Giờ trường hợp xấu nhất chỉ là mất một lần nhấn phím sau Enter.
+- **Sửa: trả lại clipboard cũ.** Giờ số thứ tự được kiểm tra trong lúc app đang giữ clipboard, nên không thể đè lên bản copy người dùng vừa làm.
+- **Sửa: phím Ctrl.** Nếu Windows chỉ nhận một phần chuỗi Ctrl+V, app vẫn gửi phím nhả Ctrl và V.
+- **Sửa: xoá câu khỏi RAM.** Câu đang chờ gửi, nội dung khung xem trước, byte ghi vào clipboard và clipboard cũ của người dùng đều được xoá khỏi RAM (zeroize, cùng crate với ime-core). Các chuỗi tạm khi định dạng khung xem trước được giải phóng nhưng không xoá: đây là giới hạn đã biết.
+- **Đã thử và bỏ: kiểm tra chủ sở hữu clipboard.** Lấy cửa sổ của tiến trình phụ làm chủ clipboard thì app khác phải chờ tiến trình phụ mỗi khi copy (`WM_DESTROYCLIPBOARD`), và bài thử bị mất bản copy của người dùng.
+- **Rủi ro chấp nhận: đọc số thứ tự clipboard.** Số được đọc ngay sau khi ghi; Windows đổi số khi đóng clipboard nên không đọc sớm hơn được. Một lần ghi chen vào trong vài micro-giây đó sẽ không bị phát hiện.
+- **Không phải lỗi, đã kiểm trên mã:**
+  - Watchdog gỡ hook khi W đang bị giữ: game chỉ nhận thêm một phím nhả (bất biến 1).
+  - Gỡ hook hai lần: `HOOK.swap(0)` là thao tác nguyên tử.
+  - Ctrl+V gửi bằng một lần `SendInput`.
+  - Cặp surrogate không bị chia đôi (`utf16_chunks`).
+  - Hàng đợi hook được cấp phát sẵn 128 chỗ khi cài hook.
+  - Khi đang gửi thì hook đã gỡ, nên watchdog không thoát giữa chừng.

@@ -119,6 +119,7 @@ dependencies = [
  "ime-core",
  "window-identity",
  "windows",
+ "zeroize",
 ]
 
 [[package]]

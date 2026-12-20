@@ -83,6 +83,16 @@ pub struct Content {
     pub badge: Badge,
 }
 
+/// The preview holds the sentence: wipe every copy from RAM when it goes.
+impl Drop for Content {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.main.zeroize();
+        self.status.zeroize();
+        self.sub.zeroize();
+    }
+}
+
 thread_local! {
     static CONTENT: RefCell<Content> = RefCell::new(Content::default());
     /// Height of the main text block for the current content.
