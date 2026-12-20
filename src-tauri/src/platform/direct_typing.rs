@@ -61,9 +61,11 @@ fn start(app: &AppHandle) {
     }
     h.generation += 1;
     h.error = None;
+    let pipe = super::refine_link::pipe_name();
     let spawned = std::env::current_exe().and_then(|exe| {
         let mut cmd = Command::new(exe);
         cmd.args([win_input::HELPER_FLAG, win_input::PARENT_FLAG, &std::process::id().to_string()]);
+        cmd.args([win_input::PIPE_FLAG, &pipe]);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -74,6 +76,9 @@ fn start(app: &AppHandle) {
     });
     match spawned {
         Ok(child) => {
+            // AI tier: answer the helper's questions over its pipe.
+            let (link_app, pid) = (app.clone(), child.id());
+            std::thread::spawn(move || super::refine_link::serve(link_app, pipe, pid));
             h.child = Some(child);
             let generation = h.generation;
             let app = app.clone();

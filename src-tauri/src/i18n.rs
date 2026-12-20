@@ -25,9 +25,44 @@ pub fn t(lang: UiLang, key: &str) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
+/// Words for an error code (same keys as the UI's `errorMessage`, without the
+/// cases that format a time). Used where no webview shows the error, such as
+/// the direct-typing preview.
+pub fn error_text(lang: UiLang, code: &str, detail: Option<&str>) -> String {
+    if code == "provider_error"
+        && let Some(d) = detail
+    {
+        let key = format!("errors.provider.{d}");
+        let specific = t(lang, &key);
+        if specific != key {
+            return specific;
+        }
+    }
+    let key = format!("errors.{code}");
+    let text = t(lang, &key);
+    let text = if text == key { t(lang, "errors.unknown") } else { text };
+    let text = text.replace("{code}", &detail.unwrap_or("unknown").to_uppercase());
+    // A placeholder we cannot fill reads worse than a short sentence.
+    match text.split_once('{') {
+        Some((head, _)) => head.trim_end_matches([' ', '(', ':', '·']).to_string(),
+        None => text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn error_text_reads_like_the_ui() {
+        assert_eq!(error_text(UiLang::En, "no_such_code", None), t(UiLang::En, "errors.unknown"));
+        let p = error_text(UiLang::Vi, "provider_error", Some("x9"));
+        assert!(p.contains("X9") && !p.contains('{'), "{p}");
+        for code in ["timeout", "network_error", "missing_api_key", "rate_limited", "quota_exhausted", "sensitive_blocked"] {
+            let s = error_text(UiLang::Vi, code, None);
+            assert!(!s.is_empty() && !s.contains('{') && s != t(UiLang::Vi, "errors.unknown"), "{code}: {s}");
+        }
+    }
 
     fn keys(v: &Value, prefix: &str, out: &mut Vec<String>) {
         if let Value::Object(m) = v {

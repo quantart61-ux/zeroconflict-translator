@@ -114,7 +114,10 @@
     "replyPlaceholder": "Gõ câu trả lời… · Enter để dịch và chép",
     "fastReady": "Enter gửi ngay, không cần mạng · Shift+Enter dịch bằng AI",
     "fastUnknown": "Chưa có trong từ điển: {words} · Enter dịch bằng AI",
-    "copiedOffline": "Đã copy · dịch offline"
+    "copiedOffline": "Đã copy · dịch offline",
+    "aiPending": "Đang hỏi AI…",
+    "aiReady": "AI · Enter gửi câu này",
+    "aiFailed": "AI chưa trả lời: {reason} · Enter thử lại"
   },
   "settings": {
     "title": "Cài đặt",
@@ -170,6 +173,8 @@
       "replyFollowsHint": "Vừa đọc tin tiếng Hàn thì câu bạn gõ tiếp theo tự dịch sang tiếng Hàn.",
       "fastTranslate": "Dịch nhanh khi đang gõ (Việt → Anh)",
       "fastTranslateHint": "Câu tiếng Anh hiện ngay theo từng phím, từ từ điển chat game có sẵn trong máy. Nếu hiểu hết mọi từ thì Enter gửi luôn, không tốn lượt API và không cần mạng. Shift+Enter để dịch bằng AI.",
+      "aiRefine": "Hỏi AI khi có từ lạ",
+      "aiRefineHint": "Khi câu dịch nhanh còn từ chưa có trong từ điển, app hỏi AI ngay lúc bạn ngừng gõ (0,4 giây), để Enter gửi luôn câu AI mà không phải đợi. Dùng kết nối API của bạn, cả khi gõ thẳng vào game.",
       "backTranslate": "Dịch ngược để kiểm tra",
       "backTranslateHint": "Sau khi chép câu đã dịch, popup hiện thêm nghĩa của câu đó bằng ngôn ngữ của bạn, để chắc chắn trước khi gửi. Tốn thêm 1 lượt mỗi câu."
     },

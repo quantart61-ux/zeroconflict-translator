@@ -9,7 +9,10 @@ use crate::hook::{self, WM_HOOK_DRAINED, WM_HOOK_EVENT};
 use crate::keylogic::HookEvent;
 use crate::output::{self, Mode};
 use crate::preview::{self, Content};
-use ime_core::session::{Effect, Session, State};
+use crate::refine::{self, WM_REFINED};
+use ime_core::session::{Ai, Effect, Session, State};
+use ime_core::wire::Request;
+use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
 use std::cell::RefCell;
 use std::time::Instant;
@@ -37,14 +40,19 @@ const TIMER_DRAIN: usize = 3;
 /// Longest wait for the Enter key to be released before sending anyway.
 const DRAIN_MS: u32 = 300;
 const TIMER_PARENT: usize = 4;
+const TIMER_REFINE: usize = 5;
+/// Pause after the last key before asking the AI (design D4).
+const REFINE_MS: u32 = 400;
 
 /// How the helper was started.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Options {
     /// Quit when this process exits (the app that started the helper).
     pub parent: Option<u32>,
     /// Print the console log.
     pub verbose: bool,
+    /// Local pipe the app reads for the AI tier (only when started by the app).
+    pub pipe: Option<String>,
 }
 
 /// Process exit codes, so the app can tell the user why the helper stopped.
@@ -63,6 +71,8 @@ struct App {
     hwnd: HWND,
     /// Frozen sentence waiting for the Enter release.
     pending: Option<String>,
+    /// Link to the app for the AI tier; `None` when run alone (PoC).
+    refine: Option<Sender<Request>>,
 }
 
 thread_local! {
@@ -97,6 +107,12 @@ fn render(app: &App) {
     } else {
         let view = app.session.view();
         let mut sub = format!("{game}VI: {}", view.source);
+        match app.session.ai() {
+            Ai::Ready => sub.push_str("   ·   AI"),
+            Ai::Waiting => sub.push_str("   ·   đang hỏi AI…"),
+            Ai::Failed(why) if !why.is_empty() => sub.push_str(&format!("   ·   AI chưa trả lời: {why}")),
+            _ => {}
+        }
         if !view.unknown.is_empty() {
             sub.push_str(&format!("   ·   chưa có trong từ điển: {}", view.unknown.join(", ")));
         }
@@ -113,6 +129,43 @@ fn render(app: &App) {
     preview::show(app.hwnd, app.target, content);
 }
 
+/// After every key: (re)start the pause timer for the AI tier.
+fn schedule_refine(app: &App) {
+    if app.refine.is_some() && app.session.state() == State::Composing {
+        unsafe {
+            SetTimer(Some(app.hwnd), TIMER_REFINE, REFINE_MS, None);
+        }
+    }
+}
+
+/// The player paused: ask the app's AI about the sentence, if the word list
+/// misses a word. Enter never waits for this.
+fn ask_refine(app: &mut App) {
+    unsafe {
+        let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
+    }
+    let (Some(tx), Some((rev, text))) = (app.refine.as_ref(), app.session.refine_request()) else { return };
+    if tx.send(Request { session: app.session.id(), rev, text }).is_ok() {
+        app.session.refine_sent(rev);
+        render(app);
+    }
+}
+
+fn on_refined(app: &mut App, reply: ime_core::wire::Reply) {
+    if reply.session != app.session.id() {
+        return;
+    }
+    let result = match (reply.text, reply.error) {
+        (Some(text), _) => Some(Ok(text)),
+        (None, Some(why)) => Some(Err(why)),
+        (None, None) => None,
+    };
+    if app.session.refine_done(reply.rev, result) {
+        log(&format!("session {} AI answer for revision {}", reply.session, reply.rev));
+        render(app);
+    }
+}
+
 /// Stop everything that captures input, then forget the session.
 fn end_session(app: &mut App, reason: &str) {
     let was_hooked = hook::is_installed();
@@ -121,6 +174,7 @@ fn end_session(app: &mut App, reason: &str) {
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
+        let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
     }
     app.pending = None;
     let was_active = app.session.cancel();
@@ -202,6 +256,7 @@ fn commit(app: &mut App, text: String) {
     foreground::uninstall();
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
+        let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
     }
     preview::hide(app.hwnd);
     let id = app.session.id();
@@ -226,7 +281,10 @@ fn on_hook_events(app: &mut App) {
             HookEvent::SystemKey => return end_session(app, "system_key"),
             HookEvent::Key(k) => match app.session.on_key(k, Instant::now()) {
                 Effect::None => {}
-                Effect::Render => render(app),
+                Effect::Render => {
+                    render(app);
+                    schedule_refine(app);
+                }
                 Effect::Cancel => return end_session(app, "escape_or_empty"),
                 Effect::Commit(text) => return begin_commit(app, text),
             },
@@ -266,6 +324,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             with_app(send_pending);
             LRESULT(0)
         }
+        WM_REFINED => {
+            // SAFETY: WM_REFINED is only posted by `refine`, with a boxed Reply.
+            let reply = unsafe { refine::take(lparam) };
+            with_app(|app| on_refined(app, reply));
+            LRESULT(0)
+        }
         WM_FOREGROUND => {
             let fg = HWND(lparam.0 as *mut _);
             with_app(|app| {
@@ -286,6 +350,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             }
             with_app(|app| match wparam.0 {
                 TIMER_DRAIN => send_pending(app),
+                TIMER_REFINE => ask_refine(app),
                 TIMER_IDLE if app.session.idle_expired(Instant::now()) => end_session(app, "idle"),
                 TIMER_IDLE if !hook::is_installed() && app.session.state() == State::Composing => {
                     end_session(app, "hook_lost")
@@ -407,8 +472,13 @@ pub fn run(opts: Options) -> i32 {
         ime_core::lexicon::warm();
         ime_core::games::warm();
         APP.with(|a| {
-            *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None })
+            *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, refine: None })
         });
+        // AI tier: only when the app started us and gave a pipe name.
+        if let (Some(name), Some(pid)) = (opts.pipe.clone(), opts.parent) {
+            let tx = refine::start(name, pid, hwnd);
+            with_app(|app| app.refine = Some(tx));
+        }
 
         // Ctrl+Shift, not Ctrl+Alt: Ctrl+Alt is AltGr on German, Polish... layouts.
         let mods = MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT;

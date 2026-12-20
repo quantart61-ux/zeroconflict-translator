@@ -96,6 +96,24 @@ async fn cached_translate(
     Ok((resp.translated_text.clone(), detected))
 }
 
+/// AI sentence for text the user is still typing (bar or direct typing), once
+/// they pause. Same preparation and RAM cache as `submit`, so pressing Enter on
+/// the same text afterwards costs nothing. Nothing is copied or kept in history.
+/// `native` is the language typed (direct typing is always Vietnamese).
+pub async fn refine(app: &AppHandle, text: &str, native: Lang, target: Lang) -> Result<String, OutboundError> {
+    let s = app.state::<AppState>().settings_snapshot();
+    if !s.ai_refine {
+        return Err(OutboundError::new("refine_off"));
+    }
+    let prepared = prepare_outbound(text, native, target).map_err(|e| match e {
+        SkipReason::Empty | SkipReason::TooShort => OutboundError::new("empty"),
+        SkipReason::TooLong => OutboundError::new("text_too_long"),
+        SkipReason::Sensitive(_) => OutboundError::new("sensitive_blocked"),
+        _ => OutboundError::new("unknown"),
+    })?;
+    Ok(cached_translate(app, &prepared.text, prepared.route.source, target).await?.0)
+}
+
 /// `text` is borrowed: the caller owns (and wipes) the only copy of the raw input.
 /// `pasted`: the text arrived by paste (helps tell a pasted English message from
 /// the user typing). The bar closing (Esc, click-away) bumps `outbound_seq`, so a

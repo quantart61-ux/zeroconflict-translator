@@ -392,3 +392,17 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - **Thử thật:** trên bản cài, trong skribbl.io, hồ sơ được nhận qua tiêu đề và gõ ra "guess", "hint", "nice drawing". Ngoài hồ sơ vẫn ra "help me" như cũ.
   - Lần chạy đầu ngay sau khi cài, script thử dừng sớm mà không in gì. Chạy lại thì qua. Mình chưa tìm ra nguyên nhân.
   - Chưa thử trong các game có anti-cheat cấp nhân.
+
+## Step 5: AI tier (2026-12-20)
+- **When:** only when the fast tier has unknown words, 400 ms after the last key (design D4). Sentences the word list fully covers never call the API.
+- **Revisions:** every request carries the session revision; an answer for an older revision is dropped (`Session::refine_done`). Enter sends the sentence shown and never waits.
+- **Bar:** `quick_input_refine` → `outbound::refine` → `cached_translate`. Same filters (`prepare_outbound`), RAM cache, failover and 5 s timeout as Enter, so Enter on the same text is a cache hit.
+- **Helper link (rule 7 amended):** the helper still has no key and no network.
+  - The app picks a pipe name (`\\.\pipe\ZeroConflictTranslator-<pid>-<random>`) and passes it with `--pipe`.
+  - The helper creates the pipe: one instance, `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS`. It accepts only the parent pid (`GetNamedPipeClientProcessId`).
+  - The app connects and accepts only its child's pid (`GetNamedPipeServerProcessId`).
+  - JSON lines (`ime_core::wire`), capped at 4 KiB. The pipe runs on its own thread; answers reach the message loop by `PostMessage` (`WM_REFINED`, boxed reply).
+  - Only the newest pending question is sent. If the link breaks, the preview says "không kết nối được với app".
+- **Errors:** `i18n::error_text` turns an error code into the same words the UI shows, for the helper preview.
+- **Setting:** `ai_refine` (default on). Off: the bar shows only the fast line, and the helper is told nothing (`refine_off` → empty reply).
+- **No new dependencies.** windows crate features added: `Win32_System_Pipes`, `Win32_System_IO` (win-input), `Win32_System_Pipes` (app).

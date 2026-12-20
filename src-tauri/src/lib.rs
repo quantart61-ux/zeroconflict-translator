@@ -117,6 +117,7 @@ pub fn run() {
             commands::quick_input_state,
             commands::quick_input_submit,
             commands::quick_input_fast,
+            commands::quick_input_refine,
             commands::quick_input_finish,
             commands::quick_input_cancel,
             commands::quick_input_recall,

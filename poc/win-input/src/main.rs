@@ -3,7 +3,7 @@
 
 #[cfg(windows)]
 fn main() {
-    std::process::exit(win_input::run(win_input::Options { parent: None, verbose: true }));
+    std::process::exit(win_input::run(win_input::Options { parent: None, verbose: true, pipe: None }));
 }
 
 #[cfg(not(windows))]

@@ -116,6 +116,7 @@ name = "win-input"
 version = "0.1.0"
 dependencies = [
  "ime-core",
+ "window-identity",
  "windows",
 ]
 
@@ -124,6 +125,13 @@ name = "win-input-poc"
 version = "0.0.1"
 dependencies = [
  "win-input",
+]
+
+[[package]]
+name = "window-identity"
+version = "0.1.0"
+dependencies = [
+ "windows",
 ]
 
 [[package]]

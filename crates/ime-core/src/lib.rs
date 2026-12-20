@@ -8,6 +8,7 @@
 //! - `games`: per-game word lists layered over the lexicon, found by exe name or title.
 //! - `grammar`: light word-order and word-form rules on the matched words.
 //! - `session`: the typing session state machine (Off -> Composing -> Committing).
+//! - `wire`: helper <-> app messages for the AI tier (JSON lines).
 //! - `samples`: fixed sentences for output-path tests (`;vi`, `;ko`...).
 
 pub mod games;
@@ -17,3 +18,4 @@ pub mod samples;
 pub mod session;
 pub mod telex;
 pub mod translate;
+pub mod wire;

@@ -12,6 +12,11 @@ import { useImeGuard } from "./useImeGuard";
 const MAX_CHARS = 500;
 const COUNTER_FROM = 420;
 const SUCCESS_MS = 900;
+/** Pause after the last key before asking the AI (design D4). */
+const REFINE_DELAY_MS = 400;
+
+/** The AI line under the bar: asked, answered, or failed (with the reason). */
+type AiLine = { state: "pending" } | { state: "ready"; text: string } | { state: "error"; reason: string };
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -34,6 +39,9 @@ export function QuickInputApp() {
   /** Instant offline translation of what is typed (fast tier), if available. */
   const [fast, setFast] = useState<FastView | null>(null);
   const fastReqRef = useRef(0);
+  /** AI sentence for the current text, asked once the user pauses. */
+  const [ai, setAi] = useState<AiLine | null>(null);
+  const aiReqRef = useRef(0);
   /** The last send went out from the offline word list. */
   const [offline, setOffline] = useState(false);
   /** The current text came in by paste: it may be someone else's message to read. */
@@ -60,6 +68,8 @@ export function QuickInputApp() {
     setMessage("");
     setReading(null);
     setFast(null);
+    aiReqRef.current += 1;
+    setAi(null);
     setOffline(false);
   };
 
@@ -106,6 +116,30 @@ export function QuickInputApp() {
       })
       .catch(() => undefined);
   }, [value, info.targetLang]);
+
+  // AI tier: when the instant translation has unknown words, ask the AI once the
+  // user pauses. Every key press cancels the wait and drops an older answer.
+  useEffect(() => {
+    const id = ++aiReqRef.current;
+    setAi(null);
+    const text = valueRef.current.trim();
+    if (!fast || fast.complete || !text || pastedRef.current) return;
+    const timer = window.setTimeout(() => {
+      setAi({ state: "pending" });
+      ipc
+        .quickInputRefine(text, info.targetLang)
+        .then((r) => {
+          if (id === aiReqRef.current) setAi({ state: "ready", text: r });
+        })
+        .catch((e) => {
+          if (id !== aiReqRef.current) return;
+          const err = asCmdError(e);
+          // Turned off in Settings: say nothing, the hint already says Enter uses AI.
+          setAi(err.code === "refine_off" ? null : { state: "error", reason: errorMessage(t, err.code, err.detail) });
+        });
+    }, REFINE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [fast, info.targetLang, t]);
 
   const cycleTarget = () => {
     const cycle = info.cycle.length > 0 ? info.cycle : DEFAULT_STATE.cycle;
@@ -238,11 +272,19 @@ export function QuickInputApp() {
         </div>
       )}
       {fast && (status === "idle" || status === "loading") && (
-        <div className={`qi-footer qi-footer--fast${fast.complete ? " qi-footer--fast-ready" : ""}`} role="status">
-          <span className="qi-fast-text">{fast.text || "…"}</span>
+        <div className={`qi-footer qi-footer--fast${fast.complete || ai?.state === "ready" ? " qi-footer--fast-ready" : ""}`} role="status">
+          <span className="qi-fast-text">{ai?.state === "ready" ? ai.text : fast.text || "…"}</span>
           <span className="qi-fast-hint">
             {fast.game ? `${fast.game} · ` : ""}
-            {fast.complete ? t("quickInput.fastReady") : t("quickInput.fastUnknown", { words: fast.unknown.join(", ") })}
+            {ai?.state === "ready"
+              ? t("quickInput.aiReady")
+              : ai?.state === "pending"
+                ? t("quickInput.aiPending")
+                : ai?.state === "error"
+                  ? t("quickInput.aiFailed", { reason: ai.reason })
+                  : fast.complete
+                    ? t("quickInput.fastReady")
+                    : t("quickInput.fastUnknown", { words: fast.unknown.join(", ") })}
           </span>
         </div>
       )}

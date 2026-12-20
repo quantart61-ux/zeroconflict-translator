@@ -9,6 +9,7 @@
     "allow-quick-input-state",
     "allow-quick-input-submit",
     "allow-quick-input-fast",
+    "allow-quick-input-refine",
     "allow-quick-input-finish",
     "allow-quick-input-cancel",
     "allow-quick-input-recall",

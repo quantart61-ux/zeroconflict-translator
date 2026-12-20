@@ -6,6 +6,7 @@ use crate::core::hotkey::{Hotkey, HotkeyError, HotkeyWarning};
 use crate::core::lang::Lang;
 use crate::core::fast_tier::{self, FastView};
 use crate::core::health::HealthStatus;
+use crate::core::router::target_cycle;
 use crate::platform::direct_typing::{self, DirectTypingStatus};
 use crate::core::settings::{Connection, ProviderKind, Settings};
 use crate::hotkeys::{self, HotkeyReport};
@@ -135,6 +136,23 @@ pub async fn quick_input_submit(
     let result = outbound::submit(&app, &text, target, pasted, force_ai).await;
     text.zeroize();
     result
+}
+
+/// AI sentence for what is typed so far, after a pause (see `outbound::refine`).
+/// The bar only shows it; Enter still goes through `quick_input_submit`, which
+/// finds the same sentence in the RAM cache.
+#[tauri::command]
+pub async fn quick_input_refine(app: AppHandle, window: WebviewWindow, text: String, target: Lang) -> CmdResult<String> {
+    ensure(&window, QUICK_INPUT)?;
+    let text = Zeroizing::new(text);
+    if text.chars().count() > 2000 {
+        return Err(OutboundError::new("text_too_long"));
+    }
+    let s = app.state::<AppState>().settings_snapshot();
+    if !target_cycle(&s.enabled_target_langs, s.native_lang).contains(&target) {
+        return Err(OutboundError::new("invalid_target"));
+    }
+    outbound::refine(&app, &text, s.native_lang, target).await
 }
 
 /// Instant offline translation of what is typed so far (no network, no state).

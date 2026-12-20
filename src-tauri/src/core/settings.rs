@@ -228,6 +228,10 @@ pub struct Settings {
     /// Show an instant offline translation while typing in the bar (Vietnamese
     /// -> English), and send it without an API call when every word is known.
     pub fast_translate: bool,
+    /// When the instant translation has words it does not know, ask the AI
+    /// once the user stops typing (400 ms), so Enter can send the AI sentence
+    /// at once. Uses the user's own API connection.
+    pub ai_refine: bool,
     /// Type straight into the game's chat box (Ctrl+Shift+G). Runs a helper
     /// process with a keyboard hook while a sentence is typed. OFF by default.
     pub direct_typing: bool,
@@ -265,6 +269,7 @@ impl Default for Settings {
             back_translate: true,
             reply_follows_sender: true,
             fast_translate: true,
+            ai_refine: true,
             direct_typing: false,
             connections: vec![Connection::default()],
             disclaimer_accepted: false,

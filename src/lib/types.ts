@@ -71,6 +71,7 @@ export interface Settings {
   /** Reply in the language of the last message read. */
   reply_follows_sender: boolean;
   fast_translate: boolean;
+  ai_refine: boolean;
   direct_typing: boolean;
   connections: Connection[];
   disclaimer_accepted: boolean;

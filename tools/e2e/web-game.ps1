@@ -1,5 +1,6 @@
 # -List: sentences separated by "|" (powershell -File passes one string).
-param([string]$List = "ddi rwngf ddi|caanr thaanj, ddichj owr buij|cuwus tooi")
+# -WaitMs: pause before Enter, e.g. 4000 to let the AI tier answer.
+param([string]$List = "ddi rwngf ddi|caanr thaanj, ddichj owr buij|cuwus tooi", [int]$WaitMs = 200)
 $Sentences = $List -split '\|'
 # Real-input test in skribbl.io: real mouse click into the chat box, then the
 # direct-typing helper (Ctrl+Shift+G, Telex, Enter). Reads the box and chat via CDP.
@@ -54,7 +55,7 @@ foreach ($s in $Sentences) {
   if ([S]::Front() -notlike '*skribbl*') { throw "game not in front: $([S]::Front())" }
   [S]::Key(0x11,$false); [S]::Key(0x10,$false); Tap 0x47; [S]::Key(0x10,$true); [S]::Key(0x11,$true); Start-Sleep -Milliseconds 250
   foreach ($c in $s.ToCharArray()) { Tap (VkOf $c) }
-  Start-Sleep -Milliseconds 200
+  Start-Sleep -Milliseconds $WaitMs
   "typed [$s] before Enter: " + (Cdp-Eval $state)
   Tap 0x0D; Start-Sleep -Milliseconds 900
 }

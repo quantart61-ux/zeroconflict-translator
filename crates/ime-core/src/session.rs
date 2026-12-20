@@ -48,6 +48,26 @@ pub enum Effect {
     Cancel,
 }
 
+/// The AI tier for the sentence as it is now (see `Session::ai`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ai {
+    /// Not asked (every word known, AI off, or the user is still typing).
+    None,
+    /// Asked; the answer has not come back yet.
+    Waiting,
+    /// The preview shows the AI sentence; Enter sends it.
+    Ready,
+    /// No answer, with the reason for the player.
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AiSlot {
+    Waiting,
+    Ready(String),
+    Failed(String),
+}
+
 #[derive(Debug)]
 pub struct Session {
     state: State,
@@ -59,6 +79,9 @@ pub struct Session {
     notice: bool,
     /// The game profile of the window the session types into.
     game: Option<&'static Game>,
+    /// AI tier state and the revision it belongs to. Any key press makes it
+    /// stale, so a late answer can never replace newer typing.
+    ai: Option<(u64, AiSlot)>,
 }
 
 impl Default for Session {
@@ -69,7 +92,7 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None }
+        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None, ai: None }
     }
 
     pub fn state(&self) -> State {
@@ -104,6 +127,7 @@ impl Session {
             return false;
         }
         self.game = game;
+        self.ai = None;
         self.state = State::Composing;
         self.id += 1;
         self.revision = 0;
@@ -129,8 +153,62 @@ impl Session {
                 text: samples::lookup(key).unwrap_or(key).to_owned(),
                 unknown: Vec::new(),
             },
-            None => translate::translate_for(&self.buffer, self.game),
+            None => {
+                let fast = translate::translate_for(&self.buffer, self.game);
+                match self.slot() {
+                    Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new() },
+                    _ => fast,
+                }
+            }
         }
+    }
+
+    fn slot(&self) -> Option<&AiSlot> {
+        self.ai.as_ref().filter(|(rev, _)| *rev == self.revision).map(|(_, slot)| slot)
+    }
+
+    /// The AI tier for the sentence as it is now.
+    pub fn ai(&self) -> Ai {
+        match self.slot() {
+            None => Ai::None,
+            Some(AiSlot::Waiting) => Ai::Waiting,
+            Some(AiSlot::Ready(_)) => Ai::Ready,
+            Some(AiSlot::Failed(why)) => Ai::Failed(why.clone()),
+        }
+    }
+
+    /// What to ask the AI about, once the user pauses: `(revision, Vietnamese
+    /// sentence)`. Only while composing, only when the word list misses a
+    /// word, and only once per revision.
+    pub fn refine_request(&self) -> Option<(u64, String)> {
+        if self.state != State::Composing || self.buffer.starts_with(';') || self.slot().is_some() {
+            return None;
+        }
+        let fast = translate::translate_for(&self.buffer, self.game);
+        (!fast.unknown.is_empty() && !fast.source.trim().is_empty()).then_some((self.revision, fast.source))
+    }
+
+    /// The request for `rev` went out.
+    pub fn refine_sent(&mut self, rev: u64) {
+        if rev == self.revision && self.state == State::Composing {
+            self.ai = Some((rev, AiSlot::Waiting));
+        }
+    }
+
+    /// The answer for `rev`: the AI sentence, or why there is none. `None`
+    /// clears the line (AI turned off). Returns true when the preview must be
+    /// redrawn; an answer for an older revision is dropped.
+    pub fn refine_done(&mut self, rev: u64, result: Option<Result<String, String>>) -> bool {
+        if rev != self.revision || self.state != State::Composing {
+            return false;
+        }
+        self.ai = match result {
+            Some(Ok(text)) if !text.trim().is_empty() => Some((rev, AiSlot::Ready(text))),
+            Some(Ok(_)) => Some((rev, AiSlot::Failed(String::new()))),
+            Some(Err(why)) => Some((rev, AiSlot::Failed(why))),
+            None => None,
+        };
+        true
     }
 
     /// The sentence Enter would send.
@@ -224,6 +302,7 @@ impl Session {
 
     fn end(&mut self) {
         self.state = State::Off;
+        self.ai = None;
         self.buffer.clear();
         self.last_key = None;
     }
@@ -318,6 +397,57 @@ mod tests {
         s.finish_commit();
         s.start(now);
         assert!(s.game().is_none(), "the next session starts without it");
+    }
+
+    #[test]
+    fn ai_answer_replaces_the_preview_only_for_the_same_revision() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi xyzw", now);
+        let (rev, text) = s.refine_request().expect("unknown word: ask the AI");
+        assert_eq!(text, "đi xyzw", "the Vietnamese sentence goes to the AI, not raw keys");
+        s.refine_sent(rev);
+        assert_eq!(s.ai(), Ai::Waiting);
+        assert!(s.refine_request().is_none(), "asked once per revision");
+        assert!(s.refine_done(rev, Some(Ok("go xyzw now".into()))));
+        assert_eq!(s.ai(), Ai::Ready);
+        assert_eq!(s.view().text, "go xyzw now");
+        assert!(s.view().unknown.is_empty());
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("go xyzw now".into()), "Enter sends what is shown");
+    }
+
+    #[test]
+    fn late_ai_answers_are_dropped() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi xyzw", now);
+        let (rev, _) = s.refine_request().unwrap();
+        s.refine_sent(rev);
+        typed(&mut s, "a", now);
+        assert_eq!(s.ai(), Ai::None, "a key press makes the wait stale");
+        assert!(!s.refine_done(rev, Some(Ok("old".into()))));
+        assert_eq!(s.view().text, "go xyzwa");
+        s.cancel();
+        assert!(!s.refine_done(s.revision(), Some(Ok("x".into()))), "nothing after the session ends");
+    }
+
+    #[test]
+    fn no_ai_when_every_word_is_known_and_failures_keep_the_fast_sentence() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi rwngf", now);
+        assert!(s.refine_request().is_none());
+        typed(&mut s, " xyzw", now);
+        let (rev, _) = s.refine_request().unwrap();
+        s.refine_sent(rev);
+        s.refine_done(rev, Some(Err("timeout".into())));
+        assert_eq!(s.ai(), Ai::Failed("timeout".into()));
+        assert_eq!(s.view().text, "go jungle xyzw");
+        s.refine_done(rev, None);
+        assert_eq!(s.ai(), Ai::None, "AI turned off: nothing shown");
     }
 
     #[test]

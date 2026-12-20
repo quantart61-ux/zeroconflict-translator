@@ -25,6 +25,8 @@ export const ipc = {
     invoke<SubmitResult>("quick_input_submit", { text, target, pasted, forceAi }),
   /** Instant offline translation of the text so far; null when not available. */
   quickInputFast: (text: string, target: Lang) => invoke<FastView | null>("quick_input_fast", { text, target }),
+  /** AI sentence for the text so far (after a pause); Enter finds it in the RAM cache. */
+  quickInputRefine: (text: string, target: Lang) => invoke<string>("quick_input_refine", { text, target }),
   /** `session` from the open payload: a late call from an older session is ignored. */
   quickInputFinish: (session: number) => invoke<void>("quick_input_finish", { session }),
   quickInputCancel: (session: number, draft: string) => invoke<void>("quick_input_cancel", { session, draft }),

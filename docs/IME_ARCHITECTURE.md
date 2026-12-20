@@ -145,14 +145,14 @@ Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi nhữn
 | 2. Gắn vào app | Xong (2026-12-20). Chi tiết bên dưới. |
 | 3. Từ điển nền + mẫu câu (D6) | Xong (2026-12-20). Chọn nghĩa (D7) dời lại, xem bên dưới. |
 | 4. Hồ sơ theo game | Xong (2026-12-20). Chi tiết bên dưới. |
-| 5. Tầng AI làm mượt câu | Chưa làm |
+| 5. Tầng AI làm mượt câu | Xong (2026-12-20). Chi tiết bên dưới. |
 
 Bước 2 gồm:
 - **Thanh gõ nhanh:** dịch offline theo từng phím. Enter gửi câu đang hiện khi hiểu hết mọi từ; Shift+Enter dùng AI.
 - **Gõ thẳng vào game:** bật trong Cài đặt, tắt sẵn. Chính file exe của app chạy lại với `--direct-typing` làm tiến trình phụ, nên chỉ có một exe để ký số.
 - **Báo lý do khi dừng:** tiến trình phụ trả mã thoát; app hiện toast giải thích và ghi lỗi trong Cài đặt.
 
-Đổi so với D9: không nối tiến trình phụ với app bằng named pipe. Hiện chưa cần, vì tiến trình phụ tự đủ cho tầng nhanh. Named pipe sẽ thêm ở bước 5 (tầng AI).
+Đổi so với D9: không nối tiến trình phụ với app bằng named pipe. Hiện chưa cần, vì tiến trình phụ tự đủ cho tầng nhanh. Named pipe đã thêm ở bước 5 (tầng AI).
 
 Bước 3 gồm:
 - **Từ điển:** 421 mục (trước là 316), mỗi mục có thể gắn loại từ: đại từ, người, vật, động từ, tính từ, trạng thái, không, chưa, đang, của, với/cho, đâu, từ hỏi.
@@ -178,6 +178,19 @@ Bước 4 gồm:
 - **Nơi dùng:**
   - Tiến trình phụ nhận diện lúc bắt đầu phiên gõ, và hiện tên game trên khung xem trước.
   - Thanh gõ Ctrl+Alt+T nhận diện từ cửa sổ đứng sau thanh lúc mở, và hiện tên game cạnh câu dịch nhanh.
+
+Bước 5 gồm:
+- **Khi nào hỏi AI:** chỉ khi câu dịch nhanh còn từ chưa có trong từ điển. Câu hiểu hết thì không gọi API, không tốn lượt. Hỏi sau 400 ms kể từ phím cuối; mỗi phím mới huỷ lần chờ.
+- **Số revision:** mỗi lần hỏi gắn số revision của câu. Câu trả lời chỉ thay câu đang hiện khi số này còn khớp, nên câu AI trả muộn không bao giờ đè lên chữ gõ sau.
+- **Enter không đợi AI:** Enter gửi đúng câu đang hiện. AI đã trả lời thì đó là câu AI; chưa trả lời thì là câu dịch nhanh.
+- **Thanh gõ nhanh:** lệnh `quick_input_refine`, dùng chung bộ lọc, bộ nhớ đệm RAM, timeout 5 s và chuyển kết nối với Enter. Vì vậy Enter trên cùng câu lấy lại từ bộ nhớ đệm, không gọi API lần hai.
+- **Gõ thẳng vào game:** tiến trình phụ không cầm key, không gọi mạng.
+  - Nó gửi câu tiếng Việt qua named pipe do app đặt tên, và app gọi AI.
+  - Pipe: một instance, `FILE_FLAG_FIRST_PIPE_INSTANCE`, chặn máy khác.
+  - Hai đầu kiểm tra nhau bằng process id: tiến trình phụ chỉ nhận app đã khởi chạy nó; app chỉ nhận đúng tiến trình phụ của mình.
+  - Hook bàn phím không đụng tới pipe: pipe chạy trên luồng riêng, câu trả lời về vòng lặp thông điệp bằng `PostMessage`.
+- **Báo lý do:** AI lỗi (hết lượt, timeout, sai key…) thì khung xem trước và thanh gõ ghi rõ lý do, câu dịch nhanh vẫn giữ để Enter gửi được.
+- **Tắt được:** "Hỏi AI khi có từ lạ" trong Cài đặt → Ngôn ngữ (bật sẵn). Tắt thì chỉ còn tầng nhanh; Shift+Enter ở thanh gõ vẫn dịch bằng AI.
 - **Chưa làm:**
   - Gửi tên game nhận được làm ngữ cảnh cho AI: cần đưa tên game vào khoá cache.
   - Từ điển riêng của người chơi (D5).

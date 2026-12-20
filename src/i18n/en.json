@@ -114,7 +114,10 @@
     "replyPlaceholder": "Type your reply… · Enter to translate and copy",
     "fastReady": "Enter sends now, offline · Shift+Enter translates with AI",
     "fastUnknown": "Not in the word list: {words} · Enter translates with AI",
-    "copiedOffline": "Copied · offline"
+    "copiedOffline": "Copied · offline",
+    "aiPending": "Asking the AI…",
+    "aiReady": "AI · Enter sends this",
+    "aiFailed": "No AI answer: {reason} · Enter tries again"
   },
   "settings": {
     "title": "Settings",
@@ -170,6 +173,8 @@
       "replyFollowsHint": "After reading a Korean message, your next message is translated into Korean.",
       "fastTranslate": "Translate while typing (Vietnamese → English)",
       "fastTranslateHint": "The English sentence appears as you type, from a game-chat word list stored on your computer. If every word is known, Enter sends it at once with no API call and no network. Shift+Enter translates with AI.",
+      "aiRefine": "Ask the AI about unknown words",
+      "aiRefineHint": "When the instant translation has words the word list does not know, the app asks the AI as soon as you stop typing (0.4 s), so Enter sends the AI sentence without waiting. Uses your API connection, also when typing straight into the game.",
       "backTranslate": "Translate back to check",
       "backTranslateHint": "After copying a translation, the popup also shows what it says in your language, so you can check before sending. Uses 1 more request per message."
     },

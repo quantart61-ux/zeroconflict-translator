@@ -64,6 +64,10 @@ export function LanguagePage({ t, view, update }: PageProps) {
           <Toggle label={t("settings.lang.fastTranslate")} checked={s.fast_translate}
             onChange={(v) => void update({ fast_translate: v })} />
         </Field>
+        <Field label={t("settings.lang.aiRefine")} hint={t("settings.lang.aiRefineHint")}>
+          <Toggle label={t("settings.lang.aiRefine")} checked={s.ai_refine}
+            onChange={(v) => void update({ ai_refine: v })} />
+        </Field>
         <Field label={t("settings.lang.backTranslate")} hint={t("settings.lang.backTranslateHint")}>
           <Toggle label={t("settings.lang.backTranslate")} checked={s.back_translate}
             onChange={(v) => void update({ back_translate: v })} />

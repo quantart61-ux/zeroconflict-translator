@@ -7,7 +7,8 @@ fn main() {
     #[cfg(windows)]
     if std::env::args().any(|a| a == win_input::HELPER_FLAG) {
         let parent = win_input::parent_from_args(std::env::args());
-        std::process::exit(win_input::run(win_input::Options { parent, verbose: false }));
+        let pipe = win_input::pipe_from_args(std::env::args());
+        std::process::exit(win_input::run(win_input::Options { parent, verbose: false, pipe }));
     }
     zc_translator::run();
 }
