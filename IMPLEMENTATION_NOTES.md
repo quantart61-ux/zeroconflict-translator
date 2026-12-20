@@ -473,3 +473,21 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
   - Không bao giờ tự gửi Enter, không gửi dở câu, không ghi gì ra đĩa.
 - Thử thật trên Edge (`run.ps1 -Phase stall`): đóng băng riêng luồng chính của tiến trình phụ giữa phiên, có và không có phím đang giữ. Cả hai lần tự thoát mã 5 sau khoảng 0,8 giây. Chữ "ok " gõ sau đó vào đúng trang, chữ đã gõ trong phiên không bị gửi, không phím nào kẹt. Ca `kill` và 14/14 ca `fixes` vẫn đúng.
 - Bài học khi thử: lần đầu tưởng bàn phím không trở lại sau khi treo, nhưng do bộ gõ Telex của máy giữ "ok" (không có dấu cách) và phím số trong ô soạn, nên chữ chưa vào ô nhập. Ca thử giờ luôn kết thúc bằng dấu cách. Kiểm tra lại cách đo trước khi sửa code.
+## Gõ thẳng: nhận biết game chạy quyền admin (2026-12-20, bước 5)
+- Vấn đề: game chạy "Run as administrator" có mức toàn vẹn cao hơn tiến trình phụ. Windows (UIPI) lặng lẽ bỏ phím mình gửi tới nó.
+- Đo thật trên Windows 11 với Task Manager (tự chạy quyền admin, không hiện hộp UAC):
+  - `SendInput` vẫn trả về đủ số phím, lỗi 0. Sau khi gửi không thể biết phím đã bị bỏ, nên phải kiểm tra trước.
+  - `PostMessage(WM_NULL)` qua được, nên không dùng làm tín hiệu được.
+  - `PostMessage` một tin nhắn đăng ký tên riêng (`ZeroConflict.UipiProbe`) bị từ chối với lỗi 5 (`ERROR_ACCESS_DENIED`). Với cửa sổ thường thì qua.
+- Cách làm (`crates/win-input/src/elevation.rs`):
+  - Lúc bấm Ctrl+Shift+G, gửi đúng một tin nhắn đó tới cửa sổ đang ở trước.
+  - Bị từ chối thì không cài hook, không giữ phím nào, khung xem trước báo "Cửa sổ này chạy quyền quản trị (admin)" trong 5 giây, kèm cách khác: chạy game không cần admin, hoặc dịch bằng thanh nhập nhanh rồi tự dán.
+  - Không mở tiến trình game (không handle, không đọc token).
+  - Cửa sổ thường nhận tin nhắn này nhưng không biết tên nên chuyển cho `DefWindowProc`, và hàm này bỏ qua nó.
+  - Mọi kết quả khác (cửa sổ đã đóng, lỗi lạ) coi như không bị chặn, nên phiên chạy như trước.
+- Đây là hành vi mới với cửa sổ game (một tin nhắn vô hại cho mỗi lần bấm phím tắt). CLAUDE.md quy tắc 7 chưa nhắc tới: sẽ đưa vào bản sửa 7a ở bước 7, chờ duyệt.
+- Kiểm tra:
+  - Unit test: cửa sổ cùng mức thì không bị chặn; cửa sổ đã đóng thì không bị báo chặn.
+  - `cargo run --example uipi_check -- <pid>`: Task Manager trả `true`, Notepad trả `false`.
+  - Chạy lại trên Edge: 14/14 ca `fixes` và 21/21 ca `translate` vẫn đúng.
+- Chưa kiểm được: bấm phím tắt thật trong cửa sổ admin. Windows cũng chặn phím giả lập tới cửa sổ admin, nên script không bấm được Ctrl+Shift+G ở đó; cần bấm bằng bàn phím thật.

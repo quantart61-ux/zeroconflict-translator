@@ -5,6 +5,7 @@
 //! `--direct-typing` when the user turns direct typing on. If this process
 //! dies, Windows removes the hook, so the keyboard is never left captured.
 //! Nothing is written to disk; the log never contains typed or sent text.
+use crate::elevation;
 use crate::hook::{self, WM_HOOK_DRAINED, WM_HOOK_EVENT};
 use crate::keylogic::HookEvent;
 use crate::output::{self, Mode};
@@ -228,6 +229,25 @@ fn start_session(app: &mut App) {
         log("not starting: exclusive fullscreen (switch the game to borderless)");
         unsafe {
             let _ = MessageBeep(MB_ICONWARNING);
+        }
+        return;
+    }
+    if elevation::input_blocked(target) {
+        // Windows would drop every key we send to this window, and hold
+        // nothing back: say so instead of letting the player type blind.
+        log("not starting: the window runs as administrator (Windows drops our keys)");
+        preview::show(
+            app.hwnd,
+            target,
+            Content {
+                main: "Cửa sổ này chạy quyền quản trị (admin)".into(),
+                status: "Gõ thẳng không gõ vào được".into(),
+                sub: "Không giữ phím nào  ·  Chạy game không cần admin, hoặc dịch bằng thanh nhập nhanh rồi tự dán (Ctrl+V)".into(),
+                badge: Badge::None,
+            },
+        );
+        unsafe {
+            SetTimer(Some(app.hwnd), TIMER_HIDE, 5000, None);
         }
         return;
     }
