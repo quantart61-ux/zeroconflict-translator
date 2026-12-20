@@ -190,7 +190,7 @@ Bước 5 gồm:
   - Hai đầu kiểm tra nhau bằng process id: tiến trình phụ chỉ nhận app đã khởi chạy nó; app chỉ nhận đúng tiến trình phụ của mình.
   - Hook bàn phím không đụng tới pipe: pipe chạy trên luồng riêng, câu trả lời về vòng lặp thông điệp bằng `PostMessage`.
 - **Báo lý do:** AI lỗi (hết lượt, timeout, sai key…) thì khung xem trước và thanh gõ ghi rõ lý do, câu dịch nhanh vẫn giữ để Enter gửi được.
-- **Tắt được:** "Hỏi AI khi có từ lạ" trong Cài đặt → Ngôn ngữ (bật sẵn). Tắt thì chỉ còn tầng nhanh; Shift+Enter ở thanh gõ vẫn dịch bằng AI.
+- **Tắt được:** "Hỏi AI khi có từ lạ" trong Cài đặt → Ngôn ngữ (tắt sẵn từ 2026-12-20: đây là tính năng của bản 2, mỗi lần ngừng gõ có từ lạ tốn một lượt API). Tắt thì chỉ còn tầng nhanh; Shift+Enter ở thanh gõ vẫn dịch bằng AI.
 - **Chưa làm:**
   - Gửi tên game nhận được làm ngữ cảnh cho AI: cần đưa tên game vào khoá cache.
   - Từ điển riêng của người chơi (D5).

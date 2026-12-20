@@ -404,5 +404,5 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
   - JSON lines (`ime_core::wire`), capped at 4 KiB. The pipe runs on its own thread; answers reach the message loop by `PostMessage` (`WM_REFINED`, boxed reply).
   - Only the newest pending question is sent. If the link breaks, the preview says "không kết nối được với app".
 - **Errors:** `i18n::error_text` turns an error code into the same words the UI shows, for the helper preview.
-- **Setting:** `ai_refine` (default on). Off: the bar shows only the fast line, and the helper is told nothing (`refine_off` → empty reply).
+- **Setting:** `ai_refine` (default **off** since the architecture audit: a v2 feature that spends API calls while typing). Off: the bar shows only the fast line, and the helper is told nothing (`refine_off` → empty reply).
 - **No new dependencies.** windows crate features added: `Win32_System_Pipes`, `Win32_System_IO` (win-input), `Win32_System_Pipes` (app).

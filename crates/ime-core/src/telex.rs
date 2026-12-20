@@ -59,6 +59,26 @@ fn last_cluster(letters: &[(char, bool)]) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
+/// True when `word` has the shape of one Vietnamese syllable: an initial
+/// consonant, 1 to 3 vowels, and a final consonant Vietnamese allows
+/// ("phở", "nghiêng"; not "nôb" from "noob").
+pub fn is_syllable(word: &str) -> bool {
+    const INITIALS: [&str; 27] = [
+        "ngh", "ch", "gh", "gi", "kh", "ng", "nh", "ph", "qu", "th", "tr", "b", "c", "d", "g", "h", "k", "l", "m", "n", "p",
+        "r", "s", "t", "v", "x", "",
+    ];
+    const FINALS: [&str; 9] = ["ch", "ng", "nh", "c", "m", "n", "p", "t", ""];
+    let w = strip(&word.to_lowercase());
+    if w.is_empty() || !w.chars().all(|c| c.is_ascii_lowercase()) {
+        return false;
+    }
+    let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u' | 'y');
+    INITIALS.iter().filter_map(|i| w.strip_prefix(i)).any(|rest| {
+        let n = rest.chars().take_while(|&c| vowel(c)).count();
+        (1..=3).contains(&n) && FINALS.contains(&&rest[n..])
+    })
+}
+
 /// Convert one typed word (ASCII Telex) to Vietnamese. Case is kept per letter.
 pub fn convert(raw: &str) -> String {
     let mut letters: Letters = Vec::new();
@@ -285,6 +305,16 @@ pub fn strip(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn syllable_shapes() {
+        for w in ["phở", "nghiêng", "đi", "rừng", "khuya", "gì", "quốc", "anh", "ước"] {
+            assert!(is_syllable(w), "{w}");
+        }
+        for w in ["nôb", "xyzw", "str", "", "a1", "gg"] {
+            assert!(!is_syllable(w), "{w}");
+        }
+    }
 
     fn check(pairs: &[(&str, &str)]) {
         for (typed, want) in pairs {

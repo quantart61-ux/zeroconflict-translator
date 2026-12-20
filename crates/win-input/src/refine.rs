@@ -15,6 +15,7 @@ use ime_core::wire::{self, MAX_LINE, Reply, Request};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::windows::io::FromRawHandle;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use windows::Win32::Foundation::{ERROR_PIPE_CONNECTED, HWND, LPARAM, WPARAM};
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
@@ -28,16 +29,26 @@ use windows::core::PCWSTR;
 /// Posted to the helper window; `lParam` owns a `Box<Reply>`.
 pub const WM_REFINED: u32 = WM_APP + 4;
 
+/// The app is connected and checked. Until then (or after the link
+/// broke) nobody is asked, so the preview never waits on a dead link.
+static CONNECTED: AtomicBool = AtomicBool::new(false);
+
+pub fn connected() -> bool {
+    CONNECTED.load(Ordering::Relaxed)
+}
+
 /// Shown in the preview when the link to the app is gone.
 const UNAVAILABLE: &str = "không kết nối được với app";
 
-/// Start the link thread. Requests sent before the app connects wait; only
-/// the newest one is asked.
+/// Start the link thread. The message loop asks only while `connected()`;
+/// of several waiting questions, only the newest is sent.
 pub fn start(name: String, parent: u32, notify: HWND) -> Sender<Request> {
     let (tx, rx) = mpsc::channel();
     let notify = notify.0 as isize;
     std::thread::spawn(move || {
-        if serve(&name, parent, notify, &rx).is_err() {
+        let served = serve(&name, parent, notify, &rx);
+        CONNECTED.store(false, Ordering::Relaxed);
+        if served.is_err() {
             // Answer every later request with the reason, so the preview says why.
             while let Ok(req) = rx.recv() {
                 post(notify, unavailable(&req));
@@ -96,6 +107,9 @@ fn serve(name: &str, parent: u32, notify: isize, rx: &Receiver<Request>) -> Resu
     if unsafe { GetNamedPipeClientProcessId(h, &mut client) }.is_err() || client != parent {
         return Err(());
     }
+    // Questions asked before the app connected are stale now.
+    while rx.try_recv().is_ok() {}
+    CONNECTED.store(true, Ordering::Relaxed);
     let mut reader = BufReader::new(&file);
     let mut writer = &file;
     while let Ok(mut req) = rx.recv() {

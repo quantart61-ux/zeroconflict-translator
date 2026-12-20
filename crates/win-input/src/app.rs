@@ -144,6 +144,9 @@ fn ask_refine(app: &mut App) {
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
     }
+    if !refine::connected() {
+        return;
+    }
     let (Some(tx), Some((rev, text))) = (app.refine.as_ref(), app.session.refine_request()) else { return };
     if tx.send(Request { session: app.session.id(), rev, text }).is_ok() {
         app.session.refine_sent(rev);

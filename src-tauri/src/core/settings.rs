@@ -230,7 +230,8 @@ pub struct Settings {
     pub fast_translate: bool,
     /// When the instant translation has words it does not know, ask the AI
     /// once the user stops typing (400 ms), so Enter can send the AI sentence
-    /// at once. Uses the user's own API connection.
+    /// at once. Uses the user's own API connection. OFF by default (v2 feature:
+    /// each pause with an unknown word costs one API call).
     pub ai_refine: bool,
     /// Type straight into the game's chat box (Ctrl+Shift+G). Runs a helper
     /// process with a keyboard hook while a sentence is typed. OFF by default.
@@ -269,7 +270,7 @@ impl Default for Settings {
             back_translate: true,
             reply_follows_sender: true,
             fast_translate: true,
-            ai_refine: true,
+            ai_refine: false,
             direct_typing: false,
             connections: vec![Connection::default()],
             disclaimer_accepted: false,

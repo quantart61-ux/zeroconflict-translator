@@ -161,13 +161,17 @@ pub fn translate_for(input: &str, game: Option<&'static Game>) -> Translation {
             // Punctuation only.
             None if c.raw.is_empty() => (1, String::new(), None),
             None => {
-                // Numbers and English words are sent as typed on purpose;
-                // anything else is sent as typed and listed as unknown.
+                // Numbers and English words are sent as typed on purpose.
+                // Any other word stays in Vietnamese, with its marks when it
+                // reads as a Vietnamese syllable ("phowr" -> "phở"), so the
+                // other player sees a real word, never half-typed Telex.
                 let number = c.raw.chars().all(|ch| ch.is_ascii_digit());
-                if !number && !lexicon::is_english(&c.raw.to_lowercase()) {
+                let english = lexicon::is_english(&c.raw.to_lowercase());
+                if !number && !english {
                     unknown.push(shown(c).to_string());
                 }
-                (1, c.raw.clone(), None)
+                let keep = if !number && !english && c.vi != c.raw && telex::is_syllable(&c.vi) { shown(c) } else { &c.raw };
+                (1, keep.to_string(), None)
             }
         };
         units.push(Unit { en, tag, lead: c.lead.clone(), trail: cs[i + len - 1].trail.clone() });
@@ -257,6 +261,12 @@ mod tests {
         let t = translate("ddi xyzw");
         assert_eq!(t.text, "go xyzw");
         assert_eq!(t.unknown, vec![telex::convert("xyzw")]);
+        // A Vietnamese word not in the lexicon stays Vietnamese, with its marks.
+        let t = translate("ddi awn phowr");
+        assert!(t.text.ends_with("phở"), "{}", t.text);
+        assert_eq!(t.unknown, vec!["phở".to_string()]);
+        // Foreign words that Telex would mangle stay as typed.
+        assert!(translate("ddi noob").text.ends_with("noob"));
         assert!(translate("ddi rwngf").unknown.is_empty());
     }
 
