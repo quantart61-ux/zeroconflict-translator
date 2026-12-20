@@ -357,3 +357,21 @@ Mỗi phát hiện đã được đối chiếu với code thật, và với mã
 | Tắt app bằng lệnh kill | tiến trình phụ tự thoát sau 0,23 giây |
 
 Cài đặt của người dùng được sao lưu trước khi thử và trả lại sau, khớp hash cả 3 file.
+
+### Mẫu câu và từ điển nền (bước 3, 2026-12-20)
+
+- **Định dạng từ điển:** mỗi mục là `[khoá, tiếng Anh]` hoặc `[khoá, tiếng Anh, nhãn]`.
+  - Mục không có nhãn thì giữ nguyên như cũ, nên dữ liệu cũ vẫn chạy được.
+  - Nhãn sai thì test đọc từ điển báo lỗi ngay khi build.
+- **Hai loại tính từ:**
+  - `a`: tính từ đứng trước danh từ trong tiếng Anh, nên đảo chỗ ("máu thấp" → "low HP").
+  - `st`: từ chỉ trạng thái, giữ nguyên chỗ ("địch yếu" vẫn là "enemy weak", không thành "weak enemy").
+  - Đặt "yếu"/"mạnh" vào nhóm `a`, còn "an toàn", "sẵn sàng" vào nhóm `st`.
+- **"Đi" ở cuối câu:**
+  - Là trợ từ, nên bị bỏ, khi đứng sau một cụm động từ ("lấy đồ đi" → "take items").
+  - Là động từ khi đứng sau chủ ngữ, "không", "chưa", "đang", "đừng" hay "sẽ" ("tôi không đi" → "I don't go"). Trước đây câu này ra "I?".
+- **Test chặn từ trùng:** một test liệt kê mọi từ tiếng Anh có thể đọc thành tiếng Việt.
+  - Thêm "thế" vào nhóm trợ từ đã làm chữ "the" bị xoá khỏi câu tiếng Anh. Test bắt được nên "thế" đã bị bỏ.
+  - "it" (đọc thành "ít") được chấp nhận: câu tiếng Anh vẫn giữ nguyên "it", vì từng câu tự bỏ phiếu xem đang viết tiếng gì.
+- **Thử nhanh:** `cargo run --example try -- "câu telex"` (trong `crates/ime-core`) in ra câu nguồn, câu dịch và các từ chưa biết.
+- **Thử thật:** trên bản cài, gõ vào chat skribbl.io qua tiến trình phụ, cả 8 câu mẫu ra đúng.

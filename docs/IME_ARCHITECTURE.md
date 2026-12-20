@@ -143,7 +143,7 @@ Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi nhữn
 |---|---|
 | 1. Lõi `ime-core`, `win-input`, script thử thật | Xong (2026-12-20) |
 | 2. Gắn vào app | Xong (2026-12-20). Chi tiết bên dưới. |
-| 3. Từ điển nền + mẫu câu (D6), chọn nghĩa (D7) | Chưa làm |
+| 3. Từ điển nền + mẫu câu (D6) | Xong (2026-12-20). Chọn nghĩa (D7) dời lại, xem bên dưới. |
 | 4. Hồ sơ theo game | Chưa làm |
 | 5. Tầng AI làm mượt câu | Chưa làm |
 
@@ -153,3 +153,16 @@ Bước 2 gồm:
 - **Báo lý do khi dừng:** tiến trình phụ trả mã thoát; app hiện toast giải thích và ghi lỗi trong Cài đặt.
 
 Đổi so với D9: không nối tiến trình phụ với app bằng named pipe. Hiện chưa cần, vì tiến trình phụ tự đủ cho tầng nhanh. Named pipe sẽ thêm ở bước 5 (tầng AI).
+
+Bước 3 gồm:
+- **Từ điển:** 421 mục (trước là 316), mỗi mục có thể gắn loại từ: đại từ, người, vật, động từ, tính từ, trạng thái, không, chưa, đang, của, với/cho, đâu, từ hỏi.
+- **Mẫu câu** (`crates/ime-core/src/grammar.rs`, bảng ở đầu file):
+  - "máu thấp" → "low HP"; "đồ của tôi" → "my items"; "giết nó" → "kill them";
+  - "nó đang đến" → "they're coming"; "tôi không đi" → "I don't go";
+  - "xong chưa" → "done yet?"; "đi không" → "go?";
+  - "đồng đội của bạn đâu" → "where is your teammate?"; "cứu tôi với" → "help me".
+- **Quy tắc an toàn:**
+  - Quy tắc chỉ chạy trong một vế câu (dấu câu ngắt vế).
+  - Quy tắc chỉ áp lên từ có trong từ điển: gặp từ lạ hay con số thì mọi quy tắc dừng lại, không đoán.
+  - Câu chủ yếu là tiếng Anh thì không áp mẫu nào.
+- **D7 (chọn nghĩa) dời lại:** cần hồ sơ theo game (bước 4) để chọn phím không đụng phím lịch sử chat của game.

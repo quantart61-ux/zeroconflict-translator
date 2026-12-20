@@ -8,6 +8,10 @@
 //! one listed first wins for text typed without diacritics, so the more common
 //! chat meaning comes first ("tôi" before "tới", "mất" before "mắt").
 //!
+//! An entry is `[key, english]` or `[key, english, tag]`. The tag is the word
+//! class the light grammar (`grammar.rs`) needs; untagged entries are left as
+//! they are.
+//!
 //! `english_words` lists common English chat words. Some also read as
 //! Vietnamese once the diacritics are gone ("no" / nó, "do" / đồ) or once
 //! Telex has run ("did" / đi, "as" / á); the translator lets the sentence vote
@@ -30,12 +34,58 @@ struct Pack {
 struct Section {
     #[allow(dead_code)]
     name: String,
-    entries: Vec<(String, String)>,
+    entries: Vec<RawEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawEntry {
+    Plain(String, String),
+    Tagged(String, String, Tag),
+}
+
+/// Word class, only as much as the light grammar needs.
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Tag {
+    /// Personal pronoun (I, you, we, they): has object and possessive forms.
+    Pro,
+    /// A person or group noun (enemy, team): can own things, stays the subject.
+    Who,
+    /// A thing or place.
+    N,
+    /// A verb (or verb phrase whose first word is the verb).
+    V,
+    /// An attribute adjective that goes before its noun (low, weak, full).
+    A,
+    /// A state word that follows its subject (safe, ready, careful).
+    St,
+    /// không / ko: "don't", "not", or a final question marker.
+    Neg,
+    /// chưa: "not ... yet", or a final "yet?".
+    Yet,
+    /// đang: the -ing form of the next verb.
+    Prog,
+    /// của: possession.
+    Of,
+    /// với / cho: the next pronoun takes its object form.
+    Prep,
+    /// đâu / ở đâu.
+    Where,
+    /// A question word (gì, sao, ai...).
+    Q,
+}
+
+#[derive(Debug)]
+pub struct Entry {
+    pub key: String,
+    pub en: String,
+    pub tag: Option<Tag>,
 }
 
 struct Lexicon {
     /// Every entry in file order.
-    entries: Vec<(String, String)>,
+    entries: Vec<Entry>,
     exact: HashMap<String, usize>,
     /// Diacritic-free key -> index of the first entry with that shape.
     loose: HashMap<String, usize>,
@@ -49,14 +99,22 @@ fn lexicon() -> &'static Lexicon {
         // The data is compiled in and checked by the tests below, so a parse
         // failure here is a build defect, not a runtime condition.
         let pack: Pack = serde_json::from_str(DATA).expect("embedded lexicon JSON is valid");
-        let entries: Vec<(String, String)> = pack.sections.into_iter().flat_map(|s| s.entries).collect();
+        let entries: Vec<Entry> = pack
+            .sections
+            .into_iter()
+            .flat_map(|s| s.entries)
+            .map(|e| match e {
+                RawEntry::Plain(key, en) => Entry { key, en, tag: None },
+                RawEntry::Tagged(key, en, tag) => Entry { key, en, tag: Some(tag) },
+            })
+            .collect();
         let mut exact = HashMap::new();
         let mut loose = HashMap::new();
-        for (i, (k, _)) in entries.iter().enumerate() {
-            exact.entry(k.clone()).or_insert(i);
-            loose.entry(strip(k)).or_insert(i);
+        for (i, e) in entries.iter().enumerate() {
+            exact.entry(e.key.clone()).or_insert(i);
+            loose.entry(strip(&e.key)).or_insert(i);
         }
-        let max_words = entries.iter().map(|(k, _)| k.split(' ').count()).max().unwrap_or(1);
+        let max_words = entries.iter().map(|e| e.key.split(' ').count()).max().unwrap_or(1);
         Lexicon { entries, exact, loose, english: pack.english_words.into_iter().collect(), max_words }
     })
 }
@@ -71,15 +129,15 @@ fn has_marks(s: &str) -> bool {
 }
 
 /// Exact match on a lower-case, single-spaced key.
-pub fn exact(key: &str) -> Option<&'static str> {
+pub fn exact(key: &str) -> Option<&'static Entry> {
     let lex = lexicon();
-    lex.exact.get(key).map(|&i| lex.entries[i].1.as_str())
+    lex.exact.get(key).map(|&i| &lex.entries[i])
 }
 
 /// Match ignoring every diacritic.
-pub fn loose(key: &str) -> Option<&'static str> {
+pub fn loose(key: &str) -> Option<&'static Entry> {
     let lex = lexicon();
-    lex.loose.get(&strip(key)).map(|&i| lex.entries[i].1.as_str())
+    lex.loose.get(&strip(key)).map(|&i| &lex.entries[i])
 }
 
 /// True when `word` (lower-case) can be read as a Vietnamese word with
@@ -87,7 +145,7 @@ pub fn loose(key: &str) -> Option<&'static str> {
 /// Teen-code and English game words ("ko", "gg") do not count.
 pub fn vietnamese_reading(word: &str) -> bool {
     let lex = lexicon();
-    (has_marks(word) && exact(word).is_some()) || lex.loose.get(&strip(word)).is_some_and(|&i| has_marks(&lex.entries[i].0))
+    (has_marks(word) && exact(word).is_some()) || lex.loose.get(&strip(word)).is_some_and(|&i| has_marks(&lex.entries[i].key))
 }
 
 pub fn is_english(word: &str) -> bool {
@@ -113,7 +171,7 @@ mod tests {
     #[test]
     fn keys_are_clean_and_unique() {
         let mut seen = HashSet::new();
-        for (k, _) in &lexicon().entries {
+        for Entry { key: k, .. } in &lexicon().entries {
             assert_eq!(*k, k.to_lowercase(), "key {k:?} must be lower-case");
             assert!(!k.is_empty() && !k.contains("  ") && k.trim() == k, "key {k:?} spacing");
             assert!(seen.insert(k.clone()), "duplicate key {k:?}");
@@ -122,12 +180,16 @@ mod tests {
 
     #[test]
     fn exact_and_loose() {
-        assert_eq!(exact("rừng"), Some("jungle"));
-        assert_eq!(loose("rung"), Some("jungle"));
-        assert_eq!(loose("toi"), Some("I"), "tôi wins over tới");
-        assert_eq!(loose("di"), Some("go"));
-        assert_eq!(exact("nhé"), Some(""));
-        assert_eq!(exact("unknownword"), None);
+        let en = |e: Option<&'static Entry>| e.map(|e| e.en.as_str());
+        assert_eq!(en(exact("rừng")), Some("jungle"));
+        assert_eq!(en(loose("rung")), Some("jungle"));
+        assert_eq!(en(loose("toi")), Some("I"), "tôi wins over tới");
+        assert_eq!(en(loose("di")), Some("go"));
+        assert_eq!(en(exact("nhé")), Some(""));
+        assert!(exact("unknownword").is_none());
+        assert_eq!(exact("rừng").unwrap().tag, Some(Tag::N));
+        assert_eq!(exact("tôi").unwrap().tag, Some(Tag::Pro));
+        assert_eq!(exact("nhé").unwrap().tag, None);
     }
 
     #[test]
@@ -140,11 +202,26 @@ mod tests {
         assert!(!vietnamese_reading("the"));
     }
 
+    /// English chat words that also read as Vietnamese. The sentence vote
+    /// decides each of these (see translate.rs). A new lexicon key that adds
+    /// one here must be a deliberate choice: "the" read as "thế" once dropped
+    /// "the" from English sentences.
+    #[test]
+    fn english_words_that_read_as_vietnamese_are_known() {
+        let found: Vec<&str> = lexicon().english.iter().map(String::as_str).filter(|w| vietnamese_reading(w)).collect();
+        let mut found = found;
+        found.sort_unstable();
+        assert_eq!(found, ENGLISH_ALSO_VIETNAMESE);
+    }
+
+    // à, ăn, bạn, cần, đồ, ít, mày, nó, tớ.
+    const ENGLISH_ALSO_VIETNAMESE: &[&str] = &["a", "an", "ban", "can", "do", "it", "may", "no", "to"];
+
     #[test]
     fn every_vietnamese_key_can_be_typed_in_telex() {
         // Catches keys written in a tone style the Telex converter never
         // produces ("hoà" instead of "hòa"): those could never match.
-        for (k, _) in &lexicon().entries {
+        for Entry { key: k, .. } in &lexicon().entries {
             for word in k.split(' ').filter(|w| has_marks(w)) {
                 assert_eq!(crate::telex::convert(&crate::telex::to_telex(word)), word, "key {k:?}");
             }

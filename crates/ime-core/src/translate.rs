@@ -13,8 +13,12 @@
 //! words that can only be English. The ambiguous words follow the majority,
 //! and a tie keeps them as typed. "I do" stays "I do"; "lay do di" becomes
 //! "take items".
+//!
+//! The matched words then go through the light grammar (`grammar.rs`), unless
+//! the sentence is mostly English.
 
-use crate::lexicon;
+use crate::grammar::{self, Unit};
+use crate::lexicon::{self, Entry};
 use crate::telex;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -43,7 +47,8 @@ enum Lean {
 }
 
 /// Classify each word and let the sentence vote (see the module comment).
-fn vote(cs: &mut [Chunk]) -> Lean {
+/// Also returns whether the sentence is mostly English.
+fn vote(cs: &mut [Chunk]) -> (Lean, bool) {
     let (mut vi_votes, mut en_votes) = (0, 0);
     for c in cs.iter_mut().filter(|c| !c.raw.is_empty()) {
         let raw = c.raw.to_lowercase();
@@ -57,7 +62,7 @@ fn vote(cs: &mut [Chunk]) -> Lean {
             _ => {}
         }
     }
-    if vi_votes > en_votes { Lean::Vietnamese } else { Lean::English }
+    (if vi_votes > en_votes { Lean::Vietnamese } else { Lean::English }, en_votes > vi_votes)
 }
 
 fn chunks(input: &str) -> Vec<Chunk> {
@@ -88,7 +93,7 @@ fn join(parts: &[Chunk], f: impl Fn(&Chunk) -> &str) -> String {
 }
 
 /// Find the phrase starting at `i`: (number of words, English).
-fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static str)> {
+fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static Entry)> {
     for len in (1..=lexicon::max_words().min(cs.len() - i)).rev() {
         let part = &cs[i..i + len];
         // A phrase never crosses punctuation.
@@ -119,58 +124,73 @@ fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static str)>
 fn shown(c: &Chunk) -> &str {
     let vi = c.vi.to_lowercase();
     let raw = c.raw.to_lowercase();
-    if vi != raw && lexicon::exact(&vi).is_none() && lexicon::exact(&raw).is_some() { &c.raw } else { &c.vi }
+    let found = |k: &str| lexicon::exact(k).is_some();
+    if vi != raw && !found(&vi) && found(&raw) { &c.raw } else { &c.vi }
 }
 
 pub fn translate(input: &str) -> Translation {
     let mut cs = chunks(input);
-    let lean = vote(&mut cs);
+    let (lean, english) = vote(&mut cs);
     let source = cs.iter().map(|c| format!("{}{}{}", c.lead, shown(c), c.trail)).collect::<Vec<_>>().join(" ");
     let last_word = cs.iter().rposition(|c| !c.raw.is_empty());
-    let mut out: Vec<String> = Vec::new();
+    let mut units = Vec::new();
     let mut unknown = Vec::new();
     let mut i = 0;
     while i < cs.len() {
         let c = &cs[i];
-        let found = match_at(&cs, i, lean);
-        let (len, en) = match found {
-            Some((len, en)) => {
-                // A final "đi" after other words is the imperative particle:
-                // "đi rừng đi" -> "go jungle".
-                let particle = len == 1 && Some(i) == last_word && i > 0 && telex::strip(&c.vi) == "di";
-                (len, if particle { "" } else { en })
+        let (len, en, tag) = match match_at(&cs, i, lean) {
+            // A final "đi" after a verb phrase is the imperative particle:
+            // "đi rừng đi" -> "go jungle". After a subject or không / chưa /
+            // đang / đừng / sẽ it is the verb: "tôi không đi", "mn đi".
+            Some((1, _)) if Some(i) == last_word && i > 0 && telex::strip(&c.vi) == "di" && !verb_slot(units.last()) => {
+                (1, String::new(), None)
             }
-            None if c.raw.is_empty() || c.raw.chars().all(|ch| ch.is_ascii_digit()) => (1, ""),
+            Some((len, e)) => (len, e.en.clone(), e.tag),
+            // Punctuation only.
+            None if c.raw.is_empty() => (1, String::new(), None),
             None => {
-                // English words are known: they are sent as typed on purpose.
-                if !lexicon::is_english(&c.raw.to_lowercase()) {
+                // Numbers and English words are sent as typed on purpose;
+                // anything else is sent as typed and listed as unknown.
+                let number = c.raw.chars().all(|ch| ch.is_ascii_digit());
+                if !number && !lexicon::is_english(&c.raw.to_lowercase()) {
                     unknown.push(shown(c).to_string());
                 }
-                (1, "")
+                (1, c.raw.clone(), None)
             }
         };
-        let lead = &cs[i].lead;
-        let trail = &cs[i + len - 1].trail;
-        let word = match (en.is_empty(), c.raw.is_empty()) {
-            (false, _) => en.to_string(),
-            // Unknown word or a number: send as typed.
-            (true, false) if found.is_none() => c.raw.clone(),
-            _ => String::new(),
-        };
-        if word.is_empty() {
+        units.push(Unit { en, tag, lead: c.lead.clone(), trail: cs[i + len - 1].trail.clone() });
+        i += len;
+    }
+    if !english {
+        grammar::apply(&mut units);
+    }
+    Translation { source, text: render(&units), unknown }
+}
+
+/// True when the previous word expects a verb after it.
+fn verb_slot(prev: Option<&Unit>) -> bool {
+    use crate::lexicon::Tag::{Neg, Pro, Prog, Who, Yet};
+    prev.is_some_and(|u| {
+        matches!(u.tag, Some(Pro | Who | Neg | Yet | Prog)) || matches!(u.en.as_str(), "don't" | "will" | "about to" | "can't")
+    })
+}
+
+fn render(units: &[Unit]) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for u in units {
+        if u.en.is_empty() {
             // Dropped particle: keep its punctuation on the previous word.
-            let punct = format!("{lead}{trail}");
+            let punct = format!("{}{}", u.lead, u.trail);
             match out.last_mut() {
                 Some(prev) => prev.push_str(&punct),
                 None if !punct.is_empty() => out.push(punct),
                 None => {}
             }
         } else {
-            out.push(format!("{lead}{word}{trail}"));
+            out.push(format!("{}{}{}", u.lead, u.en, u.trail));
         }
-        i += len;
     }
-    Translation { source, text: out.join(" "), unknown }
+    out.join(" ")
 }
 
 #[cfg(test)]
@@ -245,6 +265,65 @@ mod tests {
         assert_eq!(en("may oi"), "you");
         assert_eq!(en("did rung"), "go jungle");
         assert_eq!(en("no o mid"), "they at mid");
+    }
+
+    #[test]
+    fn light_grammar() {
+        for (typed, want) in [
+            // thing + attribute
+            ("mauf thaaps", "low HP"),
+            ("truj yeeus", "weak tower"),
+            ("ddichj yeeus", "enemy weak"),
+            // possession
+            ("ddoof cuar tooi", "my items"),
+            ("nhaf minhf", "my base"),
+            ("vangf cuar ddichj", "enemy's gold"),
+            // object pronouns
+            ("gieets nos", "kill them"),
+            ("ddi vowis tooi", "go with me"),
+            // đang
+            ("nos ddang ddeens", "they're coming"),
+            ("ddichj ddang ddaayr truj", "enemy pushing tower"),
+            // pronoun + state
+            ("tooi meetj", "I'm tired"),
+            ("tooi khoong sawnx sangf", "I'm not ready"),
+            // không / chưa
+            ("tooi khoong ddi", "I don't go"),
+            ("mn ddi", "everyone go"),
+            ("ddungwf ddi", "don't go"),
+            ("chayj ddi", "run"),
+            ("laays ddoof ddi", "take items"),
+            ("khoong an toanf", "not safe"),
+            ("xong chuwa", "done yet?"),
+            ("chuwa xong", "not done yet"),
+            ("chuwa ddeens", "not coming yet"),
+            ("ddi khoong", "go?"),
+            ("banj cos ddi khoong", "you go?"),
+            ("dc ko?", "ok?"),
+            // where and question words
+            ("ddichj owr ddaau", "where is enemy?"),
+            ("mayf ddaau", "where are you?"),
+            ("ddi ddaau", "go where?"),
+            ("sao vaayj", "why?"),
+            ("cuwus tooi vowis", "help me"),
+            ("ddoongf ddooij cuar banj ddaau", "where is your teammate?"),
+            ("banj ddaau rooif", "where are you?"),
+            ("cos ai ddi baron khoong", "anyone go baron?"),
+            ("tooi heets maus rooif", "I'm out of HP already"),
+            ("ok, ddi thooi", "ok, let's go"),
+            ("bo ddang thu hepj", "zone shrinking"),
+            // across punctuation, rules stay inside their clause
+            ("cawnr thaanj, mauf thaaps", "careful, low HP"),
+            ("ddi khoong, nhanh leen", "go, hurry"),
+        ] {
+            assert_eq!(en(typed), want, "{typed}");
+        }
+    }
+
+    #[test]
+    fn grammar_leaves_english_sentences_alone() {
+        assert_eq!(en("where are you"), "where are you");
+        assert_eq!(en("I am not ready"), "I am not ready");
     }
 
     #[test]

@@ -1,4 +1,6 @@
-param([string[]]$Sentences = @("ddi rwngf ddi", "caanr thaanj, ddichj owr buij", "cuwus tooi"))
+# -List: sentences separated by "|" (powershell -File passes one string).
+param([string]$List = "ddi rwngf ddi|caanr thaanj, ddichj owr buij|cuwus tooi")
+$Sentences = $List -split '\|'
 # Real-input test in skribbl.io: real mouse click into the chat box, then the
 # direct-typing helper (Ctrl+Shift+G, Telex, Enter). Reads the box and chat via CDP.
 . "$PSScriptRoot\cdp.ps1"

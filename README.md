@@ -35,6 +35,7 @@ Một popup nhỏ hiện câu vừa chép kèm nghĩa dịch ngược, để b�
 - **Hiện ngay khi gõ:** câu tiếng Anh hiện dưới thanh dịch theo từng phím, lấy từ từ điển chat game có sẵn trong máy.
 - **Enter:** nếu app hiểu hết mọi từ thì chép luôn, không cần mạng, không tốn lượt API. Nếu có từ chưa biết thì dịch bằng AI như cũ.
 - **Shift+Enter:** luôn dịch bằng AI.
+- **Mẫu câu:** app tự xếp lại vài kiểu câu chat hay gặp: "máu thấp" → "low HP", "đồ của tôi" → "my items", "nó đang đến" → "they're coming", "đi không" → "go?", "địch ở đâu" → "where is enemy?".
 
 ### Gõ thẳng vào game (thử nghiệm, tắt sẵn)
 

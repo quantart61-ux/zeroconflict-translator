@@ -5,9 +5,11 @@
 //! - `telex`: Telex keys -> Vietnamese, and back (for Backspace).
 //! - `lexicon`: the embedded game-chat lexicon (JSON data, not code).
 //! - `translate`: the fast tier (longest phrase, language vote, particles).
+//! - `grammar`: light word-order and word-form rules on the matched words.
 //! - `session`: the typing session state machine (Off -> Composing -> Committing).
 //! - `samples`: fixed sentences for output-path tests (`;vi`, `;ko`...).
 
+pub mod grammar;
 pub mod lexicon;
 pub mod samples;
 pub mod session;
