@@ -27,7 +27,8 @@ $hwnd = $game.MainWindowHandle
 function Assert-Front { if ([G]::GetForegroundWindow() -ne $hwnd) { throw "DDNet is not in front; stopped before sending keys" } }
 function Tap([int]$vk) { Assert-Front; [G]::Key($vk, $false); Start-Sleep -Milliseconds 15; [G]::Key($vk, $true); Start-Sleep -Milliseconds 35 }
 function VkOf([char]$c) { switch ($c) { ' ' {0x20} ',' {0xBC} ';' {0xBA} default { [int][char]::ToUpper($c) } } }
-function Ctrl-Shift([int]$vk) { Assert-Front; [G]::Key(0x11, $false); [G]::Key(0x10, $false); Tap $vk; [G]::Key(0x10, $true); [G]::Key(0x11, $true); Start-Sleep -Milliseconds 300 }
+# Modifiers are always released, even when a check stops the run (no stuck Ctrl/Shift).
+function Ctrl-Shift([int]$vk) { Assert-Front; try { [G]::Key(0x11, $false); [G]::Key(0x10, $false); Tap $vk } finally { [G]::Key(0x10, $true); [G]::Key(0x11, $true) }; Start-Sleep -Milliseconds 300 }
 function Chat-Lines { Get-Content $ServerLog -Encoding UTF8 | Where-Object { $_ -match ' chat: \d+:-?\d+:zc-test: ' } | ForEach-Object { ($_ -split ':zc-test: ', 2)[1] } }
 
 function FromCodes([int[]]$c) { -join ($c | ForEach-Object { [char]$_ }) }
@@ -47,7 +48,7 @@ foreach ($mode in ($Modes -split ',' | ForEach-Object { [int]$_ })) {
     Ctrl-Shift 0x47                                    # Ctrl+Shift+G: start a session
     foreach ($c in $s.ToCharArray()) { Tap (VkOf $c) }
     Start-Sleep -Milliseconds 200
-    if ($shift) { Assert-Front; [G]::Key(0x10, $false); Tap 0x0D; [G]::Key(0x10, $true) } else { Tap 0x0D }
+    if ($shift) { Assert-Front; try { [G]::Key(0x10, $false); Tap 0x0D } finally { [G]::Key(0x10, $true) } } else { Tap 0x0D }
     Start-Sleep -Milliseconds $GapMs
     $new = @(Chat-Lines | Select-Object -Skip $n0)
     $got = if ($new.Count) { $new[-1] } else { "" }

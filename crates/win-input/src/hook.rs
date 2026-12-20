@@ -124,6 +124,19 @@ pub fn stop_capturing() {
     STATE.with(|s| s.borrow_mut().stop());
 }
 
+/// Tell the hook whether Enter on the sentence shown will send it, so it can
+/// stop holding keys back at the Enter itself (keylogic invariant 4).
+pub fn set_enter_sends(sends: bool) {
+    STATE.with(|s| s.borrow_mut().set_enter_sends(sends));
+}
+
+/// The session refused Enter: hold keys back again.
+pub fn resume_capturing() {
+    if is_installed() {
+        STATE.with(|s| s.borrow_mut().resume());
+    }
+}
+
 /// True while a key whose press was held back has not been released yet.
 pub fn pending_keyups() -> bool {
     STATE.with(|s| s.borrow().pending_releases())

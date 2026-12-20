@@ -12,7 +12,7 @@ use crate::output::{self, Mode};
 use crate::preview::{self, Badge, Content};
 use crate::refine::{self, WM_REFINED};
 use crate::watchdog::{self, WM_WATCHDOG};
-use ime_core::session::{Ai, Effect, Session, State, Status};
+use ime_core::session::{Ai, Effect, Key, Session, State, Status};
 use ime_core::wire::Request;
 use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
@@ -113,6 +113,9 @@ fn hint(mode: Mode) -> String {
 }
 
 fn render(app: &App) {
+    // Let the hook know whether Enter will send, so it stops holding keys
+    // back at that Enter (keylogic invariant 4).
+    hook::set_enter_sends(!app.session.source().is_empty() && app.session.status() != Status::None);
     // The game profile in use, so the player knows which word list applies.
     let game = app.session.game().map(|g| format!("{}  ·  ", g.name)).unwrap_or_default();
     let content = if app.session.source().is_empty() {
@@ -313,11 +316,16 @@ fn send_pending(app: &mut App) {
                 SetTimer(Some(app.hwnd), TIMER_DRAIN, 30, None);
             }
         } else {
-            app.pending = None;
-            app.session.finish_commit();
-            hook::uninstall();
-            foreground::uninstall();
-            log(&format!("session {} not sent: shift_held", app.session.id()));
+            // Send nothing rather than the wrong key, and say so.
+            end_session(app, "not sent: shift_held");
+            preview::show(
+                app.hwnd,
+                app.target,
+                Content { main: "Chưa gửi".into(), status: "Shift vẫn đang giữ sau Shift+Enter".into(), sub: "Thả Shift rồi gõ lại câu".into(), badge: Badge::None },
+            );
+            unsafe {
+                SetTimer(Some(app.hwnd), TIMER_HIDE, 4000, None);
+            }
         }
         return;
     }
@@ -380,6 +388,11 @@ fn on_hook_events(app: &mut App) {
             HookEvent::Key(k) => match app.session.on_key(k, Instant::now()) {
                 Effect::None => {}
                 Effect::Render => {
+                    if matches!(k, Key::Enter | Key::EnterOriginal) {
+                        // Refused: the hook may have stopped at this Enter
+                        // on a stale view. Hold keys back again.
+                        hook::resume_capturing();
+                    }
                     render(app);
                     schedule_refine(app);
                 }

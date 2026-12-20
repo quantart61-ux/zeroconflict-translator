@@ -509,3 +509,9 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Chưa có ảnh dấu `✦`: bản thử (PoC) không nối với app nên không có tầng AI, và mình không bật gõ thẳng trong app bạn đang dùng để chụp. README mô tả `✦` bằng chữ trong bảng.
 - Nhãn trên khung xem trước hiện chỉ có tiếng Việt; README các thứ tiếng khác ghi rõ điều này.
 - CLAUDE.md (mục 7a và câu chữ OCR) chưa sửa: bản nháp đang chờ bạn duyệt.
+## Kiểm chéo bằng AI và sửa lỗi (2026-12-20)
+- **Phím gõ ngay sau Enter bị nuốt (đã sửa).** Hook giữ phím cho tới khi vòng lặp xử lý Enter, và hàng đợi bị xoá khi gửi. Giờ app báo cho hook biết Enter có gửi hay không (`set_enter_sends`, cập nhật mỗi lần vẽ khung xem trước). Enter gửi và Shift+Enter thôi giữ phím ngay tại phím đó. Nếu app đoán sai (câu đổi trong hàng đợi), nó gọi `resume` hoặc `stop`.
+  - Phím đã tới game trong lúc đó được tính như phím giữ từ trước phiên: tự lặp bị giữ, nhả thì tới game. Bài thử ngẫu nhiên (20.000 chuỗi phím) tìm ra đúng lỗi kẹt phím này ở bản sửa đầu, và bản sửa thứ hai qua được.
+- **Shift+Enter mà Shift giữ quá 2 giây (đã sửa).** Trước đây câu bị bỏ mà không báo gì, và hẹn giờ còn chạy. Giờ phiên kết thúc đúng cách và khung xem trước báo "Chưa gửi".
+- **Script DDNet có thể làm kẹt Ctrl/Shift (đã sửa).** Phím bổ trợ giờ luôn được nhả trong `finally`.
+- **Câu dài:** thêm câu mẫu `;max` (433 ký tự), một hàng câu tiếng Việt gõ 113 phím, và so SHA-256 trong `run.ps1 -Phase matrix`. Edge 24/24. DDNet cắt câu quá khoảng 255 byte (giới hạn của game).

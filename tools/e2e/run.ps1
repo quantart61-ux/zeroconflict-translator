@@ -321,6 +321,7 @@ if ($Phase -eq "clipboard") {
 if ($Phase -eq "matrix") {
   # Output matrix: language x output mode. Expected text built from code points (file stays ASCII).
   function FromCodes([int[]]$c) { -join ($c | ForEach-Object { [char]$_ }) }
+  function LenSha([string]$t) { $h = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($t)); "" + $t.Length + ":" + (($h | ForEach-Object { $_.ToString("x2") }) -join "") }
   $ko = FromCodes 0xC815,0xAE00,0x0020,0xAC31,0x0020,0xC640,0xC918,0x002C,0x0020,0xBBF8,0xB4DC,0x0020,0xC704,0xD5D8,0xD574
   $zh = FromCodes 0x6211,0x4EEC,0x53BB,0x6253,0x5C0F,0x9F99,0x5427
   $vi = FromCodes 0x0111,0x0069,0x0020,0x0072,0x1EEB,0x006E,0x0067
@@ -333,13 +334,18 @@ if ($Phase -eq "matrix") {
           @{ lang = "VI"; keys = "ddi rwngf"; shift = $true; want = $vi },
           @{ lang = "KO"; keys = ";ko"; shift = $false; want = $ko },
           @{ lang = "ZH"; keys = ";zh"; shift = $false; want = $zh },
-          @{ lang = "ZH-ext"; keys = ";zhx"; shift = $false; want = "" })) {
+          @{ lang = "ZH-ext"; keys = ";zhx"; shift = $false; want = "" },
+          # Long samples, checked by length (UTF-16) and SHA-256 of the UTF-8 text.
+          @{ lang = "VI-LONG"; keys = "moij nguwowif gom laij mid, ddowij been minhf cos laij toocs bieens roofi hayx giao tranh nhes, ddwngf ddanhs ler"; shift = $true; want = "88:f16d7c55a98cc180d9631326003df2ab757bcf6b2b88dce8fa2df3ce0fe213c3" },
+          @{ lang = "LONG"; keys = ";long"; shift = $false; want = "74:3ff8b457e9972be5afa65c93e914af0fecb90d07a0e8d43adeb56508c78937a8" },
+          @{ lang = "MAX"; keys = ";max"; shift = $false; want = "433:3e063073ec174d11e02eeabc809c89386cbf501b7632a7aa901047f1af18a06a" })) {
         $before = Get-Text
         StartSession; TypeAscii $row.keys
         if ($row.shift) { Combo @($SHIFT) 0x0D } else { Tap 0x0D }
         Start-Sleep -Milliseconds 700
         $got = ((Get-Text).Substring($before.Length)).TrimEnd("`n").TrimEnd([char]0x23CE)
-        $ok = if ($row.lang -eq "ZH-ext") { $got.Length -eq 12 -and [char]::ConvertToUtf32($got, 0) -eq 0x20BB7 } else { $got -ceq $row.want }
+        $ok = if ($row.lang -eq "ZH-ext") { $got.Length -eq 12 -and [char]::ConvertToUtf32($got, 0) -eq 0x20BB7 } elseif ($row.lang -in "VI-LONG", "LONG", "MAX") { (LenSha $got) -eq $row.want } else { $got -ceq $row.want }
+        if ($row.lang -in "VI-LONG", "LONG", "MAX") { $got = "len " + $got.Length + " " + $(if ($ok) { "same text" } else { "DIFFERENT: " + $got }) }
         $title = [System.Windows.Automation.AutomationElement]::FromHandle($script:hwnd).Current.Name
         $results += [pscustomobject]@{ mode = $mode; lang = $row.lang; ok = $ok; held = ($title -replace '.*held=', ''); got = $got }
       }
