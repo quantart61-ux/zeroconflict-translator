@@ -25,3 +25,23 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/e2e/run.ps1 -Phase
 
   Sau mỗi lượt thử, `held=` phải rỗng, nếu không là app đã làm kẹt phím.
 - Script được giữ ở dạng chỉ có ký tự ASCII, vì PowerShell 5.1 đọc file không BOM theo mã ANSI.
+
+## Thử trong game web thật (`web-game.ps1`)
+
+Script gõ thẳng vào ô chat của skribbl.io. Lần thử ngày 2026-12-20 đã chạy được: chat của game nhận đúng câu tiếng Anh.
+
+1. Mở Edge thử nghiệm với profile riêng và cổng debug (thư mục tạm, không đụng Edge của bạn):
+
+   ```powershell
+   Start-Process msedge -ArgumentList "--user-data-dir=$env:TEMP\zc-e2e-edge-profile", "--remote-debugging-port=9333", "--remote-allow-origins=*", "--no-first-run", "--new-window", "https://skribbl.io/"
+   ```
+
+2. Tạo phòng riêng (Create Private Room), để không ai thấy tin thử.
+3. Chạy tiến trình phụ: `zeroconflict-translator.exe --direct-typing` (hoặc bật Gõ thẳng trong Cài đặt).
+4. Chạy `powershell.exe -File tools\e2e\web-game.ps1`.
+
+Script làm các bước sau:
+- Bấm chuột thật vào ô chat. Script tự nhận DPI, vì PowerShell 5.1 không nhận DPI thì toạ độ bị lệch.
+- Kiểm tra gõ thường vẫn vào được ô chat.
+- Với từng câu: nhấn Ctrl+Shift+G, gõ Telex, kiểm tra ô chat **vẫn trống** khi chưa Enter (phím được giữ lại), rồi Enter.
+- Đọc lại chat qua `cdp.ps1`, một client DevTools nhỏ.
