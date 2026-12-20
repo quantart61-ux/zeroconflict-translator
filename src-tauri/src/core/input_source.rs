@@ -4,7 +4,7 @@
 //! listens for OS clipboard-update events. Nothing in `core/` knows how text is
 //! captured, so a future source can be added without touching the pipeline.
 //!
-//! ## Design contract for a future `OneShotOcrInputSource` (NOT implemented in v1)
+//! ## Design contract for `OneShotOcrInputSource` (implemented 2026-12-20 in `region.rs`)
 //! - Triggered **once** per explicit user hotkey press; it captures a single
 //!   user-selected screen region, runs OCR locally, emits one [`CapturedText`],
 //!   and then releases every capture resource.

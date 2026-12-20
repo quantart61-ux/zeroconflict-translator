@@ -43,13 +43,19 @@ Press **Ctrl+Alt+T**, type your reply in your own language and press **Enter**. 
 
 The bar remembers who you are talking to. After reading a Chinese message, it replies in Chinese; **Tab** switches language. It works with every Windows input method (Pinyin, Zhuyin, Cangjie, Korean, Telex), so **Enter** never sends half a word.
 
+## Chat you cannot copy
+
+Some games do not let you select chat text. Press **Ctrl+Alt+R** once and drag a box around the chat box. From then on, the same key reads the newest lines in that box with the text recognition built into Windows and shows the translation, without leaving the game.
+
+The screen is read only at the moment you press the key, never continuously, and the picture is deleted right after. Windows reads the languages whose text-recognition pack is installed; Settings → Screen region shows which ones you have and how to add the rest.
+
 ## Built for games
 
 ZeroConflict never touches the game process. It reads the clipboard and draws its own small windows, nothing else.
 
 | | |
 |---|---|
-| **No injection, no hooks** | No DLLs, no DirectX/Vulkan overlay hooks, no memory reading, no screen capture. |
+| **No injection, no hooks** | No DLLs, no DirectX/Vulkan overlay hooks, no memory reading, no continuous screen capture (the region key takes one picture of your box, like a screenshot tool). |
 | **Never steals focus** | The popup cannot take the keyboard. Mouse clicks pass through it to the game, except while you hold the pointer on it to scroll. |
 | **Light** | A 2 MB installer, a native Rust core and a tray icon. Nothing runs in the background except a clipboard listener. |
 | **Borderless or windowed** | Works over games in Borderless Windowed or Windowed mode. |
@@ -74,6 +80,8 @@ English · Simplified Chinese · Traditional Chinese · Korean · Vietnamese. An
 | Reply (quick bar) | `Ctrl+Alt+T`, type, `Enter` |
 | Switch reply language | `Tab` in the quick bar |
 | Pin the popup | `Ctrl+Alt+Space` |
+| Read the chat region | `Ctrl+Alt+R` |
+| Choose a new region | `Ctrl+Alt+Shift+R` |
 | Pause / resume | `Ctrl+Alt+P` |
 
 Every shortcut can be changed in Settings.
@@ -121,7 +129,6 @@ Only to the translation service you connected, over HTTPS, and only when you ask
 
 ## Roadmap
 
-- One-shot translation of a screen region, for games that do not let you copy chat
 - More languages
 - Signed installer and automatic updates
 - Optional hosted plan, so no key of your own is needed

@@ -12,6 +12,7 @@ pub mod inbound;
 pub mod outbound;
 pub mod platform;
 pub mod providers;
+pub mod region;
 pub mod security;
 pub mod storage;
 pub mod toast;
@@ -123,6 +124,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::toast_idle,
             commands::toast_layout,
+            commands::region_pick,
+            commands::region_cancel,
+            commands::open_region_picker,
+            commands::ocr_languages,
             commands::quick_input_state,
             commands::quick_input_submit,
             commands::quick_input_fast,

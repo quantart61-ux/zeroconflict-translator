@@ -46,6 +46,8 @@ pub enum HotkeyAction {
     QuickInput,
     TogglePause,
     PinToast,
+    Region,
+    RegionPick,
 }
 
 /// Quick-Input session data (RAM only).

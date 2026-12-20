@@ -15,14 +15,19 @@ pub struct HotkeyReport {
     pub quick_input: Option<String>,
     pub toggle_pause: Option<String>,
     pub pin_toast: Option<String>,
+    pub region: Option<String>,
+    pub region_pick: Option<String>,
 }
 
 impl HotkeyReport {
     fn any(&self) -> bool {
-        self.quick_input.is_some() || self.toggle_pause.is_some() || self.pin_toast.is_some()
+        self.slots().iter().any(|r| r.is_some())
     }
     fn any_in_use(&self) -> bool {
-        [&self.quick_input, &self.toggle_pause, &self.pin_toast].iter().any(|r| r.as_deref() == Some("in_use"))
+        self.slots().iter().any(|r| r.as_deref() == Some("in_use"))
+    }
+    fn slots(&self) -> [&Option<String>; 5] {
+        [&self.quick_input, &self.toggle_pause, &self.pin_toast, &self.region, &self.region_pick]
     }
 }
 
@@ -35,6 +40,8 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         Some(HotkeyAction::QuickInput) => crate::windows::toggle_quick_input(app),
         Some(HotkeyAction::TogglePause) => crate::tray::toggle_pause(app),
         Some(HotkeyAction::PinToast) => crate::toast_track::toggle_pin(app),
+        Some(HotkeyAction::Region) => crate::region::translate(app),
+        Some(HotkeyAction::RegionPick) => crate::region::open_picker(app),
         None => {}
     }
 }
@@ -102,6 +109,12 @@ fn retry_conflicts(app: &AppHandle) {
     if report.pin_toast.as_deref() == Some("in_use") {
         report.pin_toast = register_one(app, &s.hotkey_pin_toast, HotkeyAction::PinToast);
     }
+    if report.region.as_deref() == Some("in_use") {
+        report.region = register_one(app, &s.hotkey_region, HotkeyAction::Region);
+    }
+    if report.region_pick.as_deref() == Some("in_use") {
+        report.region_pick = register_one(app, &s.hotkey_region_pick, HotkeyAction::RegionPick);
+    }
     if report == before {
         return;
     }
@@ -119,5 +132,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> HotkeyReport {
         quick_input: register_one(app, &s.hotkey_quick_input, HotkeyAction::QuickInput),
         toggle_pause: register_one(app, &s.hotkey_toggle_pause, HotkeyAction::TogglePause),
         pin_toast: register_one(app, &s.hotkey_pin_toast, HotkeyAction::PinToast),
+        region: register_one(app, &s.hotkey_region, HotkeyAction::Region),
+        region_pick: register_one(app, &s.hotkey_region_pick, HotkeyAction::RegionPick),
     }
 }

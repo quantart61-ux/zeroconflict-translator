@@ -82,6 +82,40 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
     let Ok(prepared) = prepare_inbound(&captured.text, s.native_lang, s.toast_max_chars, s.strip_chat_prefix) else {
         return; // filtered/native: skip silently
     };
+    translate_prepared(app, prepared);
+}
+
+/// Text read from the user's screen region (one press of the region hotkey).
+/// Unlike a copy, the user asked explicitly: always say what happened.
+pub fn on_region_text(app: &AppHandle, lines: &[String]) {
+    let s = app.state::<AppState>().settings_snapshot();
+    let (native, target) = (s.native_lang.badge(), s.target_lang.badge());
+    let text = crate::core::region::tail_within(lines, s.toast_max_chars);
+    if text.trim().is_empty() {
+        toast::show_error(app, target, native, "ocr_no_text", None, "ocr");
+        return;
+    }
+    // Several speakers per region: keep every "[Guild] Name:" so the reader knows
+    // who said what (the prefix cleaner is for one copied message).
+    match prepare_inbound(&text, s.native_lang, s.toast_max_chars, false) {
+        Ok(prepared) => translate_prepared(app, prepared),
+        Err(skip) => {
+            use crate::core::filters::SkipReason;
+            use crate::core::pipeline::InboundSkip;
+            use crate::core::router::RouteSkip;
+            let code = match skip {
+                InboundSkip::Route(RouteSkip::AlreadyNative) => "ocr_already_native",
+                InboundSkip::Filter(SkipReason::Sensitive(_)) => "sensitive_blocked",
+                _ => "ocr_no_text",
+            };
+            toast::show_error(app, target, native, code, None, "ocr");
+        }
+    }
+}
+
+/// Translate text that passed the filters and show it (cache first).
+fn translate_prepared(app: &AppHandle, prepared: crate::core::pipeline::Prepared) {
+    let state = app.state::<AppState>();
     let target = prepared.route.target;
     let source_badge = prepared.detected.badge().to_string();
     let id = state.inbound_gate.guard().request();

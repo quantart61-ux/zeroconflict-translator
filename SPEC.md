@@ -95,7 +95,7 @@ RULES:
 Before inserting input into `<source_text>...</source_text>`, sanitize/neutralize any literal `<source_text>` or `</source_text>` tags inside the user text.
 
 ### Future v2 Extension Point
-Define `InputSource` trait (`src-tauri/src/core/input_source.rs`) with `ClipboardInputSource` implemented in v1 and commented design contract for future `OneShotOcrInputSource` (triggered by hotkey once, never continuous capture).
+Define `InputSource` trait (`src-tauri/src/core/input_source.rs`) with `ClipboardInputSource` implemented in v1 and commented design contract for `OneShotOcrInputSource` (triggered by hotkey once, never continuous capture). The one-shot region source is implemented since 2026-12-20 (`core/region.rs`, `platform/screen_capture.rs`, `platform/ocr.rs`, `region.rs`).
 
 ## 5. Error Handling & States
 Map all failures to clean typed errors with localized messages (`vi`/`en`), never silently hanging or leaking secrets:

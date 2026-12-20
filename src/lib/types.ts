@@ -75,6 +75,11 @@ export interface Settings {
   /** Empty = unassigned. */
   hotkey_pin_toast: string;
   toast_motion: ToastMotion;
+  /** Empty = unassigned. */
+  hotkey_region: string;
+  /** Empty = unassigned. */
+  hotkey_region_pick: string;
+  region: ScreenRegion | null;
   toast_corner: ToastCorner;
   /** Spot the user picked (percent of the screen); null = use `toast_corner`. */
   toast_custom: ToastPoint | null;
@@ -103,6 +108,8 @@ export interface HotkeyReport {
   quickInput: string | null;
   togglePause: string | null;
   pinToast: string | null;
+  region: string | null;
+  regionPick: string | null;
 }
 
 /** Service status shown in the tray and Settings (`health.*` i18n codes). */
@@ -138,6 +145,13 @@ export interface HotkeyCheck {
 
 export type ToastKind = "translation" | "sent" | "error" | "preview" | "pending";
 export type ToastMotion = "anchored" | "follow";
+
+export interface ScreenRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface CardBox {
   x: number;

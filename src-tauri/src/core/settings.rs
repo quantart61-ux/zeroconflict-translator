@@ -289,6 +289,12 @@ pub struct Settings {
     pub hotkey_pin_toast: String,
     /// Read popup: stay in its corner (hover to stop and scroll) or follow the cursor.
     pub toast_motion: ToastMotion,
+    /// Capture the saved screen region once and translate it. Empty = unassigned.
+    pub hotkey_region: String,
+    /// Choose a new screen region (then translate it). Empty = unassigned.
+    pub hotkey_region_pick: String,
+    /// The screen region to read (a game's chat box), physical px. `None` = not chosen yet.
+    pub region: Option<crate::core::region::ScreenRegion>,
     pub toast_corner: ToastCorner,
     /// Where the user placed the toast (e.g. next to the game's chat box).
     /// `None` = use `toast_corner`.
@@ -343,6 +349,9 @@ impl Default for Settings {
             hotkey_toggle_pause: "Ctrl+Alt+P".into(),
             hotkey_pin_toast: "Ctrl+Alt+Space".into(),
             toast_motion: ToastMotion::Anchored,
+            hotkey_region: "Ctrl+Alt+R".into(),
+            hotkey_region_pick: "Ctrl+Alt+Shift+R".into(),
+            region: None,
             toast_corner: ToastCorner::TopRight,
             toast_custom: None,
             toast_opacity: 0.88,
@@ -454,6 +463,25 @@ impl Settings {
         if self.hotkey_pin_toast == self.hotkey_quick_input || self.hotkey_pin_toast == self.hotkey_toggle_pause {
             self.hotkey_pin_toast.clear();
         }
+        // Optional hotkeys: invalid ones are dropped, and one already used by an
+        // earlier action is unassigned (the earlier action keeps it).
+        let mut taken = vec![
+            self.hotkey_quick_input.clone(),
+            self.hotkey_toggle_pause.clone(),
+            self.hotkey_pin_toast.clone(),
+        ];
+        for key in [&mut self.hotkey_region, &mut self.hotkey_region_pick] {
+            *key = if key.trim().is_empty() {
+                String::new()
+            } else {
+                Hotkey::parse(key).map(|h| h.to_display()).unwrap_or_default()
+            };
+            if !key.is_empty() && taken.contains(key) {
+                key.clear();
+            }
+            taken.push(key.clone());
+        }
+        self.region = self.region.and_then(crate::core::region::ScreenRegion::normalized);
         self
     }
 

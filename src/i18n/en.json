@@ -64,6 +64,12 @@
     "forbidden": "This action is not allowed from this window.",
     "stale": "An outdated request was ignored.",
     "unknown": "Something went wrong. Try again.",
+    "ocr_no_text": "No text found in the region. Choose the chat box again (Ctrl+Alt+Shift+R), or check that the language's text recognition is installed in Windows (Settings → Screen region).",
+    "ocr_already_native": "The region is already in your language: nothing to translate.",
+    "ocr_unavailable": "Windows has no text recognition for the languages you read. Add it in Windows Settings → Time & language → Language & region (details in Settings → Screen region).",
+    "ocr_failed": "Windows could not read the region. Try again.",
+    "capture_failed": "The region could not be captured. If the game runs in Exclusive Fullscreen, switch it to Borderless Windowed.",
+    "invalid_region": "That box is too small. Drag a box around the chat.",
     "config": {
       "endpoint_not_https": "The endpoint must use https:// (only a gateway on this PC may use http://localhost).",
       "endpoint_invalid": "Invalid endpoint (no ?, # or unusual characters).",
@@ -109,6 +115,12 @@
     "backTitle": "What your message says",
     "translating": "Translating…",
     "pinned": "Pinned"
+  },
+  "region": {
+    "hint": "Drag a box around the chat you want to read",
+    "keys": "Enter: keep the current region · Esc: cancel",
+    "keysFirst": "The app remembers it: next time one key press reads it · Esc: cancel",
+    "current": "Current region"
   },
   "quickInput": {
     "placeholder": "Type to send · paste a message to read it",
@@ -222,6 +234,22 @@
       "fullscreenNote": "The overlay never touches the game, so it appears over Borderless Windowed or Windowed games only, not Exclusive Fullscreen.",
       "spot": "Popup position",
       "spotHint": "Click or drag to where the game chat is on your screen, then press Preview to check."
+    },
+    "region": {
+      "section": "Translate a screen region",
+      "desc": "For games whose chat cannot be copied. Choose the chat box once; then one key press reads it with Windows' built-in OCR and shows the translation. The screen is read only when you press the key, never continuously, and the picture is deleted right after.",
+      "area": "Region",
+      "areaSet": "A region is saved. Choose again if you moved the chat box or changed resolution.",
+      "areaNone": "No region yet. The first press of the key also opens the picker.",
+      "pick": "Choose region",
+      "repick": "Choose again",
+      "hotkey": "Read the region",
+      "hotkeyHint": "Reads the newest lines at the bottom of the region.",
+      "hotkeyPick": "Choose a new region",
+      "ocr": "Text recognition languages in Windows",
+      "ocrHint": "Windows reads text with the language packs installed on this PC.",
+      "ocrMissing": "Missing: {langs}. To read them, open Windows Settings → Time & language → Language & region, add the language, and make sure its optional feature \"Optical character recognition\" is installed.",
+      "ocrNone": "None installed"
     },
     "provider": {
       "sectionProvider": "Translation provider",

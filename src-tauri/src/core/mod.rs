@@ -16,6 +16,7 @@ pub mod placement;
 pub mod prefix_cleaner;
 pub mod request_seq;
 pub mod router;
+pub mod region;
 pub mod settings;
 pub mod toast_track;
 pub mod usage;

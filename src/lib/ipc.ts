@@ -20,6 +20,14 @@ export const ipc = {
   /** Card boxes (CSS px) so the backend knows when the cursor is over one. */
   toastLayout: (cards: CardBox[], pinned: boolean) => invoke<void>("toast_layout", { cards, pinned }),
 
+  // region picker window
+  /** The box the user drew, in CSS px of the picker window. */
+  regionPick: (x: number, y: number, w: number, h: number) => invoke<void>("region_pick", { x, y, w, h }),
+  regionCancel: () => invoke<void>("region_cancel"),
+  // settings window (region)
+  openRegionPicker: () => invoke<void>("open_region_picker"),
+  ocrLanguages: () => invoke<Lang[]>("ocr_languages"),
+
   // quick-input window
   quickInputState: () => invoke<QuickInputState>("quick_input_state"),
   /** `pasted`: the text came in by paste (a pasted message may be someone else's, to read). */

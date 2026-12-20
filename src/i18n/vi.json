@@ -64,6 +64,12 @@
     "forbidden": "Thao tác không được phép từ cửa sổ này.",
     "stale": "Yêu cầu cũ đã bị bỏ qua.",
     "unknown": "Đã xảy ra lỗi. Thử lại.",
+    "ocr_no_text": "Không thấy chữ trong vùng. Chọn lại khung chat (Ctrl+Alt+Shift+R), hoặc kiểm tra Windows đã cài nhận dạng chữ cho ngôn ngữ đó chưa (Cài đặt → Dịch vùng màn hình).",
+    "ocr_already_native": "Vùng này đã là tiếng của bạn, không cần dịch.",
+    "ocr_unavailable": "Windows chưa có nhận dạng chữ cho các ngôn ngữ bạn đọc. Thêm trong Cài đặt Windows → Time & language → Language & region (xem Cài đặt → Dịch vùng màn hình).",
+    "ocr_failed": "Windows không đọc được vùng này. Thử lại.",
+    "capture_failed": "Không chụp được vùng. Nếu game chạy Exclusive Fullscreen, hãy chuyển sang Borderless Windowed.",
+    "invalid_region": "Khung quá nhỏ. Hãy kéo khung quanh đoạn chat.",
     "config": {
       "endpoint_not_https": "Endpoint phải dùng https:// (riêng cổng chạy trên chính máy này được dùng http://localhost).",
       "endpoint_invalid": "Endpoint không hợp lệ (không được chứa ?, # hoặc ký tự lạ).",
@@ -109,6 +115,12 @@
     "backTitle": "Nghĩa của câu bạn sắp gửi",
     "translating": "Đang dịch…",
     "pinned": "Đã ghim"
+  },
+  "region": {
+    "hint": "Kéo khung quanh đoạn chat bạn muốn đọc",
+    "keys": "Enter: giữ vùng hiện tại · Esc: hủy",
+    "keysFirst": "App sẽ nhớ vùng này: lần sau chỉ cần bấm một phím · Esc: hủy",
+    "current": "Vùng hiện tại"
   },
   "quickInput": {
     "placeholder": "Gõ câu để gửi · dán tin để đọc nghĩa",
@@ -222,6 +234,22 @@
       "fullscreenNote": "Overlay không can thiệp game nên chỉ hiện trên game chạy Borderless Windowed hoặc Windowed, không hiện trên Exclusive Fullscreen.",
       "spot": "Vị trí popup",
       "spotHint": "Bấm hoặc kéo tới chỗ khung chat của game trên màn hình, rồi bấm Xem thử để kiểm tra."
+    },
+    "region": {
+      "section": "Dịch vùng màn hình",
+      "desc": "Dành cho game không copy được chat. Chọn khung chat một lần; sau đó bấm một phím là Windows tự đọc chữ (OCR có sẵn) và hiện bản dịch. Màn hình chỉ được đọc khi bạn bấm phím, không bao giờ liên tục, và ảnh bị xóa ngay sau đó.",
+      "area": "Vùng",
+      "areaSet": "Đã lưu một vùng. Chọn lại nếu bạn dời khung chat hoặc đổi độ phân giải.",
+      "areaNone": "Chưa có vùng. Lần đầu bấm phím cũng sẽ mở màn hình chọn vùng.",
+      "pick": "Chọn vùng",
+      "repick": "Chọn lại",
+      "hotkey": "Đọc vùng",
+      "hotkeyHint": "Đọc các dòng mới nhất ở cuối vùng.",
+      "hotkeyPick": "Chọn vùng mới",
+      "ocr": "Ngôn ngữ nhận dạng chữ của Windows",
+      "ocrHint": "Windows đọc chữ bằng các gói ngôn ngữ đã cài trên máy.",
+      "ocrMissing": "Còn thiếu: {langs}. Để đọc được, mở Cài đặt Windows → Time & language → Language & region, thêm ngôn ngữ đó và đảm bảo tính năng \"Optical character recognition\" của nó đã được cài.",
+      "ocrNone": "Chưa cài ngôn ngữ nào"
     },
     "provider": {
       "sectionProvider": "Nhà cung cấp dịch",

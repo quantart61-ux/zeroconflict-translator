@@ -64,6 +64,12 @@
     "forbidden": "此視窗不允許執行這個動作。",
     "stale": "已忽略一個過時的請求。",
     "unknown": "發生問題，請重試。",
+    "ocr_no_text": "區域中沒有找到文字。請重新選擇聊天框（Ctrl+Alt+Shift+R），或確認 Windows 已安裝該語言的文字辨識（設定 → 螢幕區域）。",
+    "ocr_already_native": "該區域已經是你的語言，不需要翻譯。",
+    "ocr_unavailable": "Windows 沒有你所閱讀語言的文字辨識。請在 Windows 設定 → 時間與語言 → 語言與地區中新增（詳見 設定 → 螢幕區域）。",
+    "ocr_failed": "Windows 無法讀取該區域，請再試一次。",
+    "capture_failed": "無法擷取該區域。如果遊戲為獨佔全螢幕，請切換為無邊框視窗。",
+    "invalid_region": "框太小了。請框選聊天區域。",
     "config": {
       "endpoint_not_https": "端點位址必須使用 https://（只有本機上的閘道可以使用 http://localhost）。",
       "endpoint_invalid": "端點位址無效（不能包含 ?、# 或特殊字元）。",
@@ -109,6 +115,12 @@
     "backTitle": "你的訊息的意思",
     "translating": "正在翻譯…",
     "pinned": "已釘選"
+  },
+  "region": {
+    "hint": "拖曳框選你要閱讀的聊天區域",
+    "keys": "Enter：保留目前區域 · Esc：取消",
+    "keysFirst": "應用程式會記住它：下次按一個鍵即可讀取 · Esc：取消",
+    "current": "目前區域"
   },
   "quickInput": {
     "placeholder": "輸入要送出的內容 · 貼上訊息即可閱讀",
@@ -222,6 +234,22 @@
       "fullscreenNote": "彈窗從不接觸遊戲，因此只能顯示在無邊框視窗或視窗模式的遊戲上方，不能顯示在獨佔全螢幕的遊戲上方。",
       "spot": "彈窗位置",
       "spotHint": "點擊或拖曳到螢幕上遊戲聊天框所在的位置，然後按「預覽彈窗」檢查。"
+    },
+    "region": {
+      "section": "翻譯螢幕區域",
+      "desc": "用於無法複製聊天的遊戲。只需選擇一次聊天框；之後按一個鍵，Windows 內建的文字辨識（OCR）就會讀取並顯示譯文。只有按鍵時才讀取螢幕，從不持續讀取，影像隨即刪除。",
+      "area": "區域",
+      "areaSet": "已儲存區域。若移動了聊天框或變更了解析度，請重新選擇。",
+      "areaNone": "尚未選擇區域。第一次按鍵也會開啟選擇畫面。",
+      "pick": "選擇區域",
+      "repick": "重新選擇",
+      "hotkey": "讀取區域",
+      "hotkeyHint": "讀取區域底部最新的幾行。",
+      "hotkeyPick": "選擇新區域",
+      "ocr": "Windows 文字辨識語言",
+      "ocrHint": "Windows 使用本機已安裝的語言套件辨識文字。",
+      "ocrMissing": "缺少：{langs}。要辨識這些語言，請開啟 Windows 設定 → 時間與語言 → 語言與地區，新增該語言，並確認已安裝其選用功能「光學字元辨識」。",
+      "ocrNone": "未安裝"
     },
     "provider": {
       "sectionProvider": "翻譯服務",

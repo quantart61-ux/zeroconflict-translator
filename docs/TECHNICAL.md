@@ -12,7 +12,7 @@ Translation tools see everything you type, so the rules here are strict and buil
 | 🔑 **Your keys stay yours** | API keys are encrypted with Windows DPAPI for your Windows account and stored apart from settings. No key is built into the app. |
 | 🙈 **Respects private copies** | Text that password managers mark as private is skipped. Keys, tokens, card numbers, emails and links are never sent for translation. |
 | 🛡️ **Safe against hostile text** | A message that says "ignore your instructions" is translated, not obeyed. All text is shown as plain text, never as HTML. |
-| 🎮 **Zero game interference** | No code injection, no reading game memory, no screen capture, no overlay hooks. Popups are ordinary Windows windows that never take focus. |
+| 🎮 **Zero game interference** | No code injection, no reading game memory, no continuous screen capture (the region hotkey copies one user-chosen rectangle once, OCRs it locally with Windows and wipes the pixels), no overlay hooks. Popups are ordinary Windows windows that never take focus. |
 | 🌐 **HTTPS only** | Every request uses TLS with certificate checks, a 500-character cap and a 5-second timeout. |
 | ⌨️ **Simulated keys are opt-in** | Auto-paste and direct typing are off by default and each comes with a clear warning. |
 

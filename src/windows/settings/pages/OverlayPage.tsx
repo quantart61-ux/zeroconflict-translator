@@ -7,6 +7,7 @@ import { Slider } from "../../../components/Slider";
 import { ipc } from "../../../lib/ipc";
 import type { ToastCorner, ToastMotion, ToastPoint } from "../../../lib/types";
 import { HotkeyField } from "../HotkeyField";
+import { RegionCard } from "./RegionCard";
 import { ToastSpotPicker } from "./ToastSpotPicker";
 import type { PageProps } from "./types";
 
@@ -79,6 +80,7 @@ export function OverlayPage({ t, view, update }: PageProps) {
           </Button>
         </Field>
       </Card>
+      <RegionCard t={t} view={view} update={update} />
       <Banner tone="info">{t("settings.overlay.fullscreenNote")}</Banner>
     </>
   );

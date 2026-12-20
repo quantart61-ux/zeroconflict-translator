@@ -18,6 +18,20 @@ pub fn monitor_for_point(x: i32, y: i32) -> (Rect, f64) {
     work_and_scale(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) })
 }
 
+/// Whole monitor (not just the work area) under a screen point + its scale.
+pub fn bounds_for_point(x: i32, y: i32) -> (Rect, f64) {
+    let hmon = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+    let (_, scale) = work_and_scale(hmon);
+    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let rect = if unsafe { GetMonitorInfoW(hmon, &mut info) }.as_bool() {
+        let r = info.rcMonitor;
+        Rect { x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }
+    } else {
+        Rect { x: 0, y: 0, w: 1920, h: 1080 }
+    };
+    (rect, scale)
+}
+
 fn work_and_scale(hmon: HMONITOR) -> (Rect, f64) {
     unsafe {
         let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };

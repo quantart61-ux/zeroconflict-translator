@@ -9,7 +9,11 @@ pub mod dialog;
 #[cfg(windows)]
 pub mod direct_typing;
 #[cfg(windows)]
+pub mod ocr;
+#[cfg(windows)]
 pub mod refine_link;
+#[cfg(windows)]
+pub mod screen_capture;
 #[cfg(windows)]
 pub mod focus;
 pub mod game;

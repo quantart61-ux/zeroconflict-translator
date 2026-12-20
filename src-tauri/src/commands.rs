@@ -118,6 +118,37 @@ pub fn toast_layout(app: AppHandle, window: WebviewWindow, cards: Vec<crate::toa
     Ok(())
 }
 
+// ---------------------------------------------------------- region picker window
+
+/// The user drew a box around the text to read (CSS px of the picker window).
+#[tauri::command]
+pub fn region_pick(app: AppHandle, window: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> CmdResult<()> {
+    ensure(&window, crate::region::REGION)?;
+    crate::region::on_picked(&app, &window, x, y, w, h).map_err(OutboundError::new)
+}
+
+#[tauri::command]
+pub fn region_cancel(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {
+    ensure(&window, crate::region::REGION)?;
+    crate::region::on_cancel(&app);
+    Ok(())
+}
+
+/// Settings: open the region picker.
+#[tauri::command]
+pub fn open_region_picker(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {
+    ensure(&window, SETTINGS)?;
+    crate::region::open_picker(&app);
+    Ok(())
+}
+
+/// Settings: OCR languages installed in Windows.
+#[tauri::command]
+pub fn ocr_languages(window: WebviewWindow) -> CmdResult<Vec<crate::core::lang::Lang>> {
+    ensure(&window, SETTINGS)?;
+    Ok(crate::region::installed_langs())
+}
+
 // ---------------------------------------------------------- quick-input window
 
 #[tauri::command]
@@ -268,6 +299,8 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     if new.hotkey_quick_input != old.hotkey_quick_input
         || new.hotkey_toggle_pause != old.hotkey_toggle_pause
         || new.hotkey_pin_toast != old.hotkey_pin_toast
+        || new.hotkey_region != old.hotkey_region
+        || new.hotkey_region_pick != old.hotkey_region_pick
     {
         hotkeys::apply_and_report(&app, &new);
     }

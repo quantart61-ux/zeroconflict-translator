@@ -43,13 +43,19 @@ Bấm **Ctrl+Alt+T**, gõ câu trả lời bằng tiếng của bạn rồi **En
 
 Thanh nhập nhớ bạn đang nói chuyện với ai. Vừa đọc tin tiếng Trung thì nó trả lời bằng tiếng Trung; **Tab** để đổi ngôn ngữ. Dùng được với mọi bộ gõ Windows (Unikey, EVKey, Pinyin, Zhuyin, tiếng Hàn), nên **Enter** không bao giờ gửi nửa chữ.
 
+## Chat không copy được
+
+Có game không cho bôi đen chữ trong khung chat. Bấm **Ctrl+Alt+R** một lần rồi kéo khung quanh ô chat. Từ đó, cùng phím này sẽ đọc các dòng mới nhất trong khung bằng tính năng nhận dạng chữ có sẵn của Windows và hiện bản dịch, không cần rời game.
+
+Màn hình chỉ được đọc đúng lúc bạn bấm phím, không bao giờ liên tục, và ảnh bị xóa ngay sau đó. Windows đọc được những ngôn ngữ đã cài gói nhận dạng chữ; Cài đặt → Dịch vùng màn hình cho biết bạn đang có ngôn ngữ nào và cách thêm.
+
 ## Làm cho game
 
 ZeroConflict không bao giờ chạm vào tiến trình game. App chỉ đọc clipboard và vẽ các cửa sổ nhỏ của riêng nó.
 
 | | |
 |---|---|
-| **Không inject, không hook** | Không DLL, không hook overlay DirectX/Vulkan, không đọc bộ nhớ, không chụp màn hình. |
+| **Không inject, không hook** | Không DLL, không hook overlay DirectX/Vulkan, không đọc bộ nhớ, không chụp màn hình liên tục (phím đọc vùng chỉ chụp một ảnh khung bạn chọn, như công cụ chụp màn hình). |
 | **Không cướp focus** | Ô dịch không nhận bàn phím. Click chuột đi xuyên qua ô xuống game, trừ lúc bạn giữ chuột trên ô để cuộn. |
 | **Nhẹ** | Bộ cài 2 MB, lõi Rust, một biểu tượng ở khay hệ thống. Chạy nền chỉ có bộ nghe clipboard. |
 | **Borderless hoặc cửa sổ** | Hiện trên game chạy Borderless Windowed hoặc Windowed. |
@@ -74,6 +80,8 @@ Tiếng Việt · Tiếng Anh · Tiếng Trung giản thể · Tiếng Trung ph�
 | Trả lời (thanh nhập nhanh) | `Ctrl+Alt+T`, gõ, `Enter` |
 | Đổi ngôn ngữ trả lời | `Tab` trong thanh nhập |
 | Ghim ô dịch | `Ctrl+Alt+Space` |
+| Đọc vùng chat | `Ctrl+Alt+R` |
+| Chọn vùng mới | `Ctrl+Alt+Shift+R` |
 | Tạm dừng / chạy lại | `Ctrl+Alt+P` |
 
 Mọi phím tắt đều đổi được trong Cài đặt. Hướng dẫn chi tiết: [docs/HUONG_DAN.md](docs/HUONG_DAN.md).
@@ -121,7 +129,6 @@ Chỉ tới dịch vụ dịch bạn đã kết nối, qua HTTPS, và chỉ khi 
 
 ## Sắp tới
 
-- Dịch một vùng màn hình bằng một lần bấm, cho game không copy được chat
 - Thêm ngôn ngữ
 - Bộ cài có ký số và tự cập nhật
 - Gói dịch có sẵn, không cần key riêng
