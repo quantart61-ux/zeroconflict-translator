@@ -375,3 +375,20 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
   - "it" (đọc thành "ít") được chấp nhận: câu tiếng Anh vẫn giữ nguyên "it", vì từng câu tự bỏ phiếu xem đang viết tiếng gì.
 - **Thử nhanh:** `cargo run --example try -- "câu telex"` (trong `crates/ime-core`) in ra câu nguồn, câu dịch và các từ chưa biết.
 - **Thử thật:** trên bản cài, gõ vào chat skribbl.io qua tiến trình phụ, cả 8 câu mẫu ra đúng.
+
+### Hồ sơ theo game (bước 4, 2026-12-20)
+
+- **Dữ liệu:** `games.vi-en.json` dùng cùng định dạng mục và nhãn với từ điển chung. Test kiểm tra:
+  - mỗi game có id riêng, không trùng;
+  - mỗi game có ít nhất một cách nhận diện (tên file chạy hoặc tiêu đề);
+  - tên dùng để so khớp đều viết thường;
+  - mọi khoá gõ được bằng Telex.
+- **Thứ tự tra:** từ của game trước, từ điển chung sau, ở cùng một độ dài cụm. Cụm dài vẫn thắng: "đi rừng" chung vẫn thắng "rừng" của game.
+- **Crate mới `crates/window-identity`:**
+  - Không thêm gói bên ngoài. Chỉ thêm feature `Win32_System_Diagnostics_ToolHelp` cho crate `windows` có sẵn.
+  - Lý do là một crate riêng: CLAUDE.md quy tắc 7 nói code `win-input` chỉ chạy trong tiến trình phụ, mà app chính cũng cần nhận diện game.
+- **Không mở handle vào game:** dùng `CreateToolhelp32Snapshot` thay cho `OpenProcess` + `QueryFullProcessImageNameW`. Tiêu đề lấy bằng `GetWindowTextW`: với cửa sổ của tiến trình khác, hàm này đọc tiêu đề Windows đã lưu sẵn, không gửi thông điệp vào game.
+- **Log của tiến trình phụ** chỉ ghi id hồ sơ (`game profile: pubg`), không ghi tiêu đề cửa sổ.
+- **Thử thật:** trên bản cài, trong skribbl.io, hồ sơ được nhận qua tiêu đề và gõ ra "guess", "hint", "nice drawing". Ngoài hồ sơ vẫn ra "help me" như cũ.
+  - Lần chạy đầu ngay sau khi cài, script thử dừng sớm mà không in gì. Chạy lại thì qua. Mình chưa tìm ra nguyên nhân.
+  - Chưa thử trong các game có anti-cheat cấp nhân.

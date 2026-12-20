@@ -143,8 +143,10 @@ pub async fn quick_input_submit(
 pub fn quick_input_fast(app: AppHandle, window: WebviewWindow, text: String, target: Lang) -> CmdResult<Option<FastView>> {
     ensure(&window, QUICK_INPUT)?;
     let mut text = Zeroizing::new(text);
-    let s = app.state::<AppState>().settings_snapshot();
-    let view = fast_tier::view(&text, s.native_lang, target, s.fast_translate);
+    let state = app.state::<AppState>();
+    let s = state.settings_snapshot();
+    let game = state.quick_input.guard().game;
+    let view = fast_tier::view(&text, s.native_lang, target, s.fast_translate, game);
     text.zeroize();
     Ok(view)
 }

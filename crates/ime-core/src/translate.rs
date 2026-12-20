@@ -16,7 +16,11 @@
 //!
 //! The matched words then go through the light grammar (`grammar.rs`), unless
 //! the sentence is mostly English.
+//!
+//! With a game profile (`games.rs`), the game's own words are tried first at
+//! every phrase length: "cứu" is "revive" in PUBG, "help" elsewhere.
 
+use crate::games::Game;
 use crate::grammar::{self, Unit};
 use crate::lexicon::{self, Entry};
 use crate::telex;
@@ -93,8 +97,10 @@ fn join(parts: &[Chunk], f: impl Fn(&Chunk) -> &str) -> String {
 }
 
 /// Find the phrase starting at `i`: (number of words, English).
-fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static Entry)> {
-    for len in (1..=lexicon::max_words().min(cs.len() - i)).rev() {
+fn match_at(cs: &[Chunk], i: usize, lean: Lean, game: Option<&'static Game>) -> Option<(usize, &'static Entry)> {
+    let exact = |k: &str| game.and_then(|g| g.exact(k)).or_else(|| lexicon::exact(k));
+    let longest = lexicon::max_words().max(game.map_or(1, Game::max_words));
+    for len in (1..=longest.min(cs.len() - i)).rev() {
         let part = &cs[i..i + len];
         // A phrase never crosses punctuation.
         let broken = part.iter().any(|c| c.raw.is_empty())
@@ -106,13 +112,14 @@ fn match_at(cs: &[Chunk], i: usize, lean: Lean) -> Option<(usize, &'static Entry
         let raw = join(part, |c| &c.raw);
         if lean == Lean::English && part.iter().any(|c| c.ambiguous) {
             // An English-leaning sentence keeps "no", "do", "did" as English.
-            if let Some(en) = lexicon::exact(&raw) {
+            if let Some(en) = exact(&raw) {
                 return Some((len, en));
             }
             continue;
         }
         let vi = join(part, |c| &c.vi);
-        if let Some(en) = lexicon::exact(&vi).or_else(|| lexicon::exact(&raw)).or_else(|| lexicon::loose(&vi)) {
+        let in_game = game.and_then(|g| g.exact(&vi).or_else(|| g.exact(&raw)).or_else(|| g.loose(&vi)));
+        if let Some(en) = in_game.or_else(|| lexicon::exact(&vi).or_else(|| lexicon::exact(&raw)).or_else(|| lexicon::loose(&vi))) {
             return Some((len, en));
         }
     }
@@ -129,6 +136,11 @@ fn shown(c: &Chunk) -> &str {
 }
 
 pub fn translate(input: &str) -> Translation {
+    translate_for(input, None)
+}
+
+/// Translate with a game's own words layered over the base lexicon.
+pub fn translate_for(input: &str, game: Option<&'static Game>) -> Translation {
     let mut cs = chunks(input);
     let (lean, english) = vote(&mut cs);
     let source = cs.iter().map(|c| format!("{}{}{}", c.lead, shown(c), c.trail)).collect::<Vec<_>>().join(" ");
@@ -138,7 +150,7 @@ pub fn translate(input: &str) -> Translation {
     let mut i = 0;
     while i < cs.len() {
         let c = &cs[i];
-        let (len, en, tag) = match match_at(&cs, i, lean) {
+        let (len, en, tag) = match match_at(&cs, i, lean, game) {
             // A final "đi" after a verb phrase is the imperative particle:
             // "đi rừng đi" -> "go jungle". After a subject or không / chưa /
             // đang / đừng / sẽ it is the verb: "tôi không đi", "mn đi".
@@ -324,6 +336,21 @@ mod tests {
     fn grammar_leaves_english_sentences_alone() {
         assert_eq!(en("where are you"), "where are you");
         assert_eq!(en("I am not ready"), "I am not ready");
+    }
+
+    #[test]
+    fn game_words_win_while_that_game_is_in_front() {
+        let pubg = crate::games::by_id("pubg");
+        assert_eq!(en("cuwus tooi"), "help me");
+        assert_eq!(translate_for("cuwus tooi", pubg).text, "revive me");
+        assert_eq!(translate_for("cuwus nos", pubg).text, "revive them", "grammar still applies");
+        assert_eq!(translate_for("ddi rwngf ddi", pubg).text, "go jungle", "base words still work");
+        let skribbl = crate::games::by_id("skribbl");
+        assert!(!translate("ddoans ddi").unknown.is_empty());
+        assert_eq!(translate_for("ddoans ddi", skribbl).text, "guess");
+        assert_eq!(translate_for("gowij ys ddi", skribbl).text, "hint");
+        let lol = crate::games::by_id("lol");
+        assert_eq!(translate_for("roongf", lol).text, "drake");
     }
 
     #[test]

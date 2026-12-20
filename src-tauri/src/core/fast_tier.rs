@@ -8,6 +8,7 @@
 //!   Shift+Enter always uses the API.
 
 use crate::core::lang::Lang;
+use ime_core::games::Game;
 use serde::Serialize;
 
 /// Longest text the fast tier looks at (the bar holds 500 characters).
@@ -22,6 +23,8 @@ pub struct FastView {
     pub unknown: Vec<String>,
     /// Every word was understood: Enter sends `text` with no API call.
     pub complete: bool,
+    /// Name of the game whose own words were used, if any.
+    pub game: Option<String>,
 }
 
 /// True when the fast tier can translate this language pair.
@@ -31,7 +34,8 @@ pub fn supports(native: Lang, target: Lang) -> bool {
 
 /// The fast translation of `text`, or `None` when the tier is off, the pair is
 /// not supported, or there is nothing to show.
-pub fn view(text: &str, native: Lang, target: Lang, enabled: bool) -> Option<FastView> {
+/// `game` is the profile of the window behind the bar: its own words win.
+pub fn view(text: &str, native: Lang, target: Lang, enabled: bool, game: Option<&'static Game>) -> Option<FastView> {
     if !enabled || !supports(native, target) {
         return None;
     }
@@ -39,14 +43,15 @@ pub fn view(text: &str, native: Lang, target: Lang, enabled: bool) -> Option<Fas
     if text.is_empty() || text.chars().count() > MAX_CHARS {
         return None;
     }
-    let t = ime_core::translate::translate(text);
+    let t = ime_core::translate::translate_for(text, game);
     let complete = t.unknown.is_empty() && !t.text.trim().is_empty();
-    Some(FastView { text: t.text, unknown: t.unknown, complete })
+    Some(FastView { text: t.text, unknown: t.unknown, complete, game: game.map(|g| g.name.clone()) })
 }
 
-/// Parse the lexicon now, so the first key press in the bar is instant.
+/// Parse the lexicon and game profiles now, so the first key press is instant.
 pub fn warm() {
     ime_core::lexicon::warm();
+    ime_core::games::warm();
 }
 
 #[cfg(test)]
@@ -54,7 +59,15 @@ mod tests {
     use super::*;
 
     fn en(text: &str) -> Option<FastView> {
-        view(text, Lang::Vi, Lang::En, true)
+        view(text, Lang::Vi, Lang::En, true, None)
+    }
+
+    #[test]
+    fn the_game_behind_the_bar_adds_its_words() {
+        let pubg = ime_core::games::by_id("pubg");
+        let v = view("cứu tôi", Lang::Vi, Lang::En, true, pubg).unwrap();
+        assert_eq!((v.text.as_str(), v.game.as_deref()), ("revive me", Some("PUBG")));
+        assert_eq!(en("cứu tôi").unwrap().game, None);
     }
 
     #[test]
@@ -85,9 +98,9 @@ mod tests {
 
     #[test]
     fn off_unsupported_or_empty_gives_nothing() {
-        assert!(view("đi", Lang::Vi, Lang::En, false).is_none());
-        assert!(view("đi", Lang::Vi, Lang::Ko, true).is_none());
-        assert!(view("go", Lang::En, Lang::Vi, true).is_none());
+        assert!(view("đi", Lang::Vi, Lang::En, false, None).is_none());
+        assert!(view("đi", Lang::Vi, Lang::Ko, true, None).is_none());
+        assert!(view("go", Lang::En, Lang::Vi, true, None).is_none());
         assert!(en("   ").is_none());
         assert!(en(&"a ".repeat(400)).is_none());
     }

@@ -4,6 +4,7 @@
 //! There is no "armed without hook" state: without the hook the app cannot
 //! know when the user starts typing.
 
+use crate::games::Game;
 use crate::samples;
 use crate::telex;
 use crate::translate::{self, Translation};
@@ -56,6 +57,8 @@ pub struct Session {
     last_key: Option<Instant>,
     /// The last key was one that does nothing in a session.
     notice: bool,
+    /// The game profile of the window the session types into.
+    game: Option<&'static Game>,
 }
 
 impl Default for Session {
@@ -66,7 +69,7 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false }
+        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None }
     }
 
     pub fn state(&self) -> State {
@@ -82,15 +85,25 @@ impl Session {
         self.notice
     }
 
+    pub fn game(&self) -> Option<&'static Game> {
+        self.game
+    }
+
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
     /// Start a session. Returns false if one is already running.
     pub fn start(&mut self, now: Instant) -> bool {
+        self.start_for(now, None)
+    }
+
+    /// Start a session typing into a window with this game profile.
+    pub fn start_for(&mut self, now: Instant, game: Option<&'static Game>) -> bool {
         if self.state != State::Off {
             return false;
         }
+        self.game = game;
         self.state = State::Composing;
         self.id += 1;
         self.revision = 0;
@@ -116,7 +129,7 @@ impl Session {
                 text: samples::lookup(key).unwrap_or(key).to_owned(),
                 unknown: Vec::new(),
             },
-            None => translate::translate(&self.buffer),
+            None => translate::translate_for(&self.buffer, self.game),
         }
     }
 
@@ -292,6 +305,19 @@ mod tests {
         s.start(now);
         typed(&mut s, "nhes", now);
         assert_eq!(s.on_key(Key::Enter, now), Effect::Cancel);
+    }
+
+    #[test]
+    fn a_session_uses_the_game_profile_it_started_with() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start_for(now, crate::games::by_id("pubg"));
+        assert_eq!(s.game().map(|g| g.id.as_str()), Some("pubg"));
+        typed(&mut s, "cuwus tooi", now);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("revive me".into()));
+        s.finish_commit();
+        s.start(now);
+        assert!(s.game().is_none(), "the next session starts without it");
     }
 
     #[test]

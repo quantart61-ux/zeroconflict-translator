@@ -39,9 +39,18 @@ struct Section {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum RawEntry {
+pub(crate) enum RawEntry {
     Plain(String, String),
     Tagged(String, String, Tag),
+}
+
+impl RawEntry {
+    pub(crate) fn into_entry(self) -> Entry {
+        match self {
+            RawEntry::Plain(key, en) => Entry { key, en, tag: None },
+            RawEntry::Tagged(key, en, tag) => Entry { key, en, tag: Some(tag) },
+        }
+    }
 }
 
 /// Word class, only as much as the light grammar needs.
@@ -103,10 +112,7 @@ fn lexicon() -> &'static Lexicon {
             .sections
             .into_iter()
             .flat_map(|s| s.entries)
-            .map(|e| match e {
-                RawEntry::Plain(key, en) => Entry { key, en, tag: None },
-                RawEntry::Tagged(key, en, tag) => Entry { key, en, tag: Some(tag) },
-            })
+            .map(RawEntry::into_entry)
             .collect();
         let mut exact = HashMap::new();
         let mut loose = HashMap::new();
@@ -124,7 +130,7 @@ pub fn warm() {
     let _ = lexicon();
 }
 
-fn has_marks(s: &str) -> bool {
+pub(crate) fn has_marks(s: &str) -> bool {
     strip(s) != s
 }
 

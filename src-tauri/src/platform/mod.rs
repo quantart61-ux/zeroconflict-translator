@@ -8,6 +8,7 @@ pub mod dialog;
 pub mod direct_typing;
 #[cfg(windows)]
 pub mod focus;
+pub mod game;
 #[cfg(windows)]
 pub mod key_page;
 #[cfg(windows)]

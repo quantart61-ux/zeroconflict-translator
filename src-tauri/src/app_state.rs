@@ -58,6 +58,8 @@ pub struct QuickInputSession {
     pub prev_foreground: isize,
     /// Unsent draft preserved on Esc.
     pub draft: String,
+    /// Game profile of `prev_foreground` (its own words for the fast tier).
+    pub game: Option<&'static ime_core::games::Game>,
 }
 
 impl Drop for QuickInputSession {

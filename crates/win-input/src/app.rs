@@ -90,11 +90,13 @@ fn hint(mode: Mode) -> String {
 }
 
 fn render(app: &App) {
+    // The game profile in use, so the player knows which word list applies.
+    let game = app.session.game().map(|g| format!("{}  ·  ", g.name)).unwrap_or_default();
     let content = if app.session.source().is_empty() {
-        Content { main: "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)".into(), sub: hint(app.mode), phrase: false }
+        Content { main: "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)".into(), sub: format!("{game}{}", hint(app.mode)), phrase: false }
     } else {
         let view = app.session.view();
-        let mut sub = format!("VI: {}", view.source);
+        let mut sub = format!("{game}VI: {}", view.source);
         if !view.unknown.is_empty() {
             sub.push_str(&format!("   ·   chưa có trong từ điển: {}", view.unknown.join(", ")));
         }
@@ -144,9 +146,13 @@ fn start_session(app: &mut App) {
         return;
     }
     app.target = target;
-    if !app.session.start(Instant::now()) {
+    // Pick the game's word list from the window's exe name / title (names
+    // only: the game's process is never opened).
+    let game = window_identity::of_window(target.0 as isize).and_then(|id| ime_core::games::find(&id.exe, &id.title));
+    if !app.session.start_for(Instant::now(), game) {
         return;
     }
+    log(&format!("game profile: {}", game.map_or("none", |g| g.id.as_str())));
     // Read characters with the target window's own keyboard layout.
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(target, None)) };
     if !hook::install(app.hwnd, layout) {
@@ -399,6 +405,7 @@ pub fn run(opts: Options) -> i32 {
         };
         preview::init(hwnd);
         ime_core::lexicon::warm();
+        ime_core::games::warm();
         APP.with(|a| {
             *a.borrow_mut() = Some(App { session: Session::new(), mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None })
         });

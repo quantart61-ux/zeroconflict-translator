@@ -144,7 +144,7 @@ Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi nhữn
 | 1. Lõi `ime-core`, `win-input`, script thử thật | Xong (2026-12-20) |
 | 2. Gắn vào app | Xong (2026-12-20). Chi tiết bên dưới. |
 | 3. Từ điển nền + mẫu câu (D6) | Xong (2026-12-20). Chọn nghĩa (D7) dời lại, xem bên dưới. |
-| 4. Hồ sơ theo game | Chưa làm |
+| 4. Hồ sơ theo game | Xong (2026-12-20). Chi tiết bên dưới. |
 | 5. Tầng AI làm mượt câu | Chưa làm |
 
 Bước 2 gồm:
@@ -166,3 +166,19 @@ Bước 3 gồm:
   - Quy tắc chỉ áp lên từ có trong từ điển: gặp từ lạ hay con số thì mọi quy tắc dừng lại, không đoán.
   - Câu chủ yếu là tiếng Anh thì không áp mẫu nào.
 - **D7 (chọn nghĩa) dời lại:** cần hồ sơ theo game (bước 4) để chọn phím không đụng phím lịch sử chat của game.
+
+Bước 4 gồm:
+- **Dữ liệu:** `crates/ime-core/data/games.vi-en.json`, mỗi game một danh sách từ riêng, chồng lên từ điển chung.
+  - Lúc tra, từ của game được thử trước ở mọi độ dài cụm, rồi mới tới từ điển chung. Ví dụ trong PUBG, "cứu tôi" → "revive me".
+  - Có 6 game: LoL, Valorant, CS2, PUBG, Dota 2, skribbl.io.
+- **Nhận diện game:**
+  - Game trên máy: theo tên file chạy, lấy từ danh sách tiến trình của Windows (snapshot ToolHelp). App **không mở handle vào tiến trình game**, vì anti-cheat cấp nhân ghi lại và chặn việc mở handle đó.
+  - Game trên web: theo tiêu đề cửa sổ.
+  - Code nằm trong crate nhỏ `crates/window-identity`, dùng chung cho app và tiến trình phụ. Nhờ vậy app không phải kéo code của tiến trình phụ (`win-input`) vào.
+- **Nơi dùng:**
+  - Tiến trình phụ nhận diện lúc bắt đầu phiên gõ, và hiện tên game trên khung xem trước.
+  - Thanh gõ Ctrl+Alt+T nhận diện từ cửa sổ đứng sau thanh lúc mở, và hiện tên game cạnh câu dịch nhanh.
+- **Chưa làm:**
+  - Gửi tên game nhận được làm ngữ cảnh cho AI: cần đưa tên game vào khoá cache.
+  - Từ điển riêng của người chơi (D5).
+  - Chọn nghĩa (D7).

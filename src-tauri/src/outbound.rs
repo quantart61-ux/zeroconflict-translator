@@ -139,7 +139,8 @@ async fn send(
     }
     let id = state.outbound_seq.next();
     // Fast tier: every word known -> send the sentence the bar showed, offline.
-    let fast = if force_ai { None } else { fast_tier::view(&prepared.text, s.native_lang, target, s.fast_translate) };
+    let game = state.quick_input.guard().game;
+    let fast = if force_ai { None } else { fast_tier::view(&prepared.text, s.native_lang, target, s.fast_translate, game) };
     let (translated, offline) = match fast {
         Some(v) if v.complete => (v.text, true),
         _ => (cached_translate(app, &prepared.text, prepared.route.source, target).await?.0, false),

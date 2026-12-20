@@ -241,6 +241,7 @@ export function QuickInputApp() {
         <div className={`qi-footer qi-footer--fast${fast.complete ? " qi-footer--fast-ready" : ""}`} role="status">
           <span className="qi-fast-text">{fast.text || "…"}</span>
           <span className="qi-fast-hint">
+            {fast.game ? `${fast.game} · ` : ""}
             {fast.complete ? t("quickInput.fastReady") : t("quickInput.fastUnknown", { words: fast.unknown.join(", ") })}
           </span>
         </div>

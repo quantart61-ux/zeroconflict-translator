@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "note": "Per-game word lists, layered over lexicon.vi-en.json: a game's entries win over the base lexicon while that game is in front. Same entry format and tags as the lexicon. A game is recognised by its exe file name (lower-case, as Windows lists the process) or, for browser games, by a lower-case piece of the window title. Only names are read, never the game itself.",
+  "games": [
+    {
+      "id": "lol",
+      "name": "League of Legends",
+      "exe": ["league of legends.exe"],
+      "title": [],
+      "entries": [
+        ["rồng", "drake", "n"],
+        ["rồng ngàn tuổi", "elder drake", "n"],
+        ["sứ giả", "herald", "n"],
+        ["trụ", "turret", "n"],
+        ["phá trụ", "take turret", "v"],
+        ["đẩy trụ", "push turret", "v"],
+        ["lính", "minions", "n"],
+        ["bùa xanh", "blue", "n"],
+        ["bùa đỏ", "red", "n"],
+        ["hồi chiêu", "cd", "n"],
+        ["người đi rừng", "jungler", "who"],
+        ["thiêu đốt", "ignite", "n"],
+        ["dịch chuyển", "TP", "n"],
+        ["xạ thủ", "adc", "who"],
+        ["hỗ trợ", "supp", "who"]
+      ]
+    },
+    {
+      "id": "valorant",
+      "name": "Valorant",
+      "exe": ["valorant-win64-shipping.exe"],
+      "title": [],
+      "entries": [
+        ["bom", "spike", "n"],
+        ["cài bom", "plant spike", "v"],
+        ["gỡ bom", "defuse spike", "v"],
+        ["khói", "smoke", "n"],
+        ["chớp", "flash", "n"],
+        ["mù", "flashed", "st"],
+        ["tiết kiệm", "save", "v"],
+        ["mua full", "full buy", "v"],
+        ["súng ngắm", "op", "n"],
+        ["góc", "angle", "n"],
+        ["xoay site", "rotate", "v"]
+      ]
+    },
+    {
+      "id": "cs2",
+      "name": "Counter-Strike 2",
+      "exe": ["cs2.exe"],
+      "title": [],
+      "entries": [
+        ["khói", "smoke", "n"],
+        ["lựu", "nade", "n"],
+        ["chớp", "flash", "n"],
+        ["mù", "flashed", "st"],
+        ["tiết kiệm", "save", "v"],
+        ["mua full", "full buy", "v"],
+        ["súng ngắm", "AWP", "n"],
+        ["bộ gỡ bom", "kit", "n"],
+        ["góc", "angle", "n"]
+      ]
+    },
+    {
+      "id": "pubg",
+      "name": "PUBG",
+      "exe": ["tslgame.exe"],
+      "title": [],
+      "entries": [
+        ["cứu", "revive", "v"],
+        ["cứu tôi", "revive me", "v"],
+        ["cứu mình", "revive me", "v"],
+        ["gục", "knocked", "st"],
+        ["bị gục", "knocked", "st"],
+        ["bo xanh", "blue zone", "n"],
+        ["bo đỏ", "red zone", "n"],
+        ["chạy bo", "rotate", "v"],
+        ["hòm", "crate", "n"],
+        ["xe", "vehicle", "n"],
+        ["băng", "bandage", "n"],
+        ["hộp cứu thương", "medkit", "n"],
+        ["nước tăng lực", "energy drink", "n"],
+        ["nhảy dù", "drop", "v"],
+        ["đồ", "loot", "n"],
+        ["nhặt đồ", "loot", "v"],
+        ["bắn tỉa", "snipe", "v"]
+      ]
+    },
+    {
+      "id": "dota2",
+      "name": "Dota 2",
+      "exe": ["dota2.exe"],
+      "title": [],
+      "entries": [
+        ["nhà chính", "ancient", "n"],
+        ["rosh", "Roshan", "n"],
+        ["lính", "creeps", "n"],
+        ["khiên", "aegis", "n"],
+        ["dịch chuyển", "TP", "n"],
+        ["hồi chiêu", "cd", "n"]
+      ]
+    },
+    {
+      "id": "skribbl",
+      "name": "skribbl.io",
+      "exe": [],
+      "title": ["skribbl"],
+      "entries": [
+        ["vẽ", "draw", "v"],
+        ["vẽ đẹp", "nice drawing", "st"],
+        ["vẽ xấu", "bad drawing", "st"],
+        ["đoán", "guess", "v"],
+        ["đoán được", "got it", "v"],
+        ["gợi ý", "hint", "n"],
+        ["chữ", "word", "n"],
+        ["từ", "word", "n"],
+        ["lượt", "turn", "n"],
+        ["điểm", "points", "n"],
+        ["đúng", "correct", "st"],
+        ["sai", "wrong", "st"],
+        ["bỏ qua", "skip", "v"],
+        ["là gì", "what is it", "q"]
+      ]
+    }
+  ]
+}

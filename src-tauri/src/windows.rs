@@ -180,6 +180,7 @@ pub fn toggle_quick_input(app: &AppHandle) {
             qi.open = true;
             qi.session = qi.session.wrapping_add(1);
             qi.prev_foreground = if fg == h { 0 } else { fg };
+            qi.game = crate::platform::game::of_window(qi.prev_foreground);
         }
         let (rect, scale) = monitor::monitor_for_window(fg);
         let p = quick_input_placement(rect, scale);
@@ -194,6 +195,7 @@ pub fn toggle_quick_input(app: &AppHandle) {
                 let mut qi = state.quick_input.guard();
                 qi.open = false;
                 qi.prev_foreground = 0;
+                qi.game = None;
             }
             window_style::hide(h);
             let s = state.settings_snapshot();
@@ -231,6 +233,7 @@ pub fn dismiss_quick_input(app: &AppHandle, restore_focus: bool, auto_paste: boo
                 return;
             }
             qi.open = false;
+            qi.game = None;
             std::mem::take(&mut qi.prev_foreground)
         };
         // Any translation still in flight belongs to a session that is now over:

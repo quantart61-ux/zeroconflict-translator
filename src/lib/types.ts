@@ -162,6 +162,8 @@ export interface FastView {
   unknown: string[];
   /** Every word known: Enter sends `text` with no API call. */
   complete: boolean;
+  /** Name of the game whose own words were used (window behind the bar). */
+  game: string | null;
 }
 
 /** Error shape returned by every command. */
