@@ -13,3 +13,5 @@ publish = false
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+# Wipe the typed sentence from memory when a session ends (same version as the app).
+zeroize = "1.9.2"

@@ -9,9 +9,12 @@
 //! 2. Shift, Ctrl, Alt and Caps Lock always pass.
 //! 3. Keys already down when the session starts do not type: their
 //!    auto-repeat is held back and their release passes.
-//! 4. After Enter nothing new is held back; only the release (and
-//!    auto-repeat) of keys already held back, so the app can wait for the
-//!    Enter release before it sends. `drained` reports the last such release.
+//! 4. Enter does not stop capturing by itself: the session may refuse it (no
+//!    complete translation) and the player keeps typing. Only when the app
+//!    commits does it call `stop`. After that nothing new is held back; only
+//!    the release (and auto-repeat) of keys already held back, so the app can
+//!    wait for the Enter release before it sends. `drained` reports the last
+//!    such release.
 
 use ime_core::session::Key;
 
@@ -126,6 +129,11 @@ impl KeyState {
         self.capturing
     }
 
+    /// The session committed: hold back nothing new from now on (invariant 4).
+    pub fn stop(&mut self) {
+        self.capturing = false;
+    }
+
     /// True while a key whose press was held back has not been released.
     pub fn pending_releases(&self) -> bool {
         self.held_back.iter().any(|&b| b)
@@ -190,9 +198,6 @@ impl KeyState {
                 None => Key::Unsupported,
             },
         };
-        if key == Key::Enter {
-            self.capturing = false;
-        }
         self.held_back[i] = true;
         Outcome::hold().with(HookEvent::Key(key))
     }
@@ -226,6 +231,8 @@ mod tests {
     fn enter_waits_for_its_release_then_reports_drained() {
         let mut s = KeyState::begin(|_| false);
         assert_eq!(key(&mut s, vk::RETURN, false).event, Some(HookEvent::Key(Key::Enter)));
+        assert!(s.capturing(), "Enter alone does not stop: the session may refuse it");
+        s.stop();
         assert!(!s.capturing());
         assert!(s.pending_releases());
         // Auto-repeat of Enter is held back too.
@@ -235,6 +242,25 @@ mod tests {
         let up = key(&mut s, vk::RETURN, true);
         assert_eq!(up.verdict, Verdict::Hold);
         assert!(up.drained);
+    }
+
+    #[test]
+    fn refused_enter_keeps_capturing() {
+        let mut s = KeyState::begin(|_| false);
+        key(&mut s, vk::RETURN, false);
+        let up = key(&mut s, vk::RETURN, true);
+        assert_eq!(up.verdict, Verdict::Hold, "its press was held back");
+        assert!(!up.drained, "not committing");
+        assert_eq!(key(&mut s, A, false).verdict, Verdict::Hold, "the next letter still goes to the session");
+    }
+
+    #[test]
+    fn enter_released_before_the_commit_needs_no_wait() {
+        let mut s = KeyState::begin(|_| false);
+        key(&mut s, vk::RETURN, false);
+        key(&mut s, vk::RETURN, true);
+        s.stop();
+        assert!(!s.pending_releases(), "the app sends at once");
     }
 
     #[test]
@@ -301,6 +327,9 @@ mod tests {
             for _ in 0..30 {
                 if hooked && next(25) == 0 {
                     hooked = false; // session ended, hook removed
+                }
+                if hooked && next(10) == 0 {
+                    s.stop(); // the session committed
                 }
                 let k = pool[next(pool.len() as u64) as usize];
                 let i = usize::from(k);

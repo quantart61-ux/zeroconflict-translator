@@ -90,6 +90,11 @@ pub fn next_event() -> Option<HookEvent> {
     QUEUE.with(|q| q.borrow_mut().pop_front())
 }
 
+/// The session committed: hold back nothing new (keylogic invariant 4).
+pub fn stop_capturing() {
+    STATE.with(|s| s.borrow_mut().stop());
+}
+
 /// True while a key whose press was held back has not been released yet.
 pub fn pending_keyups() -> bool {
     STATE.with(|s| s.borrow().pending_releases())

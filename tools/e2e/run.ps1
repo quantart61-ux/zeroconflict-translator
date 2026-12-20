@@ -187,10 +187,11 @@ if ($Phase -eq "translate") {
   $tcases = [ordered]@{
     "ddi rwngf ddi" = "go jungle"
     "di rung di" = "go jungle"
-    "caanr thaanj, ddichj owr buij" = "careful, enemy at bush"
-    "gom laij mid nhanh leen" = "group up mid hurry"
+    # No complete translation (word by word): Enter sends nothing.
+    "caanr thaanj, ddichj owr buij" = ""
+    "gom laij mid nhanh leen" = ""
     "cuwus tooi" = "help me"
-    "ko dc" = "no ok"
+    "ko dc" = ""
     ";zhx" = "HANGUL-OR-HAN"
   }
   foreach ($mode in ($Modes -split ',' | ForEach-Object { [int]$_ })) {
@@ -198,6 +199,7 @@ if ($Phase -eq "translate") {
     foreach ($typed in $tcases.Keys) {
       $before = Get-Text
       StartSession; TypeAscii $typed; Tap 0x0D; Start-Sleep -Milliseconds 700
+      if ($tcases[$typed] -eq "") { Tap 0x1B; Start-Sleep -Milliseconds 300 }
       $got = ((Get-Text).Substring($before.Length)).TrimEnd("`n").TrimEnd([char]0x23CE)
       # ;zhx is the fixed sample with a surrogate pair: 22 UTF-16 units, starts with U+20BB7.
       $ok = if ($typed -eq ";zhx") { $got.Length -eq 12 -and [char]::ConvertToUtf32($got, 0) -eq 0x20BB7 } else { $got -ceq $tcases[$typed] }
@@ -219,6 +221,7 @@ if ($Phase -eq "fixes") {
   Check "english: i did" "i did" { StartSession; TypeAscii "i did"; Tap 0x0D }
   Check "english: site a" "site a" { StartSession; TypeAscii "site a"; Tap 0x0D }
   Check "viet: lay do di" "take items" { StartSession; TypeAscii "lay do di"; Tap 0x0D }
+  Check "word by word: Enter sends nothing" "" { StartSession; TypeAscii "tooi muoons ddi rwngf"; Tap 0x0D; Start-Sleep -Milliseconds 400; Tap 0x1B }
   Check "backspace keeps tone" "go jungle" { StartSession; TypeAscii "ddi rwngf"; Tap 0x08; TypeAscii "g"; Tap 0x0D }
   Check "ctrl+backspace" "go mid" { StartSession; TypeAscii "ddi rwngf"; Combo @($CTRL) 0x08; TypeAscii "mid"; Tap 0x0D }
   Check "numpad digits" "15 min" { StartSession; Tap 0x61; Tap 0x65; TypeAscii " phuts"; Tap 0x0D }

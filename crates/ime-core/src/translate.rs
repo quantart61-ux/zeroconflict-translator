@@ -19,6 +19,16 @@
 //!
 //! With a game profile (`games.rs`), the game's own words are tried first at
 //! every phrase length: "cứu" is "revive" in PUBG, "help" elsewhere.
+//!
+//! `complete` says whether the sentence is a verified translation (shown as
+//! "●") or only words put side by side ("○", Enter does not send it). Every
+//! clause must be one of:
+//! - one lexicon or game phrase ("đi rừng", "gg"), numbers and words kept as
+//!   typed aside;
+//! - words a grammar rule accounted for, every one ("máu thấp", "tôi không đi");
+//! - words that already are English (or numbers), sent as typed.
+//!
+//! A word the lexicon does not know always makes the clause incomplete.
 
 use crate::games::Game;
 use crate::grammar::{self, Unit};
@@ -33,6 +43,22 @@ pub struct Translation {
     pub text: String,
     /// Words not in the lexicon (as shown in `source`).
     pub unknown: Vec<String>,
+    /// A verified translation, not words put side by side (module comment).
+    pub complete: bool,
+}
+
+/// Where one unit of the English sentence came from.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Origin {
+    /// A lexicon or game phrase.
+    Phrase,
+    /// Sent exactly as typed and correct that way: numbers, English words,
+    /// lexicon words whose English is the typed word ("gg", "farm").
+    AsTyped,
+    /// Not in the lexicon.
+    Unknown,
+    /// Dropped particle or punctuation only.
+    Nothing,
 }
 
 struct Chunk {
@@ -151,20 +177,31 @@ pub fn translate_with(input: &str, game: Option<&'static Game>, method: telex::M
     let source = cs.iter().map(|c| format!("{}{}{}", c.lead, shown(c), c.trail)).collect::<Vec<_>>().join(" ");
     let last_word = cs.iter().rposition(|c| !c.raw.is_empty());
     let mut units = Vec::new();
+    let mut origins = Vec::new();
     let mut unknown = Vec::new();
     let mut i = 0;
     while i < cs.len() {
         let c = &cs[i];
-        let (len, en, tag) = match match_at(&cs, i, lean, game) {
+        let (len, en, tag, origin) = match match_at(&cs, i, lean, game) {
             // A final "đi" after a verb phrase is the imperative particle:
             // "đi rừng đi" -> "go jungle". After a subject or không / chưa /
             // đang / đừng / sẽ it is the verb: "tôi không đi", "mn đi".
             Some((1, _)) if Some(i) == last_word && i > 0 && telex::strip(&c.vi) == "di" && !verb_slot(units.last()) => {
-                (1, String::new(), None)
+                (1, String::new(), None, Origin::Nothing)
             }
-            Some((len, e)) => (len, e.en.clone(), e.tag),
+            Some((len, e)) => {
+                let typed = join(&cs[i..i + len], |c| &c.raw);
+                let origin = if e.en.is_empty() {
+                    Origin::Nothing
+                } else if e.en.eq_ignore_ascii_case(&typed) {
+                    Origin::AsTyped
+                } else {
+                    Origin::Phrase
+                };
+                (len, e.en.clone(), e.tag, origin)
+            }
             // Punctuation only.
-            None if c.raw.is_empty() => (1, String::new(), None),
+            None if c.raw.is_empty() => (1, String::new(), None, Origin::Nothing),
             None => {
                 // Numbers and English words are sent as typed on purpose.
                 // Any other word stays in Vietnamese, with its marks when it
@@ -172,20 +209,43 @@ pub fn translate_with(input: &str, game: Option<&'static Game>, method: telex::M
                 // other player sees a real word, never half-typed Telex.
                 let number = c.raw.chars().all(|ch| ch.is_ascii_digit());
                 let english = lexicon::is_english(&c.raw.to_lowercase());
-                if !number && !english {
+                let origin = if !number && !english {
                     unknown.push(shown(c).to_string());
-                }
+                    Origin::Unknown
+                } else {
+                    Origin::AsTyped
+                };
                 let keep = if !number && !english && c.vi != c.raw && telex::is_syllable(&c.vi) { shown(c) } else { &c.raw };
-                (1, keep.to_string(), None)
+                (1, keep.to_string(), None, origin)
             }
         };
         units.push(Unit { en, tag, lead: c.lead.clone(), trail: cs[i + len - 1].trail.clone() });
+        origins.push(origin);
         i += len;
     }
-    if !english {
-        grammar::apply(&mut units);
+    let covered = if english { vec![false; units.len()] } else { grammar::apply(&mut units) };
+    // A word a rule turned into nothing ("cứu tôi với": the final với) is a
+    // particle, not a word that needs a reason to be right.
+    for (k, u) in units.iter().enumerate() {
+        if covered[k] && u.en.is_empty() && origins[k] == Origin::Phrase {
+            origins[k] = Origin::Nothing;
+        }
     }
-    Translation { source, text: render(&units), unknown }
+    let complete = grammar::clauses(&units).into_iter().all(|r| clause_complete(&origins[r.clone()], &covered[r]));
+    Translation { source, text: render(&units), unknown, complete }
+}
+
+/// One clause is a verified translation (see the module comment).
+fn clause_complete(origins: &[Origin], covered: &[bool]) -> bool {
+    if origins.contains(&Origin::Unknown) {
+        return false;
+    }
+    // Units that still need a reason to be right.
+    let open: Vec<bool> = origins.iter().zip(covered).filter(|(o, _)| **o == Origin::Phrase).map(|(_, c)| *c).collect();
+    match open.len() {
+        0 | 1 => true,
+        _ => open.iter().all(|c| *c),
+    }
 }
 
 /// True when the previous word expects a verb after it.
@@ -370,8 +430,77 @@ mod tests {
 
     #[test]
     fn empty_input() {
-        assert_eq!(translate(""), Translation::default());
+        let t = translate("");
+        assert_eq!((t.source.as_str(), t.text.as_str(), t.unknown.len()), ("", "", 0));
         assert_eq!(en("nhes"), "");
+    }
+
+    fn complete(typed: &str) -> bool {
+        translate(typed).complete
+    }
+
+    #[test]
+    fn word_by_word_is_not_a_complete_translation() {
+        // Every word is known, but nothing proves the order or grammar.
+        for typed in ["tooi muoons ddi rwngf", "tooi muoons mua ddoof", "muoons khoong ddi", "ko dc", "mua ddoof rooif ddi rwngf"] {
+            assert!(!complete(typed), "{typed} -> {}", en(typed));
+        }
+    }
+
+    #[test]
+    fn unknown_words_are_never_complete() {
+        assert!(!complete("ddi xyzw"));
+        assert!(!complete("ddi awn phowr"));
+        assert!(!complete("gg, xyzw"), "one bad clause is enough");
+    }
+
+    #[test]
+    fn single_phrases_and_game_words_are_complete() {
+        for typed in ["ddi rwngf ddi", "gom laij", "cuu toi", "ve nha", "gg wp", "farm ddi", "15 phuts", "ok, ddi thooi"] {
+            assert!(complete(typed), "{typed} -> {}", en(typed));
+        }
+        let pubg = crate::games::by_id("pubg");
+        assert!(translate_for("cuwus tooi", pubg).complete);
+        let skribbl = crate::games::by_id("skribbl");
+        assert!(translate_for("ddoans ddi", skribbl).complete);
+    }
+
+    #[test]
+    fn sentences_a_grammar_rule_accounts_for_are_complete() {
+        for typed in [
+            "mauf thaaps",
+            "ddoof cuar tooi",
+            "gieets nos",
+            "ddi vowis tooi",
+            "nos ddang ddeens",
+            "tooi meetj",
+            "tooi khoong sawnx sangf",
+            "tooi khoong ddi",
+            "khoong an toanf",
+            "xong chuwa",
+            "chuwa xong",
+            "banj cos ddi khoong",
+            "ddichj owr ddaau",
+            "cuwus tooi vowis",
+            "laays ddoof ddi",
+            "mn ddi",
+            "ddowij tooi nhes!",
+        ] {
+            assert!(complete(typed), "{typed} -> {}", en(typed));
+        }
+    }
+
+    #[test]
+    fn english_sentences_are_complete() {
+        for typed in ["I did", "where are you", "you may go", "gg"] {
+            assert!(complete(typed), "{typed}");
+        }
+    }
+
+    #[test]
+    fn mixed_clauses_need_every_clause() {
+        assert!(complete("cawnr thaanj, mauf thaaps"));
+        assert!(!complete("mauf thaaps, tooi muoons ddi rwngf"));
     }
 
     #[test]

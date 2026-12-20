@@ -10,7 +10,7 @@ use crate::keylogic::HookEvent;
 use crate::output::{self, Mode};
 use crate::preview::{self, Content};
 use crate::refine::{self, WM_REFINED};
-use ime_core::session::{Ai, Effect, Session, State};
+use ime_core::session::{Ai, Effect, Session, State, Status};
 use ime_core::wire::Request;
 use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
@@ -42,7 +42,7 @@ const DRAIN_MS: u32 = 300;
 const TIMER_PARENT: usize = 4;
 const TIMER_REFINE: usize = 5;
 /// Pause after the last key before asking the AI (design D4).
-const REFINE_MS: u32 = 400;
+const REFINE_MS: u32 = 700;
 
 /// How the helper was started.
 #[derive(Debug, Clone, Default)]
@@ -112,7 +112,13 @@ fn render(app: &App) {
         Content { main: example.into(), sub: format!("{game}{}", hint(app.mode)), phrase: false }
     } else {
         let view = app.session.view();
-        let mut sub = format!("{game}VI: {}", view.source);
+        let status = app.session.status();
+        let mark = match status {
+            Status::Ai => "✦ AI",
+            Status::Local => "● dịch sẵn",
+            Status::None => "○ chưa có bản dịch hoàn chỉnh",
+        };
+        let mut sub = format!("{game}{mark}   ·   VI: {}", view.source);
         match app.session.ai() {
             Ai::Ready => sub.push_str("   ·   AI"),
             Ai::Waiting => sub.push_str("   ·   đang hỏi AI…"),
@@ -125,9 +131,12 @@ fn render(app: &App) {
         if app.session.notice() {
             sub.push_str("   ·   phím này không dùng khi đang gõ");
         }
+        if app.session.blocked() {
+            sub.push_str("   ·   Enter chưa gửi: câu này chưa dịch trọn vẹn");
+        }
         sub.push_str(&format!("   ·   {}", hint(app.mode)));
         Content {
-            phrase: view.unknown.is_empty() && !view.text.is_empty(),
+            phrase: status != Status::None && !view.text.is_empty(),
             main: if view.text.is_empty() { "…".into() } else { view.text },
             sub,
         }
@@ -235,10 +244,11 @@ fn start_session(app: &mut App) {
     render(app);
 }
 
-/// Enter froze `text`. The hook no longer captures anything new, but the
-/// Enter release is still on its way: wait for it (at most DRAIN_MS) so the
-/// game never gets a release without a press, then send.
+/// Enter froze `text`. From here the hook captures nothing new, but the
+/// Enter release may still be on its way: wait for it (at most DRAIN_MS) so
+/// the game never gets a release without a press, then send.
 fn begin_commit(app: &mut App, text: String) {
+    hook::stop_capturing();
     preview::hide(app.hwnd);
     app.pending = Some(text);
     if hook::pending_keyups() {

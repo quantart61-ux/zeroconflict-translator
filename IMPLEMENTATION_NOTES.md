@@ -437,3 +437,14 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Bấm phím là người dùng chủ động hỏi, nên luôn báo kết quả: không thấy chữ, đã là tiếng của bạn, Windows thiếu gói nhận dạng (kèm cách cài), không chụp được (gợi ý Borderless). Không có kiểm tra tạm dừng / chống lặp clipboard / copy hai lần cho nguồn này.
 - Máy test chỉ có OCR en-US. Đọc tiếng Trung/Hàn cần người dùng thêm ngôn ngữ đó trong Windows (Cài đặt → Time & language → Language & region); thẻ Cài đặt liệt kê ngôn ngữ còn thiếu.
 - Chạy thật: cảnh game giả hiện toàn màn hình, bấm Ctrl+Alt+R bằng phím ảo, 5 dòng chat tiếng Anh được đọc đúng và dịch sang tiếng Việt trong ô dịch; cửa sổ đang dùng không đổi. Lưu ý thấy được khi test: nếu khung đã lưu bị cửa sổ khác che, app đọc chữ của cửa sổ đó (đúng như một ảnh chụp màn hình). Khi đó chữ vẫn qua bộ lọc nhạy cảm trước khi gửi đi dịch.
+
+## Gõ thẳng: không gửi câu ghép từng từ (2026-12-20, bước 1)
+- Lỗi: Enter gửi câu dịch nhanh dù đó chỉ là các từ đặt cạnh nhau ("tôi muốn đi rừng" → "I want go jungle", "ko dc" → "no ok"), kể cả khi có từ chưa biết (test cũ `unknown_text_is_sent_as_typed` khẳng định hành vi này).
+- `Translation::complete` (ime-core `translate.rs`). Mỗi vế câu (ngắt bởi dấu câu) phải là một trong: (1) đúng một cụm của từ điển hoặc của game, số và từ giữ nguyên bên cạnh; (2) mọi từ đều được một quy tắc ngữ pháp giải thích (`grammar::apply` giờ trả về từ nào được quy tắc nào phủ); (3) toàn từ tiếng Anh hoặc số. Có từ lạ là không trọn vẹn. Không chứng minh được thì là `○`.
+- Hai mẫu mới chỉ để đánh dấu, không đổi câu dịch: động từ + danh từ ("đi rừng", "lấy đồ") và chủ ngữ + động từ ("mn đi").
+- Phiên gõ có `Status { Ai, Local, None }` (✦ ● ○). Enter ở `○` không gửi, phiên vẫn mở, khung xem trước ghi "Enter chưa gửi". AI được hỏi khi câu là `○` (trước đây chỉ khi có từ lạ). Chờ ngừng gõ 700 ms (trước 400 ms). `Key::EnterOriginal` (gửi nguyên văn tiếng Việt) đã có trong lõi; phím Shift+Enter nối vào hook ở bước 2.
+- Văn bản gõ và câu AI được ghi 0 (`zeroize`, cùng phiên bản app đang dùng) khi Enter đóng băng câu và khi phiên kết thúc.
+- Lỗi thứ hai, tìm ra khi chạy thật: hook tự ngừng bắt phím ngay lúc nhấn Enter, trước khi phiên quyết định gửi hay không. Enter bị từ chối thì các phím sau lọt thẳng vào trang ("gom laij mid nhanh leen" hiện thô trong ô). Sửa: hook chỉ ngừng khi app thực sự gửi (`hook::stop_capturing` trong `begin_commit`). Test ngẫu nhiên 20 000 chuỗi phím chống kẹt phím giờ có thêm lúc gửi ngẫu nhiên.
+- Thanh gõ nhanh v1 (`fast_tier.rs`) không đổi hành vi: chỉ thêm trường mới.
+- Chạy thật trên Edge (`tools/e2e/run.ps1`): 21/21 ở cả 3 cách xuất chữ (câu `○` không gửi gì), 11/11 ca "fixes" gồm Enter bị từ chối; số lần nhấn và nhả Enter của trang bằng nhau, không phím nào kẹt, Enter bị từ chối không tới trang.
+- Lưu ý: "Hỏi AI khi có từ lạ" đang tắt sẵn. Khi tắt, câu `○` chỉ gửi được bằng Shift+Enter (bước 2) hoặc viết lại cho gọn.

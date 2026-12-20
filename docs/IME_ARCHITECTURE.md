@@ -45,7 +45,7 @@ Trạng thái: **đã chốt sau kiểm chéo với Gemini** (mục 7 ghi nhữn
 **D4. Dịch 2 tầng.**
 - `Fast`: chạy đồng bộ, dưới 1 ms, luôn hiện trước.
 - `Refine`: AI qua lớp `providers/` sẵn có (BYOK, timeout 5 s, `<source_text>`). Chạy bất đồng bộ, đợi 400 ms sau phím cuối, gắn số revision.
-- Kết quả AI chỉ thay câu đang hiện khi revision còn khớp. Enter luôn gửi đúng câu đang hiện, không đợi AI.
+- Kết quả AI chỉ thay câu đang hiện khi revision còn khớp. Enter không bao giờ đợi AI: nó gửi đúng câu đang hiện nếu câu đó là `✦` (AI) hoặc `●` (dịch sẵn trọn vẹn); ở `○` (chỉ ghép từng từ) Enter không gửi gì.
 
 **D5. Dữ liệu ngôn ngữ là dữ liệu, không phải code.**
 - Từ điển và mẫu ngữ pháp là file JSON nhúng vào binary.
@@ -182,14 +182,14 @@ Bước 4 gồm:
 Bước 5 gồm:
 - **Khi nào hỏi AI:** chỉ khi câu dịch nhanh còn từ chưa có trong từ điển. Câu hiểu hết thì không gọi API, không tốn lượt. Hỏi sau 400 ms kể từ phím cuối; mỗi phím mới huỷ lần chờ.
 - **Số revision:** mỗi lần hỏi gắn số revision của câu. Câu trả lời chỉ thay câu đang hiện khi số này còn khớp, nên câu AI trả muộn không bao giờ đè lên chữ gõ sau.
-- **Enter không đợi AI:** Enter gửi đúng câu đang hiện. AI đã trả lời thì đó là câu AI; chưa trả lời thì là câu dịch nhanh.
+- **Enter không đợi AI:** Enter gửi đúng câu đang hiện khi câu đó là `✦` (câu AI) hoặc `●` (câu dịch nhanh đã được chứng minh trọn vẹn: một cụm có sẵn, hoặc mọi từ thuộc một mẫu ngữ pháp). Ở `○` Enter không gửi, khung xem trước ghi lý do.
 - **Thanh gõ nhanh:** lệnh `quick_input_refine`, dùng chung bộ lọc, bộ nhớ đệm RAM, timeout 5 s và chuyển kết nối với Enter. Vì vậy Enter trên cùng câu lấy lại từ bộ nhớ đệm, không gọi API lần hai.
 - **Gõ thẳng vào game:** tiến trình phụ không cầm key, không gọi mạng.
   - Nó gửi câu tiếng Việt qua named pipe do app đặt tên, và app gọi AI.
   - Pipe: một instance, `FILE_FLAG_FIRST_PIPE_INSTANCE`, chặn máy khác.
   - Hai đầu kiểm tra nhau bằng process id: tiến trình phụ chỉ nhận app đã khởi chạy nó; app chỉ nhận đúng tiến trình phụ của mình.
   - Hook bàn phím không đụng tới pipe: pipe chạy trên luồng riêng, câu trả lời về vòng lặp thông điệp bằng `PostMessage`.
-- **Báo lý do:** AI lỗi (hết lượt, timeout, sai key…) thì khung xem trước và thanh gõ ghi rõ lý do, câu dịch nhanh vẫn giữ để Enter gửi được.
+- **Báo lý do:** AI lỗi (hết lượt, timeout, sai key…) thì khung xem trước và thanh gõ ghi rõ lý do. Câu dịch nhanh vẫn hiện, nhưng nếu nó là `○` thì Enter vẫn không gửi.
 - **Tắt được:** "Hỏi AI khi có từ lạ" trong Cài đặt → Ngôn ngữ (tắt sẵn từ 2026-12-20: đây là tính năng của bản 2, mỗi lần ngừng gõ có từ lạ tốn một lượt API). Tắt thì chỉ còn tầng nhanh; Shift+Enter ở thanh gõ vẫn dịch bằng AI.
 - **Chưa làm:**
   - Gửi tên game nhận được làm ngữ cảnh cho AI: cần đưa tên game vào khoá cache.

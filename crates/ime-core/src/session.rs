@@ -9,6 +9,7 @@ use crate::samples;
 use crate::telex;
 use crate::translate::{self, Translation};
 use std::time::{Duration, Instant};
+use zeroize::Zeroize;
 
 /// A session with no key for this long is cancelled. Independent of any
 /// AI debounce (there is none in the PoC).
@@ -30,6 +31,8 @@ pub enum Key {
     /// Ctrl+Backspace: delete the last word.
     DeleteWord,
     Enter,
+    /// Shift+Enter: send the Vietnamese sentence as shown, untranslated.
+    EnterOriginal,
     Escape,
     /// A key that types nothing here (arrows, Delete, a dead key...). It is
     /// held back from the game and the preview says so.
@@ -46,6 +49,18 @@ pub enum Effect {
     Commit(String),
     /// Session ended without sending.
     Cancel,
+}
+
+/// What the preview shows, and what Enter does with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// ✦ The AI sentence for exactly this text: Enter sends it.
+    Ai,
+    /// ● A verified local translation (`Translation::complete`): Enter sends it.
+    Local,
+    /// ○ No complete translation yet: Enter sends nothing, Shift+Enter sends
+    /// the Vietnamese sentence.
+    None,
 }
 
 /// The AI tier for the sentence as it is now (see `Session::ai`).
@@ -77,6 +92,8 @@ pub struct Session {
     last_key: Option<Instant>,
     /// The last key was one that does nothing in a session.
     notice: bool,
+    /// The last key was Enter while there was no complete translation.
+    blocked: bool,
     /// The game profile of the window the session types into.
     game: Option<&'static Game>,
     /// AI tier state and the revision it belongs to. Any key press makes it
@@ -94,7 +111,7 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None, ai: None, method: telex::Method::Telex }
+        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, blocked: false, game: None, ai: None, method: telex::Method::Telex }
     }
 
     pub fn state(&self) -> State {
@@ -108,6 +125,12 @@ impl Session {
     /// True right after a key that does nothing in a session.
     pub fn notice(&self) -> bool {
         self.notice
+    }
+
+    /// True right after Enter was refused because there is no complete
+    /// translation (`Status::None`).
+    pub fn blocked(&self) -> bool {
+        self.blocked
     }
 
     pub fn game(&self) -> Option<&'static Game> {
@@ -139,6 +162,7 @@ impl Session {
         }
         self.game = game;
         self.ai = None;
+        self.blocked = false;
         self.state = State::Composing;
         self.id += 1;
         self.revision = 0;
@@ -163,11 +187,12 @@ impl Session {
                 source: self.buffer.clone(),
                 text: samples::lookup(key).unwrap_or(key).to_owned(),
                 unknown: Vec::new(),
+                complete: true,
             },
             None => {
                 let fast = translate::translate_with(&self.buffer, self.game, self.method);
                 match self.slot() {
-                    Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new() },
+                    Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new(), complete: true },
                     _ => fast,
                 }
             }
@@ -176,6 +201,17 @@ impl Session {
 
     fn slot(&self) -> Option<&AiSlot> {
         self.ai.as_ref().filter(|(rev, _)| *rev == self.revision).map(|(_, slot)| slot)
+    }
+
+    /// ✦ / ● / ○ for the sentence as it is now.
+    pub fn status(&self) -> Status {
+        if matches!(self.slot(), Some(AiSlot::Ready(_))) {
+            Status::Ai
+        } else if self.view().complete {
+            Status::Local
+        } else {
+            Status::None
+        }
     }
 
     /// The AI tier for the sentence as it is now.
@@ -189,14 +225,14 @@ impl Session {
     }
 
     /// What to ask the AI about, once the user pauses: `(revision, Vietnamese
-    /// sentence)`. Only while composing, only when the word list misses a
-    /// word, and only once per revision.
+    /// sentence)`. Only while composing, only when there is no complete local
+    /// translation (`Status::None`), and only once per revision.
     pub fn refine_request(&self) -> Option<(u64, String)> {
         if self.state != State::Composing || self.buffer.starts_with(';') || self.slot().is_some() {
             return None;
         }
         let fast = translate::translate_with(&self.buffer, self.game, self.method);
-        (!fast.unknown.is_empty() && !fast.source.trim().is_empty()).then_some((self.revision, fast.source))
+        (!fast.complete && !fast.source.trim().is_empty()).then_some((self.revision, fast.source))
     }
 
     /// The request for `rev` went out.
@@ -233,6 +269,7 @@ impl Session {
         }
         self.last_key = Some(now);
         self.notice = false;
+        self.blocked = false;
         match key {
             Key::Char(c) => {
                 if c.is_control() || self.buffer.chars().count() >= MAX_CHARS {
@@ -283,12 +320,37 @@ impl Session {
                     self.end();
                     return Effect::Cancel;
                 }
-                // Freeze: from here nothing can change what gets sent.
-                self.state = State::Committing;
-                self.buffer.clear();
-                Effect::Commit(snapshot)
+                if self.status() == Status::None {
+                    // Never send words put side by side as a translation.
+                    self.blocked = true;
+                    return Effect::Render;
+                }
+                self.freeze(snapshot)
+            }
+            Key::EnterOriginal => {
+                let original = self.view().source;
+                if original.trim().is_empty() {
+                    self.end();
+                    return Effect::Cancel;
+                }
+                self.freeze(original)
             }
         }
+    }
+
+    /// Freeze: from here nothing can change what gets sent.
+    fn freeze(&mut self, text: String) -> Effect {
+        self.state = State::Committing;
+        self.buffer.zeroize();
+        self.wipe_ai();
+        Effect::Commit(text)
+    }
+
+    fn wipe_ai(&mut self) {
+        if let Some((_, AiSlot::Ready(t) | AiSlot::Failed(t))) = self.ai.as_mut() {
+            t.zeroize();
+        }
+        self.ai = None;
     }
 
     /// Cancel for an outside reason (focus change, idle, panic, error).
@@ -313,8 +375,11 @@ impl Session {
 
     fn end(&mut self) {
         self.state = State::Off;
-        self.ai = None;
-        self.buffer.clear();
+        self.wipe_ai();
+        // Wipe the typed text, not only forget it (CLAUDE.md: RAM only).
+        self.buffer.zeroize();
+        self.notice = false;
+        self.blocked = false;
         self.last_key = None;
     }
 }
@@ -379,13 +444,72 @@ mod tests {
     }
 
     #[test]
-    fn unknown_text_is_sent_as_typed() {
+    fn enter_sends_nothing_without_a_complete_translation() {
         let now = Instant::now();
         let mut s = Session::new();
         s.start(now);
         typed(&mut s, "xyzw", now);
-        assert_eq!(s.view().unknown.len(), 1);
-        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("xyzw".into()));
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "refused, preview explains");
+        assert!(s.blocked());
+        assert_eq!(s.state(), State::Composing, "the text is kept");
+        assert_eq!(s.source(), "xyzw");
+        typed(&mut s, " ", now);
+        assert!(!s.blocked(), "the hint goes with the next key");
+    }
+
+    #[test]
+    fn word_by_word_sentence_is_not_sent() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render);
+        let (rev, text) = s.refine_request().expect("no complete translation: ask the AI");
+        assert_eq!(text, "tôi muốn đi rừng");
+        s.refine_sent(rev);
+        s.refine_done(rev, Some(Ok("I want to go jungle".into())));
+        assert_eq!(s.status(), Status::Ai);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("I want to go jungle".into()));
+    }
+
+    #[test]
+    fn shift_enter_sends_the_vietnamese_as_shown() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.on_key(Key::EnterOriginal, now), Effect::Commit("tôi muốn đi rừng".into()));
+        assert_eq!(s.state(), State::Committing);
+        assert_eq!(s.source(), "", "wiped once frozen");
+        s.finish_commit();
+        s.start(now);
+        assert_eq!(s.on_key(Key::EnterOriginal, now), Effect::Cancel, "nothing typed: nothing sent");
+    }
+
+    #[test]
+    fn a_complete_local_translation_is_sent_at_once() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "tooi khoong ddi", now);
+        assert_eq!(s.status(), Status::Local);
+        assert!(s.refine_request().is_none(), "no AI needed");
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("I don't go".into()));
+    }
+
+    #[test]
+    fn ai_failure_keeps_enter_blocked() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi xyzw", now);
+        let (rev, _) = s.refine_request().unwrap();
+        s.refine_sent(rev);
+        s.refine_done(rev, Some(Err("timeout".into())));
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "never the half-translated sentence");
     }
 
     #[test]
