@@ -54,6 +54,30 @@ Có một cuộc đua (race) giữa app và trang của khung chọn vùng:
    - Bấm Ctrl+Alt+R khi chưa có vùng, bấm 5 lần liên tiếp, rồi kiểm tra Esc, tự đóng, và click vào cửa sổ khác.
    - Chạy bằng script e2e, trên bản build cài thật.
 
+### Cơ chế thoát bắt buộc (phải có khi sửa)
+
+Yêu cầu của người dùng: lúc nào cũng phải có đường thoát khỏi trạng thái này.
+
+Lỗi hiện tại là mọi đường thoát (Esc, vẽ khung) đều nằm trong trang web của khung chọn vùng. Trang đó chưa nhận lệnh thì không còn đường thoát nào. Vì vậy đường thoát phải nằm ở phía Rust, không phụ thuộc trang web. Có 5 lớp, lớp sau đỡ cho lớp trước, giống cách gõ thẳng đã làm (phím Pause, watchdog):
+
+1. **Esc do Rust bắt.**
+   - Khi khung mở, app đăng ký tạm phím Esc làm phím tắt toàn cục (`RegisterHotKey`). Khung đóng thì gỡ ngay.
+   - Esc đóng khung kể cả khi trang web chưa tải xong hoặc bị treo.
+   - Đây không phải hook bàn phím: chỉ một phím, chỉ trong lúc khung mở.
+2. **Bấm lại phím tắt thì đóng.** Khung đang mở mà bấm Ctrl+Alt+R hoặc Ctrl+Alt+Shift+R lần nữa thì đóng khung, không mở chồng.
+3. **Trang không báo sẵn sàng thì không hiện.**
+   - Cửa sổ chỉ hiện sau khi trang gửi tín hiệu "đã vẽ xong".
+   - Quá 2 giây không có tín hiệu thì huỷ, trả focus, và báo lỗi bằng toast. Không bao giờ để lại cửa sổ vô hình.
+4. **Tự đóng khi không thao tác.** Mở quá 20 giây mà không có thao tác chuột hay phím thì Rust tự đóng khung và trả focus cho cửa sổ trước.
+5. **Menu khay hệ thống.** Thêm mục "Đóng khung chọn vùng" vào menu ở khay hệ thống (cạnh đồng hồ), luôn dùng được bằng chuột.
+
+**Bài thử cho cơ chế thoát:**
+
+- Cố tình làm trang không nhận lệnh: chặn sự kiện `region:open`. Kiểm tra lớp 1, 3 và 4 vẫn đóng được khung.
+- Bấm phím tắt 5 lần liên tiếp. Kiểm tra máy không kẹt và focus về đúng cửa sổ cũ.
+
+**Luật chung, nên thêm vào CLAUDE.md:** mọi cửa sổ phủ màn hình hoặc giữ focus (khung chọn vùng, thanh nhập nhanh) phải có đường thoát nằm ở phía Rust, không phụ thuộc trang web, và phải tự đóng sau một thời gian.
+
 ### Cách thoát nếu gặp lại (trước khi sửa)
 
 - Thử Esc vài lần. Nếu không được, thử Alt+F4 khi khung đang giữ focus (chưa kiểm chứng).
