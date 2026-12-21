@@ -23,7 +23,17 @@
     "en": "English",
     "zh-CN": "简体中文",
     "zh-TW": "繁體中文",
-    "ko": "한국어"
+    "ko": "한국어",
+    "ja": "日本語",
+    "th": "ไทย",
+    "id": "Bahasa Indonesia",
+    "ru": "Русский",
+    "es": "Español",
+    "pt": "Português (Brasil)",
+    "fr": "Français",
+    "de": "Deutsch",
+    "tr": "Türkçe",
+    "it": "Italiano"
   },
   "tray": {
     "target": "Target language",
@@ -187,7 +197,9 @@
         "en": "English needs no input method; type as usual.",
         "zh-CN": "You type Simplified Chinese with your Windows input method (Microsoft Pinyin, Wubi…). The quick bar waits until you pick a character from the candidate list, so Enter never sends half a word.",
         "zh-TW": "You type Traditional Chinese with your Windows input method (Bopomofo/Zhuyin, Cangjie, Pinyin…). The quick bar waits until you pick a character from the candidate list, so Enter never sends half a word.",
-        "ko": "You type Korean with the Windows Korean input method (Dubeolsik). The quick bar waits until each syllable is finished, so Enter never sends half a word."
+        "ko": "You type Korean with the Windows Korean input method (Dubeolsik). The quick bar waits until each syllable is finished, so Enter never sends half a word.",
+        "ja": "You type Japanese with your Windows input method (Microsoft IME). The quick bar waits until you finish converting to kanji, so Enter never sends half a word.",
+        "plain": "You type this language with its own Windows keyboard layout; no input method is needed."
       },
       "directOnlyVi": "Direct typing is for Vietnamese only for now. It reads the keys before your Windows input method turns them into characters, so it cannot see Pinyin, Zhuyin or Hangul. Use the quick bar ({hotkey}): it works with your input method in every app.",
       "directWarn": "Anti-cheat risk: the app never touches the game, but some anti-cheat (Vanguard, EAC, BattlEye…) may treat a keyboard hook and simulated keys as suspicious. Bans can apply to the whole PC, so a second account does not protect your main one. For games with strict anti-cheat, use the Quick-Input bar instead.",
@@ -252,6 +264,7 @@
       "ocr": "Text recognition languages in Windows",
       "ocrHint": "Windows reads text with the language packs installed on this PC.",
       "ocrMissing": "Missing: {langs}. To read them, open Windows Settings → Time & language → Language & region, add the language, and make sure its optional feature \"Optical character recognition\" is installed.",
+      "ocrNoPack": "Windows has no pack to read {langs} from the screen. Copying the text still works.",
       "ocrNone": "None installed"
     },
     "provider": {

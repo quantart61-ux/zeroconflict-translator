@@ -33,6 +33,16 @@ pub fn target_code(l: Lang) -> &'static str {
         Lang::ZhCn => "ZH-HANS",
         Lang::ZhTw => "ZH-HANT",
         Lang::Ko => "KO",
+        Lang::Ja => "JA",
+        Lang::Th => "TH",
+        Lang::Id => "ID",
+        Lang::Ru => "RU",
+        Lang::Es => "ES",
+        Lang::Pt => "PT-BR",
+        Lang::Fr => "FR",
+        Lang::De => "DE",
+        Lang::Tr => "TR",
+        Lang::It => "IT",
     }
 }
 
@@ -42,6 +52,16 @@ pub fn source_code(l: Lang) -> &'static str {
         Lang::En => "EN",
         Lang::ZhCn | Lang::ZhTw => "ZH",
         Lang::Ko => "KO",
+        Lang::Ja => "JA",
+        Lang::Th => "TH",
+        Lang::Id => "ID",
+        Lang::Ru => "RU",
+        Lang::Es => "ES",
+        Lang::Pt => "PT",
+        Lang::Fr => "FR",
+        Lang::De => "DE",
+        Lang::Tr => "TR",
+        Lang::It => "IT",
     }
 }
 
@@ -51,8 +71,8 @@ fn lang_from_deepl(code: &str) -> Option<Lang> {
         c if c.starts_with("EN") => Some(Lang::En),
         "ZH" | "ZH-HANS" => Some(Lang::ZhCn),
         "ZH-HANT" => Some(Lang::ZhTw),
-        "KO" => Some(Lang::Ko),
-        _ => None,
+        // One code per language, regional variants included ("PT-BR").
+        c => Lang::from_code(c),
     }
 }
 
@@ -138,5 +158,16 @@ mod tests {
         assert_eq!(build_body(&req)["context"], "Chat between players of the video game Dota 2.");
         let v = json!({"translations":[{"detected_source_language":"KO","text":"你好"}]});
         assert_eq!(parse_response(&v).unwrap(), ("你好".to_string(), Some(Lang::Ko)));
+    }
+
+    /// Codes from DeepL's own API description (openapi.yaml, read 2026-12-22).
+    #[test]
+    fn codes_of_the_added_languages() {
+        assert_eq!((target_code(Lang::Pt), source_code(Lang::Pt)), ("PT-BR", "PT"));
+        assert_eq!((target_code(Lang::Th), target_code(Lang::Id), target_code(Lang::Ja)), ("TH", "ID", "JA"));
+        for l in Lang::ALL.into_iter().filter(|l| !l.is_chinese()) {
+            assert_eq!(lang_from_deepl(source_code(l)), Some(l));
+        }
+        assert_eq!(lang_from_deepl("PL"), None);
     }
 }

@@ -98,7 +98,9 @@ It is just as useful outside games: Discord, Steam chat, browsers, email, docume
 
 ## Languages
 
-English · Simplified Chinese · Traditional Chinese · Korean · Vietnamese. Any pair, in both directions. The interface speaks all five and starts in your Windows language.
+English · Simplified Chinese · Traditional Chinese · Korean · Vietnamese · Japanese · Thai · Indonesian · Russian · Spanish · Portuguese (Brazil) · French · German · Turkish · Italian. Any pair, in both directions; turn on the ones you write to in Settings. The interface speaks the first five and starts in your Windows language.
+
+Screen-region translation reads the languages whose Windows OCR pack is installed. Windows does not offer one for Thai or Indonesian: Indonesian is read with the English pack, Thai cannot be read from the screen (copying works).
 
 ## Get started
 

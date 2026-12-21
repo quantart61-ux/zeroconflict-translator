@@ -1,10 +1,13 @@
 // Mirrors of the Rust IPC types (serde names).
 
-export type Lang = "vi" | "en" | "zh-CN" | "zh-TW" | "ko";
-export const ALL_LANGS: Lang[] = ["zh-CN", "zh-TW", "ko", "en", "vi"];
+/** Language of the app's own words (mirrors Rust `UiLang`). */
+export type UiLang = "vi" | "en" | "zh-CN" | "zh-TW" | "ko";
+/** Languages translated between (mirrors Rust `Lang`). */
+export type Lang = UiLang | "ja" | "th" | "id" | "ru" | "es" | "pt" | "fr" | "de" | "tr" | "it";
+export const ALL_LANGS: Lang[] = [
+  "zh-CN", "zh-TW", "ko", "en", "vi", "ja", "th", "id", "ru", "es", "pt", "fr", "de", "tr", "it",
+];
 
-/** Language of the app's own words; same codes as `Lang` (mirrors Rust `UiLang`). */
-export type UiLang = Lang;
 /** BCP 47 locale for dates and times in each interface language. */
 export const LOCALE: Record<UiLang, string> = { vi: "vi-VN", en: "en-US", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR" };
 
@@ -18,7 +21,20 @@ export const LANG_INPUT: Record<Lang, LangInput> = {
   "zh-CN": "windows_ime",
   "zh-TW": "windows_ime",
   ko: "windows_ime",
+  ja: "windows_ime",
+  th: "plain_keys",
+  id: "plain_keys",
+  ru: "plain_keys",
+  es: "plain_keys",
+  pt: "plain_keys",
+  fr: "plain_keys",
+  de: "plain_keys",
+  tr: "plain_keys",
+  it: "plain_keys",
 };
+/** i18n key of "how you type this language". */
+export const inputHintKey = (l: Lang): string =>
+  `settings.lang.input.${LANG_INPUT[l] === "plain_keys" && l !== "en" ? "plain" : l}`;
 export const directTypingSupported = (l: Lang): boolean => LANG_INPUT[l] === "app_converts";
 export type TriggerMode = "double_copy" | "single_copy";
 export type TypingMethod = "telex" | "vni";
@@ -236,6 +252,7 @@ export const LANG_BADGE: Record<Lang, string> = {
   "zh-CN": "ZH-CN",
   "zh-TW": "ZH-TW",
   ko: "KO",
+  ja: "JA", th: "TH", id: "ID", ru: "RU", es: "ES", pt: "PT", fr: "FR", de: "DE", tr: "TR", it: "IT",
 };
 
 export function asCmdError(e: unknown): CmdError {

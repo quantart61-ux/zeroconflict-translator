@@ -3,7 +3,7 @@ param([string]$Exe = "", [switch]$KeepConfig, [string]$StartAfterHelper = "", [s
 # instance (own identifier and settings, Mock connection) starts its typing
 # helper; keys go into a plain WinForms text box; the box is read back.
 # Checks the 2026-12-21 design: the AI translates whole sentences, Enter waits
-# for it (at most 1.5 s), chat abbreviations are spelled out before the AI,
+# for it (at most 3 s), chat abbreviations are spelled out before the AI,
 # a single known phrase is sent at once, and without a connection Enter sends
 # nothing. Ctrl+Shift+G must be free: close any other ZeroConflict first.
 # Another Vietnamese input method (Unikey, EVKey...) can run at the same time:
@@ -128,6 +128,10 @@ try {
   # Control: Telex typed outside a session. Another active input method turns it into
   # Vietnamese (letters may come out of order: these keys are faster than a person).
   Clear-Box; Type-Keys "tooi muoons "; Pump 400
+  # An input method retypes letters itself and can still be at it: wait until
+  # nothing has arrived for 600 ms, or a late letter lands in the next case.
+  $quiet = 0; $last = Box-Text
+  for ($i = 0; $i -lt 50 -and $quiet -lt 6; $i++) { Pump 100; $now = Box-Text; if ($now -ceq $last) { $quiet++ } else { $quiet = 0; $last = $now } }
   $ctl = (Box-Text).Trim()
   "control, outside a session: '$ctl' other_input_method_active=$([bool]($ctl -match '[^\x00-\x7F]'))"
 

@@ -2,6 +2,7 @@
 
 use super::detector::{Detected, vi_shorthand_markers};
 use super::lang::Lang;
+use super::latin;
 
 /// Direction of a translation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -39,8 +40,8 @@ pub fn route_inbound(detected: Detected, native: Lang) -> Result<Route, RouteSki
     // Only script-certain detections are passed as a source hint; ambiguous Latin
     // text (English vs. unaccented Vietnamese vs. others) is left to the provider.
     let source = match detected {
-        Detected::Ko | Detected::Zh(_) | Detected::Vi => detected.confident_lang(),
-        Detected::En | Detected::UnknownLatin | Detected::Unknown => None,
+        Detected::Ko | Detected::Zh(_) | Detected::Vi | Detected::Script(_) => detected.confident_lang(),
+        Detected::En | Detected::Latin(_) | Detected::UnknownLatin | Detected::Unknown => None,
     };
     Ok(Route { direction: Direction::Inbound, source, target: native })
 }
@@ -58,7 +59,7 @@ pub fn target_cycle(enabled: &[Lang], native: Lang) -> Vec<Lang> {
         .filter(|l| *l != native && enabled.contains(l))
         .collect();
     if out.is_empty() {
-        out = Lang::ALL.iter().copied().filter(|l| *l != native).collect();
+        out = Lang::DEFAULT_ENABLED.iter().copied().filter(|l| *l != native).collect();
     }
     out
 }
@@ -80,8 +81,12 @@ pub fn bar_mode(text: &str, detected: Detected, native: Lang, pasted: bool) -> B
         Detected::Ko => native != Lang::Ko,
         Detected::Zh(_) => !native.is_chinese(),
         Detected::Vi => native != Lang::Vi,
+        Detected::Script(l) => native != l,
+        Detected::Latin(l) => native != l && pasted && vi_shorthand_markers(text) < 2,
         Detected::En => native != Lang::En && pasted && vi_shorthand_markers(text) == 0,
-        Detected::UnknownLatin | Detected::Unknown => false,
+        // Known foreign words, only which language is unclear ("la cabra").
+        Detected::UnknownLatin => pasted && vi_shorthand_markers(text) == 0 && latin::guess(text).is_some_and(|g| g.lang != native),
+        Detected::Unknown => false,
     };
     if foreign { BarMode::Read } else { BarMode::Send }
 }
@@ -147,7 +152,7 @@ mod tests {
 
     #[test]
     fn tab_cycle_skips_native() {
-        let all = Lang::ALL.to_vec();
+        let all = Lang::DEFAULT_ENABLED.to_vec();
         assert_eq!(next_target(&all, Lang::Vi, Lang::ZhCn), Lang::ZhTw);
         assert_eq!(next_target(&all, Lang::Vi, Lang::ZhTw), Lang::Ko);
         assert_eq!(next_target(&all, Lang::Vi, Lang::Ko), Lang::En);

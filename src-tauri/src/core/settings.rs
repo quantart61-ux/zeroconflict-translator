@@ -31,6 +31,8 @@ impl UiLang {
             Lang::ZhCn => UiLang::ZhCn,
             Lang::ZhTw => UiLang::ZhTw,
             Lang::Ko => UiLang::Ko,
+            // The interface has no words in these yet.
+            Lang::Ja | Lang::Th | Lang::Id | Lang::Ru | Lang::Es | Lang::Pt | Lang::Fr | Lang::De | Lang::Tr | Lang::It => UiLang::En,
         }
     }
 }
@@ -66,6 +68,16 @@ pub fn lang_from_langid(langid: u16) -> Option<Lang> {
         0x2a => Some(Lang::Vi),
         0x09 => Some(Lang::En),
         0x12 => Some(Lang::Ko),
+        0x11 => Some(Lang::Ja),
+        0x1e => Some(Lang::Th),
+        0x21 => Some(Lang::Id),
+        0x19 => Some(Lang::Ru),
+        0x0a => Some(Lang::Es),
+        0x16 => Some(Lang::Pt),
+        0x0c => Some(Lang::Fr),
+        0x07 => Some(Lang::De),
+        0x1f => Some(Lang::Tr),
+        0x10 => Some(Lang::It),
         0x04 => Some(if matches!(langid, 0x0404 | 0x0c04 | 0x1404 | 0x7c04) { Lang::ZhTw } else { Lang::ZhCn }),
         _ => None,
     }
@@ -342,7 +354,7 @@ impl Default for Settings {
             ui_lang: UiLang::Vi,
             native_lang: Lang::Vi,
             target_lang: Lang::ZhCn,
-            enabled_target_langs: Lang::ALL.to_vec(),
+            enabled_target_langs: Lang::DEFAULT_ENABLED.to_vec(),
             trigger_mode: TriggerMode::DoubleCopy,
             double_copy_window_ms: 500,
             hotkey_quick_input: "Ctrl+Alt+T".into(),
@@ -437,7 +449,7 @@ impl Settings {
         let mut enabled: Vec<Lang> =
             Lang::ALL.into_iter().filter(|l| self.enabled_target_langs.contains(l)).collect();
         if !enabled.iter().any(|l| *l != self.native_lang) {
-            enabled = Lang::ALL.to_vec();
+            enabled = Lang::DEFAULT_ENABLED.to_vec();
         }
         self.enabled_target_langs = enabled;
         if self.target_lang == self.native_lang || !self.enabled_target_langs.contains(&self.target_lang) {
@@ -593,7 +605,12 @@ mod tests {
         assert_eq!(lang_from_langid(0x1004), Some(Lang::ZhCn)); // Singapore
         assert_eq!(lang_from_langid(0x0404), Some(Lang::ZhTw));
         assert_eq!(lang_from_langid(0x0c04), Some(Lang::ZhTw)); // Hong Kong
-        assert_eq!(lang_from_langid(0x040c), None); // French
+        assert_eq!(lang_from_langid(0x040c), Some(Lang::Fr));
+        assert_eq!(lang_from_langid(0x0416), Some(Lang::Pt)); // Brazil
+        assert_eq!(lang_from_langid(0x0411), Some(Lang::Ja));
+        assert_eq!(lang_from_langid(0x0401), None); // Arabic
+        let ja = Settings::default().first_run(Some(Lang::Ja));
+        assert_eq!((ja.ui_lang, ja.native_lang, ja.target_lang), (UiLang::En, Lang::Ja, Lang::En));
         let ko = Settings::default().first_run(Some(Lang::Ko));
         assert_eq!((ko.ui_lang, ko.native_lang, ko.target_lang), (UiLang::Ko, Lang::Ko, Lang::En));
         let en = Settings::default().first_run(Some(Lang::En));
@@ -740,5 +757,13 @@ mod tests {
         c.endpoint = "https://openrouter.ai/api/v1".into();
         let s = Settings { connections: vec![c], ..Default::default() }.normalized();
         assert_eq!(s.connections[0].endpoint, "https://openrouter.ai/api/v1");
+    }
+
+    /// A file from before the ten languages were added keeps its own choice.
+    #[test]
+    fn older_settings_do_not_gain_languages() {
+        let s: Settings = serde_json::from_str(r#"{"native_lang":"vi","target_lang":"en","enabled_target_langs":["zh-CN","ko","en"]}"#).unwrap();
+        assert_eq!(s.normalized().enabled_target_langs, vec![Lang::ZhCn, Lang::Ko, Lang::En]);
+        assert_eq!(Settings::default().normalized().enabled_target_langs.len(), 5);
     }
 }

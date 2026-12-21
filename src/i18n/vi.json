@@ -23,7 +23,17 @@
     "en": "English",
     "zh-CN": "简体中文",
     "zh-TW": "繁體中文",
-    "ko": "한국어"
+    "ko": "한국어",
+    "ja": "日本語",
+    "th": "ไทย",
+    "id": "Bahasa Indonesia",
+    "ru": "Русский",
+    "es": "Español",
+    "pt": "Português (Brasil)",
+    "fr": "Français",
+    "de": "Deutsch",
+    "tr": "Türkçe",
+    "it": "Italiano"
   },
   "tray": {
     "target": "Ngôn ngữ đích",
@@ -188,7 +198,9 @@
         "en": "Tiếng Anh không cần bộ gõ, cứ gõ như thường.",
         "zh-CN": "Bạn gõ tiếng Trung giản thể bằng bộ gõ của Windows (Microsoft Pinyin, Wubi…). Thanh dịch nhanh chờ bạn chọn xong chữ trong danh sách gợi ý, nên Enter không bao giờ gửi một từ gõ dở.",
         "zh-TW": "Bạn gõ tiếng Trung phồn thể bằng bộ gõ của Windows (Chú âm/Zhuyin, Thương Hiệt/Cangjie, Pinyin…). Thanh dịch nhanh chờ bạn chọn xong chữ trong danh sách gợi ý, nên Enter không bao giờ gửi một từ gõ dở.",
-        "ko": "Bạn gõ tiếng Hàn bằng bộ gõ tiếng Hàn của Windows (Dubeolsik). Thanh dịch nhanh chờ bạn gõ xong từng âm tiết, nên Enter không bao giờ gửi một chữ gõ dở."
+        "ko": "Bạn gõ tiếng Hàn bằng bộ gõ tiếng Hàn của Windows (Dubeolsik). Thanh dịch nhanh chờ bạn gõ xong từng âm tiết, nên Enter không bao giờ gửi một chữ gõ dở.",
+        "ja": "Bạn gõ tiếng Nhật bằng bộ gõ của Windows (Microsoft IME). Thanh dịch nhanh chờ bạn chọn xong chữ Hán, nên Enter không bao giờ gửi một từ gõ dở.",
+        "plain": "Bạn gõ ngôn ngữ này bằng bàn phím của nó trong Windows, không cần bộ gõ riêng."
       },
       "directOnlyVi": "Chế độ gõ thẳng hiện chỉ dành cho tiếng Việt. Nó đọc phím trước khi bộ gõ của Windows biến phím thành chữ, nên không thấy được Pinyin, Chú âm hay Hangul. Hãy dùng thanh dịch nhanh ({hotkey}): nó chạy cùng bộ gõ của bạn trong mọi ứng dụng.",
       "directWarn": "Rủi ro anti-cheat: app không đụng vào game, nhưng một số anti-cheat (Vanguard, EAC, BattlEye…) có thể coi hook bàn phím và phím giả lập là đáng ngờ. Lệnh cấm có thể theo cả máy, nên dùng tài khoản phụ không bảo vệ được tài khoản chính. Với game có anti-cheat nặng, hãy dùng thanh gõ nhanh thay thế.",
@@ -252,6 +264,7 @@
       "ocr": "Ngôn ngữ nhận dạng chữ của Windows",
       "ocrHint": "Windows đọc chữ bằng các gói ngôn ngữ đã cài trên máy.",
       "ocrMissing": "Còn thiếu: {langs}. Để đọc được, mở Cài đặt Windows → Time & language → Language & region, thêm ngôn ngữ đó và đảm bảo tính năng \"Optical character recognition\" của nó đã được cài.",
+      "ocrNoPack": "Windows không có gói đọc chữ {langs} từ màn hình. Copy để dịch thì vẫn được.",
       "ocrNone": "Chưa cài ngôn ngữ nào"
     },
     "provider": {

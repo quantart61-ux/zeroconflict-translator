@@ -573,3 +573,17 @@ Mỗi mục trong `docs/BAO_CAO_GUI_GPT_2026-12-21.md` được xếp vào một
 - **Enter chờ AI tối đa 3 s** (trước là 1,5 s), xem mục gõ thẳng ở trên.
 
 - **OCR chọn nhầm ngôn ngữ khi có nhiều gói:** gói tiếng Trung đọc chữ Hàn thành chuỗi nét rời (丿 卜 丨 匚), và chuỗi này từng có điểm cao hơn bản đọc đúng của gói tiếng Hàn. `core/region.rs::ocr_score` nay không tính điểm cho các nét rời. Đã thử thêm cách trừ điểm và cách tăng trọng số cho chữ riêng của ngôn ngữ; trên bộ câu thứ hai không cách nào tốt hơn, nên chọn cách đơn giản nhất.
+
+## Thêm 10 ngôn ngữ (2026-12-22)
+
+Người dùng yêu cầu "thêm 10 ngôn ngữ phổ biến" và "sửa luôn khỏi đợi GPT".
+
+- **Danh sách:** Nhật, Thái, Indonesia, Nga, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức, Thổ Nhĩ Kỳ, Ý. Chọn theo cộng đồng chat và game đông người. Chưa thêm tiếng Ả Rập: chữ viết từ phải sang trái cần sửa bố cục popup và bộ lọc ký tự BiDi.
+- **Tắt sẵn:** `Lang::DEFAULT_ENABLED` vẫn là 5 ngôn ngữ cũ, để Tab trong thanh nhập nhanh không phải bấm qua 14 ngôn ngữ. File cài đặt cũ giữ nguyên lựa chọn. Chiều đọc (copy) thì dịch được cả 15 ngôn ngữ mà không cần bật.
+- **Giao diện** vẫn có 5 thứ tiếng (`UiLang`). Máy dùng Windows tiếng Nhật, Pháp… thấy giao diện tiếng Anh, còn "ngôn ngữ của bạn" theo Windows.
+- **Nhận diện chữ Latin** (`core/latin.rs`): danh sách từ ngắn thường gặp cộng chữ cái riêng. Không thêm thư viện (đã xem `whatlang` và `lingua`), vì chỉ cần trả lời "có phải tiếng của người dùng không", nhãn ngôn ngữ, và trả lời bằng tiếng nào. Bản dịch luôn để dịch vụ tự nhận ngôn ngữ nguồn.
+- **Lỗi cũ lộ ra và đã sửa:** dấu dùng chung (à é ô ã) từng đủ để coi là tiếng Việt, nên câu tiếng Pháp, Bồ, Tây Ban Nha bị bỏ qua, không dịch.
+- **OCR:** `pick_reading` chọn hệ chữ theo điểm như cũ, rồi chọn gói đúng ngôn ngữ trong hệ chữ đó (phồn thể hay giản thể theo chữ riêng, Nhật theo kana, Latin theo từ). Gói của 10 ngôn ngữ mới chỉ được dùng khi người dùng bật ngôn ngữ đó, nên mỗi lần chụp không chậm đi vì những gói không cần.
+- **Clipboard:** số thứ tự được lấy khi clipboard còn mở (`read_text_seq`).
+- **Mã DeepL** lấy từ `openapi.yaml` chính thức của DeepL (đọc 2026-12-22): đích tiếng Bồ là `PT-BR`, nguồn là `PT`.
+- **Dependency:** không thêm gói nào.

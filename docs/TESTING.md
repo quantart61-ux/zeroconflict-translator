@@ -71,13 +71,13 @@ Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không ch
 
 | Bộ | Kết quả |
 |---|---|
-| App (`src-tauri`: unit, property, hợp đồng HTTP, luật bảo mật) | 196/196 |
+| App (`src-tauri`: unit, property, hợp đồng HTTP, luật bảo mật) | 207/207 |
 | Bộ gõ (`ime-core`: unit và property; property được chạy thêm 3 lần × 30.000 ca) | 93/93 |
 | Tiến trình phụ gõ thẳng (`win-input`) | 19/19 |
 | `window-identity` | 2/2 |
-| Giao diện (vitest) | 24/24 |
+| Giao diện (vitest) | 25/25 |
 | End-to-end trên app thật | 25/25 (gồm OCR tiếng Anh, Trung giản thể, Trung phồn thể, Hàn; khung chọn vùng 7/7) |
-| Gõ thẳng có AI trên app thật (Mock) | 7/7; thêm 7/7 khi Unikey 4.6 đang bật tiếng Việt, cả khi Unikey mở trước lẫn mở sau |
+| Gõ thẳng có AI trên app thật (Mock) | 7/7; thêm 7/7 khi Unikey 4.6 đang bật tiếng Việt, cả khi Unikey mở trước lẫn mở sau (chạy lại 2026-12-22 trên bản chờ 3 s: mở trước 5/5 lượt, mở sau 2/2 lượt) |
 | Chạy dài (`soak.ps1`) | 30 phút: 888 lần copy, đúng 888 lượt gọi, bộ nhớ app 9,1 MB thành 9,0 MB, handle không tăng |
 | Bản đã cài, kết nối thật của người dùng (`installed-check.ps1`) | 12/12; gỡ và cài lại giữ nguyên cài đặt |
 | Gõ thẳng với Gemini thật (bản đã cài, `gemini-flash-lite-latest`) | 18/20 câu gửi trong 1,5 s (0,7–1,5 s), đo khi mức chờ Enter còn là 1,5 s; nay mức chờ là 3 s. 2 câu AI trả lời chậm hơn nên chưa gửi và báo lý do; 1 câu gửi được ở lần Enter thứ hai. |
@@ -112,7 +112,7 @@ Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không ch
 ## Chưa phủ (nói thẳng)
 
 - **Gọi nhà cung cấp thật (Gemini, DeepL, OpenAI…):** cần khóa và tốn tiền, nên không chạy trong CI. Đường gọi được kiểm bằng hợp đồng HTTP. Dạng câu trả lời của từng dịch vụ được kiểm bằng unit test phần đọc kết quả.
-- **Độ chính xác của OCR:** `run-all.ps1` đã có ca tự động cho tiếng Anh, Trung giản thể, Trung phồn thể và Hàn (ngôn ngữ nào chưa có gói OCR thì bỏ qua). Ba ngôn ngữ sau được phép sai một chữ, vì OCR đôi khi đọc nhầm. Mức này đang che một lỗi của app: chữ phồn thể thường được đọc bằng gói giản thể (docs/PHA_T_DANH_GIA.md, mục 2.8). Chưa đo trên phông chữ riêng của game.
+- **Độ chính xác của OCR:** `run-all.ps1` đã có ca tự động cho tiếng Anh, Trung giản thể, Trung phồn thể và Hàn (ngôn ngữ nào chưa có gói OCR thì bỏ qua). Ba ngôn ngữ sau được phép sai một chữ, vì OCR đôi khi đọc nhầm. Riêng phồn thể không được sai chữ nào, từ khi app chọn đúng gói phồn thể (2026-12-22). Tiếng Nhật, Nga, Tây Ban Nha, Bồ, Pháp, Đức, Thổ, Ý chưa thử OCR vì máy thử chưa có gói. Chưa đo trên phông chữ riêng của game.
 - **Nhiều màn hình, DPI khác nhau:** chưa có máy để thử.
 - **Bấm chuột vào menu khay hệ thống, các trang trong cửa sổ Cài đặt:** mới kiểm ở mức lệnh và quyền, chưa điều khiển giao diện thật.
 - **Cài đặt và gỡ cài đặt (NSIS), Windows 10, chạy lâu nhiều giờ (rò rỉ bộ nhớ):** chưa có bài test tự động.

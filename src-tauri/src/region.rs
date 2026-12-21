@@ -67,7 +67,7 @@ pub fn run(app: &AppHandle, region: ScreenRegion) {
             if installed.is_empty() {
                 return Err("ocr_unavailable");
             }
-            let candidates = ocr_candidates(&installed, s.native_lang);
+            let candidates = ocr_candidates(&installed, s.native_lang, &s.enabled_target_langs);
             let pixels = screen_capture::capture(&region, ocr_scale(&region, ocr::max_dimension()), toast_hwnd)
                 .map_err(|_| "capture_failed")?;
             ocr::read(&pixels, &candidates)

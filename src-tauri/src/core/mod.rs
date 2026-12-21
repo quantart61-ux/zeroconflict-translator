@@ -11,6 +11,7 @@ pub mod history;
 pub mod hotkey;
 pub mod input_source;
 pub mod lang;
+pub mod latin;
 pub mod pipeline;
 pub mod placement;
 pub mod prefix_cleaner;

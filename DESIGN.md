@@ -35,7 +35,7 @@ Define these as CSS custom properties in `src/styles/tokens.css`:
 Never rely on a single Latin font that breaks Vietnamese stacked diacritics (`ễ, ự, ẵ, ợ`) or turns Chinese/Korean into missing-glyph boxes.
 
 ```css
---font-sans: "Segoe UI Variable", "Segoe UI", "Inter", "Microsoft YaHei UI", "Microsoft JhengHei", "Malgun Gothic", sans-serif;
+--font-sans: "Segoe UI Variable", "Segoe UI", "Inter", "Microsoft YaHei UI", "Microsoft JhengHei", "Malgun Gothic", "Yu Gothic UI", "Meiryo", "Leelawadee UI", sans-serif;
 --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
 ```
 

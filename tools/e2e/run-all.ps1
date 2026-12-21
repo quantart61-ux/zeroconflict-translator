@@ -353,7 +353,7 @@ try {
     # At this size the Chinese engine used to win with a run of loose strokes.
     @{ Name = "ko, large text"; Tag = "ko*"; Font = "Malgun Gothic"; Size = 28; Cp = @(0xAC00,0xC7A5,0x20,0xAC00,0xAE4C,0xC6B4,0x20,0xAE30,0xCC28,0xC5ED,0xC774,0x20,0xC5B4,0xB514,0xC608,0xC694) },
     @{ Name = "zh-CN"; Tag = "zh-Hans*"; Font = "Microsoft YaHei UI"; Size = 22; Cp = @(0x6700,0x8FD1,0x7684,0x706B,0x8F66,0x7AD9,0x5728,0x54EA,0x91CC) },
-    @{ Name = "zh-TW"; Tag = "zh-Hant*"; Font = "Microsoft JhengHei UI"; Size = 22; Cp = @(0x6700,0x8FD1,0x7684,0x706B,0x8ECA,0x7AD9,0x5728,0x54EA,0x88E1) },
+    @{ Name = "zh-TW"; Tag = "zh-Hant*"; MaxWrong = 0; Font = "Microsoft JhengHei UI"; Size = 22; Cp = @(0x6700,0x8FD1,0x7684,0x706B,0x8ECA,0x7AD9,0x5728,0x54EA,0x88E1) },
     @{ Name = "ko"; Tag = "ko*"; Font = "Malgun Gothic"; Size = 22; Cp = @(0xAC00,0xC7A5,0x20,0xAC00,0xAE4C,0xC6B4,0x20,0xAE30,0xCC28,0xC5ED,0xC774,0x20,0xC5B4,0xB514,0xC608,0xC694) }
   )
   # Characters that differ from $flat in the closest "[VI] ..." shown (99: other length).
@@ -372,13 +372,14 @@ try {
     if (-not ($packs -like $c.Tag)) { Write-Output "SKIP  region OCR $($c.Name): Windows OCR pack not installed"; continue }
     $want = -join ($c.Cp | ForEach-Object { [char]$_ })
     $ocrLabel.Font = New-Object Drawing.Font($c.Font, $c.Size); $ocrLabel.Text = $want
+    $allowed = if ($c.ContainsKey("MaxWrong")) { $c.MaxWrong } else { 1 }  # zh-TW: a wrong last character means the Simplified engine was used
     Focus-Game
     [Dpi]::Place($ocrForm.Handle, $ocrRect); $ocrForm.Refresh(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300
     [E]::Combo([byte[]]@($VK_CTRL, $VK_ALT), 0x78)  # F9
     $flat = $want -replace '\s', ''
     # Keep the last text shown: the toast hides itself before a failed wait ends.
     $script:last = ""
-    $t = Wait-Until { $x = Toast-Text; if ($x) { $script:last = $x }; $script:wrong = Wrong-Chars $x $flat; $script:wrong -le 1 } 6000
+    $t = Wait-Until { $x = Toast-Text; if ($x) { $script:last = $x }; $script:wrong = Wrong-Chars $x $flat; $script:wrong -le $allowed } 6000
     $seen = -join ($script:last.ToCharArray() | ForEach-Object { if ([int]$_ -lt 128) { "$_" } else { "\u{0:X4}" -f [int]$_ } })
     Add-Result "region OCR reads $($c.Name)" ($t -ge 0) "shown_ms=$t wrong_chars=$($script:wrong) text='$seen'"
   }

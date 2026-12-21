@@ -3,7 +3,7 @@
 
 use super::screen_capture::Pixels;
 use crate::core::lang::Lang;
-use crate::core::region::{clean_ocr_line, ocr_score};
+use crate::core::region::{clean_ocr_line, pick_reading};
 use windows::Globalization::Language;
 use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
@@ -21,14 +21,8 @@ fn lang_of_tag(tag: &str) -> Option<Lang> {
         Some(Lang::ZhTw)
     } else if t.starts_with("zh") {
         Some(Lang::ZhCn)
-    } else if t.starts_with("ko") {
-        Some(Lang::Ko)
-    } else if t.starts_with("vi") {
-        Some(Lang::Vi)
-    } else if t.starts_with("en") {
-        Some(Lang::En)
     } else {
-        None
+        Lang::from_code(&t)
     }
 }
 
@@ -89,19 +83,15 @@ pub fn read(pixels: &Pixels, candidates: &[Lang]) -> Result<Vec<String>, &'stati
         BitmapAlphaMode::Premultiplied,
     )
     .map_err(|_| "ocr_failed")?;
-    let mut best: Option<(usize, Vec<String>)> = None;
+    let mut texts: Vec<(Lang, String)> = Vec::new();
+    let mut lines: Vec<Vec<String>> = Vec::new();
     for (lang, language) in &engines {
-        let Ok(lines) = recognize(&bitmap, language) else { continue };
-        let score = ocr_score(&lines.join("\n"), *lang);
-        if best.as_ref().is_none_or(|(s, _)| score > *s) {
-            best = Some((score, lines));
-        }
+        let Ok(read) = recognize(&bitmap, language) else { continue };
+        texts.push((*lang, read.join("\n")));
+        lines.push(read);
     }
     let _ = bitmap.Close();
-    match best {
-        Some((_, lines)) if !lines.is_empty() => Ok(lines),
-        _ => Err("ocr_no_text"),
-    }
+    pick_reading(&texts).map(|i| lines.swap_remove(i)).ok_or("ocr_no_text")
 }
 
 #[cfg(test)]
@@ -117,6 +107,8 @@ mod tests {
         assert_eq!(lang_of_tag("ko-KR"), Some(Lang::Ko));
         assert_eq!(lang_of_tag("en-US"), Some(Lang::En));
         assert_eq!(lang_of_tag("vi"), Some(Lang::Vi));
-        assert_eq!(lang_of_tag("ja"), None);
+        assert_eq!(lang_of_tag("ja"), Some(Lang::Ja));
+        assert_eq!(lang_of_tag("pt-BR"), Some(Lang::Pt));
+        assert_eq!(lang_of_tag("pl"), None);
     }
 }

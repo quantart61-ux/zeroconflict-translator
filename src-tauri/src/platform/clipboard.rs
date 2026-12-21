@@ -65,13 +65,13 @@ const SETTLE_TRIES: u32 = 3;
 const SETTLE_PAUSE: Duration = Duration::from_millis(40);
 
 /// `read_text`, read again a few times while the clipboard is still settling.
-fn read_text_settled() -> Result<String, ReadSkip> {
-    let mut r = read_text();
+fn read_text_settled() -> Result<(String, u32), ReadSkip> {
+    let mut r = read_text_seq();
     for _ in 0..SETTLE_TRIES {
         match r {
             Err(e) if e.may_settle() => {
                 std::thread::sleep(SETTLE_PAUSE);
-                r = read_text();
+                r = read_text_seq();
             }
             _ => break,
         }
@@ -156,6 +156,14 @@ fn privacy_excluded() -> bool {
 
 /// Read plain Unicode text from the clipboard after the privacy checks.
 pub fn read_text() -> Result<String, ReadSkip> {
+    read_text_seq().map(|(text, _)| text)
+}
+
+/// The text and the clipboard sequence number it belongs to. The number is
+/// taken while the clipboard is still open, when no other program can write:
+/// taken after closing, it could already be that of a newer copy, whose
+/// notification would then be skipped as "already handled".
+fn read_text_seq() -> Result<(String, u32), ReadSkip> {
     let _guard = open_clipboard(None).ok_or(ReadSkip::Busy)?;
     if privacy_excluded() {
         return Err(ReadSkip::PrivacyExcluded);
@@ -180,7 +188,7 @@ pub fn read_text() -> Result<String, ReadSkip> {
         let result = if len > MAX_READ_UNITS {
             Err(ReadSkip::TooLong)
         } else {
-            Ok(String::from_utf16_lossy(&slice[..len]))
+            Ok((String::from_utf16_lossy(&slice[..len]), GetClipboardSequenceNumber()))
         };
         let _ = GlobalUnlock(hg);
         result
@@ -336,12 +344,13 @@ impl InputSource for ClipboardInputSource {
                         // (it was translated twice, or looked like a double copy).
                         // Only after a successful read: if the read failed, the next
                         // notification must still get its chance.
-                        let after = GetClipboardSequenceNumber();
-                        if read.is_ok() && after != 0 {
-                            last_seq.set(after);
+                        if let Ok((_, seq)) = &read
+                            && *seq != 0
+                        {
+                            last_seq.set(*seq);
                         }
                         match read {
-                            Ok(text) => sink(InputEvent::Captured(CapturedText {
+                            Ok((text, _)) => sink(InputEvent::Captured(CapturedText {
                                 origin: InputOrigin::Clipboard,
                                 text,
                                 captured_at: now,
