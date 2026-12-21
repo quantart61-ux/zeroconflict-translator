@@ -27,6 +27,12 @@ Bản thử (kết nối Mock) tự bật tiến trình phụ gõ thẳng. Scrip
 powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/direct-typing-ai.ps1
 ```
 
+Thử cùng một bộ gõ khác, ví dụ Unikey bản giải nén. Unikey mở lên ở chế độ tiếng Anh; `-OtherCtrlShift` bấm Ctrl+Shift một lần để chuyển nó sang tiếng Việt. Muốn mở Unikey sau tiến trình phụ thì truyền đường dẫn qua `-StartAfterHelper`. Còn muốn mở trước thì tự mở Unikey rồi mới chạy script. Dòng đối chứng `other_input_method_active=True` cho biết lúc test bộ gõ kia có đang bật hay không.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/direct-typing-ai.ps1 -StartAfterHelper "C:\path\to\UniKeyNT.exe" -OtherCtrlShift
+```
+
 ## Chạy dài (`soak.ps1`)
 
 Bản thử dịch một dòng copy mới mỗi 2 giây. Mỗi phút script ghi bộ nhớ, số handle và số thread của app. Cuối lần chạy, script in số lượt gọi nhà cung cấp, để đối chiếu với số lần copy: mỗi lần copy phải đúng một lượt.

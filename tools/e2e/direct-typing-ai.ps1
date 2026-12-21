@@ -1,4 +1,4 @@
-param([string]$Exe = "", [switch]$KeepConfig)
+param([string]$Exe = "", [switch]$KeepConfig, [string]$StartAfterHelper = "", [switch]$OtherCtrlShift)
 # Direct typing (Ctrl+Shift+G) through the real app, end to end: a test
 # instance (own identifier and settings, Mock connection) starts its typing
 # helper; keys go into a plain WinForms text box; the box is read back.
@@ -6,6 +6,13 @@ param([string]$Exe = "", [switch]$KeepConfig)
 # for it (at most 1.5 s), chat abbreviations are spelled out before the AI,
 # a single known phrase is sent at once, and without a connection Enter sends
 # nothing. Ctrl+Shift+G must be free: close any other ZeroConflict first.
+# Another Vietnamese input method (Unikey, EVKey...) can run at the same time:
+# start it before this script, or pass -StartAfterHelper <exe> to start it
+# once the typing helper is up (its keyboard hook is then the newer one).
+# -OtherCtrlShift presses Ctrl+Shift once before the control, to switch an
+# input method like Unikey (which starts in English mode) to Vietnamese.
+# The script then types Telex outside a session as a control and prints what
+# the box received, so you can see whether that input method was active.
 # Build first (Git Bash):
 #   npx tauri build --debug --no-bundle --config '{"identifier":"app.zeroconflict.translator.e2e"}'
 $ErrorActionPreference = 'Stop'
@@ -115,7 +122,14 @@ try {
   # ------------------------------------------------ with an AI connection
   $inst = Start-Instance "ai" $true
   Add-Result "app starts its typing helper" ($null -ne $inst.Helper) "helper_pid=$($inst.Helper.ProcessId)"
+  if ($StartAfterHelper) { $script:other = Start-Process -FilePath $StartAfterHelper -PassThru; Pump 3000; "started after the helper: $StartAfterHelper pid=$($script:other.Id)" }
   Focus-Box
+  if ($OtherCtrlShift) { [D]::Key($CTRL, $false); [D]::Key($SHIFT, $false); Start-Sleep -Milliseconds 30; [D]::Key($SHIFT, $true); [D]::Key($CTRL, $true); Pump 400 }
+  # Control: Telex typed outside a session. Another active input method turns it into
+  # Vietnamese (letters may come out of order: these keys are faster than a person).
+  Clear-Box; Type-Keys "tooi muoons "; Pump 400
+  $ctl = (Box-Text).Trim()
+  "control, outside a session: '$ctl' other_input_method_active=$([bool]($ctl -match '[^\x00-\x7F]'))"
 
   # 1. Enter right away: no AI answer yet, Enter waits for it, then sends it.
   Clear-Box; Combo @($CTRL, $SHIFT) 0x47
@@ -154,6 +168,7 @@ try {
   Add-Result "Esc ends the session; no key leaked into the box" ((Box-Text).Trim() -eq "") "box='$((Box-Text).Trim())'"
 } finally {
   if ($inst) { Stop-Instance $inst }
+  if ($script:other -and -not $script:other.HasExited) { Stop-Process -Id $script:other.Id -Force }
   $form.Close()
 }
 $pass = @($results | Where-Object { $_ }).Count

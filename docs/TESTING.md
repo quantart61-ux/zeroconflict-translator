@@ -77,7 +77,7 @@ Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không ch
 | `window-identity` | 2/2 |
 | Giao diện (vitest) | 24/24 |
 | End-to-end trên app thật | 21/21 (gồm OCR một lần chụp, khung chọn vùng 7/7) |
-| Gõ thẳng có AI trên app thật (Mock) | 7/7 |
+| Gõ thẳng có AI trên app thật (Mock) | 7/7; thêm 7/7 khi Unikey 4.6 đang bật tiếng Việt, cả khi Unikey mở trước lẫn mở sau |
 | Chạy dài (`soak.ps1`) | 30 phút: 888 lần copy, đúng 888 lượt gọi, bộ nhớ app 9,1 MB thành 9,0 MB, handle không tăng |
 | Bản đã cài, kết nối thật của người dùng (`installed-check.ps1`) | 12/12; gỡ và cài lại giữ nguyên cài đặt |
 | Gõ thẳng với Gemini thật (bản đã cài, `gemini-flash-lite-latest`) | 18/20 câu gửi trong 1,5 s (0,7–1,5 s), đo khi mức chờ Enter còn là 1,5 s; nay mức chờ là 3 s. 2 câu AI trả lời chậm hơn nên chưa gửi và báo lý do; 1 câu gửi được ở lần Enter thứ hai. |
