@@ -344,7 +344,7 @@ try {
 
   # The same for each other supported language whose Windows OCR pack is installed.
   # Sentences ("Where is the nearest train station") are code points: this file is
-  # ASCII. Spaces are ignored. Windows' OCR itself misreads a character now and
+  # ASCII. Spaces are ignored. OCR misreads a character now and
   # then, so one wrong character is allowed (and printed); another language is not.
   [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
   $packs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { $_.LanguageTag })

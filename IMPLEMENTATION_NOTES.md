@@ -572,4 +572,4 @@ Mỗi mục trong `docs/BAO_CAO_GUI_GPT_2026-12-21.md` được xếp vào một
   - Đo bằng `soak.ps1`: 30 lần copy, trước khi sửa 60 lượt gọi, sau khi sửa 30.
 - **Enter chờ AI tối đa 3 s** (trước là 1,5 s), xem mục gõ thẳng ở trên.
 
-- **OCR chọn nhầm ngôn ngữ khi có nhiều gói:** gói tiếng Trung đọc chữ Hàn thành chuỗi nét rời (丿 卜 丨 匚), và chuỗi này từng có điểm cao hơn bản đọc đúng của gói tiếng Hàn. `core/region.rs::ocr_score` nay không tính điểm cho các nét rời. Đã thử thêm cách trừ điểm và cách tăng trọng số cho chữ riêng của ngôn ngữ; trên bộ câu kiểm chứng không cách nào tốt hơn, nên chọn cách đơn giản nhất.
+- **OCR chọn nhầm ngôn ngữ khi có nhiều gói:** gói tiếng Trung đọc chữ Hàn thành chuỗi nét rời (丿 卜 丨 匚), và chuỗi này từng có điểm cao hơn bản đọc đúng của gói tiếng Hàn. `core/region.rs::ocr_score` nay không tính điểm cho các nét rời. Đã thử thêm cách trừ điểm và cách tăng trọng số cho chữ riêng của ngôn ngữ; trên bộ câu thứ hai không cách nào tốt hơn, nên chọn cách đơn giản nhất.

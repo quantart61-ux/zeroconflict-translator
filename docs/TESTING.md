@@ -112,7 +112,7 @@ Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không ch
 ## Chưa phủ (nói thẳng)
 
 - **Gọi nhà cung cấp thật (Gemini, DeepL, OpenAI…):** cần khóa và tốn tiền, nên không chạy trong CI. Đường gọi được kiểm bằng hợp đồng HTTP. Dạng câu trả lời của từng dịch vụ được kiểm bằng unit test phần đọc kết quả.
-- **Độ chính xác của OCR:** `run-all.ps1` đã có ca tự động cho tiếng Anh, Trung giản thể, Trung phồn thể và Hàn (ngôn ngữ nào chưa có gói OCR thì bỏ qua). Ba ngôn ngữ sau được phép sai một chữ, vì bộ OCR của Windows đôi khi đọc nhầm. Chưa đo trên phông chữ riêng của game.
+- **Độ chính xác của OCR:** `run-all.ps1` đã có ca tự động cho tiếng Anh, Trung giản thể, Trung phồn thể và Hàn (ngôn ngữ nào chưa có gói OCR thì bỏ qua). Ba ngôn ngữ sau được phép sai một chữ, vì OCR đôi khi đọc nhầm. Mức này đang che một lỗi của app: chữ phồn thể thường được đọc bằng gói giản thể (docs/PHA_T_DANH_GIA.md, mục 2.8). Chưa đo trên phông chữ riêng của game.
 - **Nhiều màn hình, DPI khác nhau:** chưa có máy để thử.
 - **Bấm chuột vào menu khay hệ thống, các trang trong cửa sổ Cài đặt:** mới kiểm ở mức lệnh và quyền, chưa điều khiển giao diện thật.
 - **Cài đặt và gỡ cài đặt (NSIS), Windows 10, chạy lâu nhiều giờ (rò rỉ bộ nhớ):** chưa có bài test tự động.
