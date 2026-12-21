@@ -202,8 +202,8 @@
       "replyFollowsHint": "读完一条韩语消息后，你的下一条消息会翻译成韩语。",
       "fastTranslate": "边打字边翻译（越南语 → 英语）",
       "fastTranslateHint": "英文句子随着你打字立即出现，来自保存在你电脑上的聊天词库。如果每个词都认识，按 Enter 立即发送，不用 API、不用联网。Shift+Enter 用 AI 翻译。",
-      "aiRefine": "遇到生词时询问 AI",
-      "aiRefineHint": "当即时翻译中有词库不认识的词时，你一停止打字（0.4 秒），应用就会询问 AI，这样按 Enter 时无需等待即可发送 AI 的句子。会使用你的 API 连接，直接输入时也是如此。",
+      "aiRefine": "在快速输入栏打字时询问 AI",
+      "aiRefineHint": "在快速输入栏（Ctrl+Alt+T）中，你一停止打字（0.4 秒）应用就会询问 AI，按 Enter 时无需等待即可发送 AI 的句子。每次停顿会使用一次 API 调用。直接输入（Ctrl+Shift+G）无论此项如何设置，始终用 AI 翻译整句。",
       "backTranslate": "回译检查",
       "backTranslateHint": "复制译文后，弹窗还会显示它用你的语言是什么意思，方便发送前检查。每条消息多用 1 次请求。"
     },

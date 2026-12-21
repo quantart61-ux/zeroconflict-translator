@@ -12,11 +12,15 @@ pub const DEFAULT_CAPACITY: usize = 256;
 struct CacheKey {
     normalized: String,
     target: Lang,
+    /// Game context (name and glossary) the text was translated with; empty
+    /// for none. The same words can be different terms in another game.
+    context: String,
 }
 
 impl Drop for CacheKey {
     fn drop(&mut self) {
         self.normalized.zeroize();
+        self.context.zeroize();
     }
 }
 
@@ -50,12 +54,22 @@ impl TranslationCache {
     }
 
     pub fn get(&mut self, text: &str, target: Lang) -> Option<CachedTranslation> {
-        let key = CacheKey { normalized: normalize(text), target };
-        self.inner.get(&key).cloned()
+        self.get_in(text, target, "")
     }
 
     pub fn put(&mut self, text: &str, target: Lang, value: CachedTranslation) {
-        let key = CacheKey { normalized: normalize(text), target };
+        self.put_in(text, target, "", value);
+    }
+
+    /// `get` for a translation made with a game context.
+    pub fn get_in(&mut self, text: &str, target: Lang, context: &str) -> Option<CachedTranslation> {
+        let key = CacheKey { normalized: normalize(text), target, context: context.to_owned() };
+        self.inner.get(&key).cloned()
+    }
+
+    /// `put` for a translation made with a game context.
+    pub fn put_in(&mut self, text: &str, target: Lang, context: &str, value: CachedTranslation) {
+        let key = CacheKey { normalized: normalize(text), target, context: context.to_owned() };
         self.inner.put(key, value);
     }
 
@@ -124,5 +138,16 @@ mod tests {
         }
         let after = std::fs::read_dir(&dir).unwrap().count();
         assert_eq!(before, after);
+    }
+
+    #[test]
+    fn game_context_is_part_of_the_key() {
+        let mut c = TranslationCache::new(4);
+        let v = |t: &str| CachedTranslation { translated: t.into(), detected_source: None, provider_id: "mock".into() };
+        c.put_in("về nhà", Lang::En, "League of Legends|về nhà=recall", v("recall"));
+        c.put("về nhà", Lang::En, v("go home"));
+        assert_eq!(c.get("về nhà", Lang::En).unwrap().translated, "go home");
+        assert_eq!(c.get_in("về nhà", Lang::En, "League of Legends|về nhà=recall").unwrap().translated, "recall");
+        assert!(c.get_in("về nhà", Lang::En, "PUBG|").is_none());
     }
 }

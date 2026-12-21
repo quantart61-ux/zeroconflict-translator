@@ -54,6 +54,26 @@ pub async fn translate(
     source: Option<Lang>,
     target: Lang,
 ) -> Result<TranslationResponse, TranslationError> {
+    translate_in(app, text, source, target, &GameContext::default()).await
+}
+
+/// The game a sentence is typed in, for LLM providers: its name and the
+/// terms of that game found in the sentence (direct typing).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GameContext {
+    /// Overrides the game name from Settings when not empty.
+    pub name: String,
+    pub glossary: Vec<(String, String)>,
+}
+
+/// `translate` with a game context.
+pub async fn translate_in(
+    app: &AppHandle,
+    text: &str,
+    source: Option<Lang>,
+    target: Lang,
+    ctx: &GameContext,
+) -> Result<TranslationResponse, TranslationError> {
     let settings = app.state::<AppState>().settings_snapshot();
     let conns: Vec<Connection> = settings.active_connections().cloned().collect();
     if conns.is_empty() {
@@ -79,7 +99,8 @@ pub async fn translate(
             source_lang: source,
             target_lang: target,
             game_tone: true,
-            game: settings.game_name.clone(),
+            game: if ctx.name.is_empty() { settings.game_name.clone() } else { ctx.name.clone() },
+            glossary: ctx.glossary.clone(),
             timeout_ms: u64::try_from(budget.as_millis()).unwrap_or(DEFAULT_TIMEOUT_MS),
         };
         match run(app, conn, &req, !has_backup).await {

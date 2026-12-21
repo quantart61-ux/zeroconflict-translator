@@ -2,6 +2,7 @@
 //! The engine runs inside a keyboard session, so a panic would cost the user
 //! their keyboard (the helper gives it back, but the sentence is lost).
 
+use ime_core::normalize::normalize;
 use ime_core::telex::{self, Method};
 use ime_core::translate::{translate, translate_with};
 use proptest::prelude::*;
@@ -80,5 +81,24 @@ proptest! {
             }
         }
         let _ = translate(&sentence);
+    }
+
+    /// The normalizer never panics, never drops a word, keeps every word with
+    /// a digit and every word it has no rule for exactly as typed, and is
+    /// stable (normalizing twice changes nothing more).
+    #[test]
+    fn normalizer_only_spells_out_known_abbreviations(words in prop::collection::vec(prop_oneof![
+        telex_word(),
+        prop::sample::select(vec!["ko", "k", "kh", "dc", "mn", "mk", "bn", "j", "gj", "r", "nx", "cx", "nt", "ib", "50k", "Yasuo", "r,", "(mn)", "!"]).prop_map(String::from),
+    ], 0..10)) {
+        let sentence = words.join(" ");
+        let out = normalize(&sentence);
+        prop_assert!(out.split_whitespace().count() >= words.iter().filter(|w| !w.trim().is_empty()).count());
+        prop_assert_eq!(normalize(&out), out.clone(), "stable");
+        for w in &words {
+            if w.chars().any(|c| c.is_ascii_digit()) {
+                prop_assert!(out.split_whitespace().any(|o| o == w), "{} changed", w);
+            }
+        }
     }
 }

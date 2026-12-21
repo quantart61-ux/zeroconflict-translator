@@ -19,6 +19,8 @@ Tài liệu này mô tả bộ test của app: mỗi tầng kiểm tra gì, ch�
 | Luật bảo mật | `src-tauri/src/policy_tests.rs` | Luật trong CLAUDE.md viết thành test: CSP chặt, mỗi lệnh chỉ được cấp cho đúng một cửa sổ và tự kiểm tra cửa sổ gọi nó, tên lệnh và tên tham số khớp giữa giao diện và Rust, mỗi cửa sổ chỉ gọi lệnh được cấp, không có chỗ nào render HTML, không có khóa thật trong repo, chỉ các module đã biết được ghi đĩa, log lỗi không mang chữ, không xin quyền admin, các tính năng rủi ro tắt mặc định. |
 | Giao diện | `src/**/*.test.ts(x)` (vitest + Testing Library) | Enter/Esc an toàn với IME (tiếng Việt, Pinyin, Hangul, keyCode 229, Enter lặp sau composition), gửi, hủy, gọi lại bản nháp, cờ "dán", lỗi hiển thị bằng thông báo dịch sẵn, chữ dạng HTML hiện ra đúng như chữ. |
 | End-to-end | `tools/e2e/run-all.ps1` | App thật, phím thật, clipboard thật, cửa sổ thật (chi tiết bên dưới). |
+| Gõ thẳng có AI | `tools/e2e/direct-typing-ai.ps1` | App thật (bản debug, kết nối Mock) khởi động tiến trình phụ; gõ Ctrl+Shift+G vào ô chữ thật: Enter chờ câu AI, chữ viết tắt được viết đủ, cụm đã biết gửi ngay, Shift+Enter gửi tiếng Việt, không có kết nối thì Enter không gửi gì. |
+| Câu mẫu | `crates/ime-core/tests/data/chat_vi_en.json` | 30 câu chat thường ngày và trong game, kèm bản dịch chuẩn. Tầng dịch nhanh chỉ được đánh dấu "gửi được" khi ra đúng bản chuẩn. |
 | Gõ thẳng, game thật | `tools/e2e/run.ps1`, `game-ddnet.ps1`, `web-game.ps1` | Tiến trình phụ gõ thẳng trong Notepad, Edge, WinForms, DDNet, skribbl.io (xem `tools/e2e/README.md`). |
 
 ## Cách chạy
@@ -64,16 +66,18 @@ Trong khoảng 2 phút chạy, không chạm chuột và bàn phím. Script bấ
 
 Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không chạy quyền admin" luôn sai ở đó. Bộ test cũng cần một màn hình thật để điều khiển focus và clipboard. Vì vậy CI chạy mọi tầng còn lại (unit, property, hợp đồng HTTP, luật bảo mật, giao diện, audit), còn end-to-end chạy trên máy Windows trước mỗi lần phát hành.
 
-## Kết quả lần chạy gần nhất (2026-12-21, Windows 11)
+## Kết quả lần chạy gần nhất (2026-12-21 tối, Windows 11)
 
 | Bộ | Kết quả |
 |---|---|
-| App (`src-tauri`: unit, property, hợp đồng HTTP, luật bảo mật) | 191/191 |
-| Bộ gõ (`ime-core`: unit và property; property được chạy thêm 3 lần × 30.000 ca) | 77/77 |
+| App (`src-tauri`: unit, property, hợp đồng HTTP, luật bảo mật) | 194/194 |
+| Bộ gõ (`ime-core`: unit và property; property được chạy thêm 3 lần × 30.000 ca) | 93/93 |
 | Tiến trình phụ gõ thẳng (`win-input`) | 19/19 |
 | `window-identity` | 2/2 |
 | Giao diện (vitest) | 24/24 |
 | End-to-end trên app thật | 19/19 (khung chọn vùng 7/7) |
+| Gõ thẳng có AI trên app thật (Mock) | 7/7 |
+| Gõ thẳng với Gemini thật (bản đã cài, `gemini-flash-lite-latest`) | 18/20 câu gửi trong 1,5 s (0,7–1,5 s). 2 câu AI trả lời chậm hơn nên chưa gửi và báo lý do; 1 câu gửi được ở lần Enter thứ hai. |
 | Clippy `-D warnings` (4 crate), `tsc`, `vite build` | sạch |
 | `npm audit`, `cargo audit` (4 crate) | 0 lỗ hổng (3 cảnh báo unmaintained chỉ có trên Linux, xem IMPLEMENTATION_NOTES.md) |
 

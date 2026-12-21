@@ -202,8 +202,8 @@
       "replyFollowsHint": "讀完一則韓語訊息後，你的下一則訊息會翻譯成韓語。",
       "fastTranslate": "邊打字邊翻譯（越南語 → 英語）",
       "fastTranslateHint": "英文句子隨著你打字立即出現，來自儲存在你電腦上的聊天詞庫。如果每個詞都認得，按 Enter 立即送出，不用 API、不用連網。Shift+Enter 用 AI 翻譯。",
-      "aiRefine": "遇到生詞時詢問 AI",
-      "aiRefineHint": "當即時翻譯中有詞庫不認得的詞時，你一停止打字（0.4 秒），應用程式就會詢問 AI，這樣按 Enter 時不用等待就能送出 AI 的句子。會使用你的 API 連線，直接輸入時也是如此。",
+      "aiRefine": "在快速輸入列打字時詢問 AI",
+      "aiRefineHint": "在快速輸入列（Ctrl+Alt+T）中，你一停止打字（0.4 秒）應用程式就會詢問 AI，按 Enter 時不用等待就能送出 AI 的句子。每次停頓會使用一次 API 呼叫。直接輸入（Ctrl+Shift+G）不論此項如何設定，一律用 AI 翻譯整句。",
       "backTranslate": "回譯檢查",
       "backTranslateHint": "複製譯文後，彈窗還會顯示它用你的語言是什麼意思，方便送出前檢查。每則訊息多用 1 次請求。"
     },

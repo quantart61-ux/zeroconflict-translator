@@ -103,6 +103,7 @@ fn req(text: &str, timeout_ms: u64) -> TranslationRequest {
         target_lang: Lang::Vi,
         game_tone: true,
         game: String::new(),
+        glossary: Vec::new(),
         timeout_ms,
     }
 }

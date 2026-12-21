@@ -85,6 +85,7 @@ mod tests {
             target_lang: Lang::Vi,
             game_tone: false,
             game: String::new(),
+            glossary: Vec::new(),
             timeout_ms: 5000,
         };
         let b = build_body(&req);

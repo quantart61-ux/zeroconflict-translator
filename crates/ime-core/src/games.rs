@@ -56,6 +56,25 @@ impl Game {
     pub fn max_words(&self) -> usize {
         self.max_words
     }
+
+    /// This game's terms that occur in `sentence` (whole words, with or
+    /// without diacritics), longest first, at most `max`: the glossary sent
+    /// to the AI with the sentence, so it says them the way players do.
+    pub fn glossary(&self, sentence: &str, max: usize) -> Vec<(String, String)> {
+        let words: Vec<String> = sentence.split_whitespace().map(|w| strip(&w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())).collect();
+        let mut found: Vec<&Entry> = Vec::new();
+        for e in &self.entries {
+            let key: Vec<String> = e.key.split_whitespace().map(strip).collect();
+            if e.en.is_empty() || key.is_empty() || found.iter().any(|f| f.key == e.key) {
+                continue;
+            }
+            if words.windows(key.len()).any(|w| w == key.as_slice()) {
+                found.push(e);
+            }
+        }
+        found.sort_by_key(|e| std::cmp::Reverse(e.key.split_whitespace().count()));
+        found.into_iter().take(max).map(|e| (e.key.clone(), e.en.clone())).collect()
+    }
 }
 
 fn games() -> &'static [Game] {
@@ -155,5 +174,17 @@ mod tests {
         assert_eq!(pubg.exact("cứu").map(|e| e.en.as_str()), Some("revive"));
         assert_eq!(pubg.loose("cuu").map(|e| e.en.as_str()), Some("revive"));
         assert!(pubg.exact("rừng").is_none(), "base words are not copied into profiles");
+    }
+
+    #[test]
+    fn glossary_lists_the_game_terms_in_the_sentence() {
+        let lol = by_id("lol").unwrap();
+        let g = lol.glossary("đợi rồng ngàn tuổi rồi phá trụ nhé", 10);
+        assert_eq!(g[0], ("rồng ngàn tuổi".to_string(), "elder drake".to_string()), "longest first");
+        assert!(g.iter().any(|(k, _)| k == "phá trụ"));
+        assert!(g.iter().any(|(k, _)| k == "rồng"));
+        assert_eq!(lol.glossary("di pha tru", 10).first().map(|e| e.1.as_str()), Some("take turret"), "typed without marks");
+        assert!(lol.glossary("trụ", 0).is_empty());
+        assert!(lol.glossary("trường học", 10).is_empty(), "whole words only");
     }
 }

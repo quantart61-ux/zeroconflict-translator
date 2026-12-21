@@ -202,8 +202,8 @@
       "replyFollowsHint": "Vừa đọc tin tiếng Hàn thì câu bạn gõ tiếp theo tự dịch sang tiếng Hàn.",
       "fastTranslate": "Dịch nhanh khi đang gõ (Việt → Anh)",
       "fastTranslateHint": "Câu tiếng Anh hiện ngay theo từng phím, từ từ điển chat có sẵn trong máy. Nếu hiểu hết mọi từ thì Enter gửi luôn, không tốn lượt API và không cần mạng. Shift+Enter để dịch bằng AI.",
-      "aiRefine": "Hỏi AI khi có từ lạ",
-      "aiRefineHint": "Khi câu dịch nhanh còn từ chưa có trong từ điển, app hỏi AI ngay lúc bạn ngừng gõ (0,4 giây), để Enter gửi luôn câu AI mà không phải đợi. Dùng kết nối API của bạn, cả khi gõ thẳng.",
+      "aiRefine": "Hỏi AI khi đang gõ ở thanh dịch nhanh",
+      "aiRefineHint": "Ở thanh dịch nhanh (Ctrl+Alt+T), app hỏi AI ngay lúc bạn ngừng gõ (0,4 giây), để Enter gửi luôn câu AI mà không phải đợi. Mỗi lần ngừng gõ tốn một lượt API. Gõ thẳng (Ctrl+Shift+G) luôn dịch cả câu bằng AI, không phụ thuộc mục này.",
       "backTranslate": "Dịch ngược để kiểm tra",
       "backTranslateHint": "Sau khi chép câu đã dịch, popup hiện thêm nghĩa của câu đó bằng ngôn ngữ của bạn, để chắc chắn trước khi gửi. Tốn thêm 1 lượt mỗi câu."
     },

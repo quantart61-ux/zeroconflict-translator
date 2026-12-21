@@ -443,6 +443,7 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: St
         target_lang: s.native_lang,
         game_tone: true,
         game: String::new(),
+        glossary: Vec::new(),
         timeout_ms: DEFAULT_TIMEOUT_MS,
     };
     // The explicit test ignores any cooldown, but its outcome still updates health

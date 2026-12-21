@@ -126,6 +126,7 @@ mod tests {
             target_lang: Lang::ZhTw,
             game_tone: false,
             game: String::new(),
+            glossary: Vec::new(),
             timeout_ms: 5000,
         };
         let b = build_body(&req);

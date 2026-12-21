@@ -226,8 +226,9 @@ pub fn toggle_quick_input(app: &AppHandle) {
     });
 }
 
-/// Pre-connect to the active provider while the user is still typing.
-fn warm_up_provider(app: &AppHandle) {
+/// Pre-connect to the active provider while the user is still typing (the
+/// bar on open, direct typing at the start of a session).
+pub fn warm_up_provider(app: &AppHandle) {
     let state = app.state::<AppState>();
     let Some(kind) = state.settings_snapshot().primary_connection().map(|c| c.kind) else { return };
     if let Some(origin) = crate::providers::http::warm_up_origin(kind.id()) {

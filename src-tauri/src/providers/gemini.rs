@@ -44,7 +44,7 @@ pub fn build_body(model: &str, req: &TranslationRequest) -> Value {
         generation["thinkingConfig"] = json!({ "thinkingLevel": "low" });
     }
     json!({
-        "systemInstruction": { "parts": [{ "text": system_prompt(req.target_lang, req.game_tone, &req.game) }] },
+        "systemInstruction": { "parts": [{ "text": system_prompt(req.target_lang, req.source_lang, req.game_tone, &req.game, &req.glossary) }] },
         "contents": [{ "role": "user", "parts": [{ "text": wrap_source(&req.text) }] }],
         "generationConfig": generation
     })
@@ -118,6 +118,7 @@ mod tests {
             target_lang: Lang::Vi,
             game_tone: true,
             game: String::new(),
+            glossary: Vec::new(),
             timeout_ms: 5000,
         };
         let b = build_body("gemini-flash-latest", &req);

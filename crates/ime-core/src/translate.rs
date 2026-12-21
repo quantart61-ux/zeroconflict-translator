@@ -21,14 +21,17 @@
 //! every phrase length: "cứu" is "revive" in PUBG, "help" elsewhere.
 //!
 //! `complete` says whether the sentence is a verified translation (shown as
-//! "●") or only words put side by side ("○", Enter does not send it). Every
-//! clause must be one of:
-//! - one lexicon or game phrase ("đi rừng", "gg"), numbers and words kept as
-//!   typed aside;
-//! - words a grammar rule accounted for, every one ("máu thấp", "tôi không đi");
-//! - words that already are English (or numbers), sent as typed.
+//! "●", Enter sends it at once). Only these are:
+//! - the whole sentence is ONE lexicon or game phrase ("đi rừng", "cứu tôi"),
+//!   with numbers, English words and dropped particles ("đi rừng đi") aside;
+//! - words that already are English (or numbers), sent as typed ("gg wp").
 //!
-//! A word the lexicon does not know always makes the clause incomplete.
+//! Anything longer goes to the AI ("✦"), even when every word is known and a
+//! grammar rule matched: the lexicon gives each word one meaning, so words
+//! put side by side are not a translation ("tôi không đi" is not "I don't
+//! go"; "bạn chơi tướng gì" is not "you play champ what?"). The grammar
+//! still shapes the preview line. A word the lexicon does not know always
+//! makes the sentence incomplete.
 
 use crate::games::Game;
 use crate::grammar::{self, Unit};
@@ -231,21 +234,14 @@ pub fn translate_with(input: &str, game: Option<&'static Game>, method: telex::M
             origins[k] = Origin::Nothing;
         }
     }
-    let complete = grammar::clauses(&units).into_iter().all(|r| clause_complete(&origins[r.clone()], &covered[r]));
+    let complete = sentence_complete(&origins);
     Translation { source, text: render(&units), unknown, complete }
 }
 
-/// One clause is a verified translation (see the module comment).
-fn clause_complete(origins: &[Origin], covered: &[bool]) -> bool {
-    if origins.contains(&Origin::Unknown) {
-        return false;
-    }
-    // Units that still need a reason to be right.
-    let open: Vec<bool> = origins.iter().zip(covered).filter(|(o, _)| **o == Origin::Phrase).map(|(_, c)| *c).collect();
-    match open.len() {
-        0 | 1 => true,
-        _ => open.iter().all(|c| *c),
-    }
+/// The whole sentence is a verified translation (see the module comment):
+/// no unknown word and at most one lexicon phrase that needed translating.
+fn sentence_complete(origins: &[Origin]) -> bool {
+    !origins.contains(&Origin::Unknown) && origins.iter().filter(|o| **o == Origin::Phrase).count() <= 1
 }
 
 /// True when the previous word expects a verb after it.
@@ -456,7 +452,7 @@ mod tests {
 
     #[test]
     fn single_phrases_and_game_words_are_complete() {
-        for typed in ["ddi rwngf ddi", "gom laij", "cuu toi", "ve nha", "gg wp", "farm ddi", "15 phuts", "ok, ddi thooi"] {
+        for typed in ["gom laij", "cuu toi", "ve nha", "gg wp", "farm ddi", "15 phuts", "ok, ddi thooi", "ddoof cuar tooi", "cuwus tooi vowis", "ddowij tooi nhes!", "banj owr ddaau vaayj"] {
             assert!(complete(typed), "{typed} -> {}", en(typed));
         }
         let pubg = crate::games::by_id("pubg");
@@ -466,10 +462,12 @@ mod tests {
     }
 
     #[test]
-    fn sentences_a_grammar_rule_accounts_for_are_complete() {
+    fn longer_sentences_go_to_the_ai_even_when_a_rule_matched() {
+        // The grammar still shapes the preview, but only the AI may send them.
         for typed in [
-            "mauf thaaps",
-            "ddoof cuar tooi",
+            "ddi rwngf ddi",
+            "ddi rwngf",
+            "maus thaaps",
             "gieets nos",
             "ddi vowis tooi",
             "nos ddang ddeens",
@@ -480,13 +478,12 @@ mod tests {
             "xong chuwa",
             "chuwa xong",
             "banj cos ddi khoong",
-            "ddichj owr ddaau",
-            "cuwus tooi vowis",
             "laays ddoof ddi",
             "mn ddi",
-            "ddowij tooi nhes!",
+            "banj chowi tuwowngs gif",
+            "mooij nguwowif gom laij mid",
         ] {
-            assert!(complete(typed), "{typed} -> {}", en(typed));
+            assert!(!complete(typed), "{typed} -> {}", en(typed));
         }
     }
 
@@ -498,9 +495,10 @@ mod tests {
     }
 
     #[test]
-    fn mixed_clauses_need_every_clause() {
-        assert!(complete("cawnr thaanj, mauf thaaps"));
+    fn two_phrases_are_never_complete() {
+        assert!(!complete("cawnr thaanj, mauf thaaps"), "two phrases: the AI decides");
         assert!(!complete("mauf thaaps, tooi muoons ddi rwngf"));
+        assert!(complete("cawnr thaanj!"), "one phrase with its punctuation");
     }
 
     #[test]
