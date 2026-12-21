@@ -3,13 +3,15 @@
 # Start a test instance first (separate settings folder, separate identifier),
 # with region hotkeys Ctrl+Alt+F9 / Ctrl+Alt+F10 and no saved region, then run:
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/e2e/region-picker.ps1 -AppPid <pid>
+# Against an installed app whose region hotkey is Ctrl+Alt+R: add -HotkeyVk 0x52
+# (leave out -ConfigDir there so the drag case does not change its saved region).
 #
 # Checks: the first press shows the picker (no lost open event), Esc closes it
 # and gives focus back, the hotkey toggles it, spamming never leaves it stuck,
 # Esc is held only while it is open, idle and Alt+Tab close it.
 # ASCII only (PowerShell 5.1 reads files without BOM as ANSI).
 
-param([Parameter(Mandatory = $true)][int]$AppPid, [string]$ConfigDir = "")
+param([Parameter(Mandatory = $true)][int]$AppPid, [string]$ConfigDir = "", [int]$HotkeyVk = 0x78)
 
 Add-Type @"
 using System;
@@ -71,7 +73,7 @@ function Wait-State([bool]$want, [int]$ms) {
   }
   return -1
 }
-function Press-Hotkey { [ZcRp]::Combo([byte[]]@($VK_CTRL, $VK_ALT), $VK_F9) }
+function Press-Hotkey { [ZcRp]::Combo([byte[]]@($VK_CTRL, $VK_ALT), [byte]$HotkeyVk) }
 function Press-Esc { [ZcRp]::Combo([byte[]]@(), $VK_ESC) }
 function Test-EscFree {
   # True when no program holds Esc as a global hotkey.
