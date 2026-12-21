@@ -23,6 +23,12 @@ pub mod tray_icon;
 pub mod usage;
 pub mod windows;
 
+#[cfg(test)]
+mod property_tests;
+
+#[cfg(test)]
+mod policy_tests;
+
 use crate::app_state::{AppState, LockExt};
 use crate::core::input_source::InputSource;
 use crate::platform::clipboard::ClipboardInputSource;

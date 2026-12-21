@@ -11,6 +11,9 @@ pub mod parse;
 pub mod prompt;
 pub mod proxy;
 
+#[cfg(test)]
+mod contract_tests;
+
 use crate::core::filters::MAX_TEXT_CHARS;
 use crate::core::lang::Lang;
 use crate::security::sanitizer::sanitize_text;
