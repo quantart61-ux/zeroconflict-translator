@@ -74,13 +74,15 @@ try {
   }
   [void]$rows.Add((Sample $p.Id $Minutes $copies))
 } finally {
+  # Did the app stop by itself (before we stop it below)?
+  $died = $p.HasExited
   # Samples so far, also when the run stopped early.
-  if ($p.HasExited) { $rows | Format-Table -AutoSize | Out-String -Width 200 }
+  if ($died) { $rows | Format-Table -AutoSize | Out-String -Width 200 }
   if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
   Start-Sleep -Milliseconds 800
   # Proof the load was real: calls the app counted for the Mock connection.
   $usage = try { Get-Content -Raw (Join-Path $cfg "usage.json") } catch { "<none>" }
-  if ($p.HasExited) { Copy-Item $errLog (Join-Path $env:TEMP "zc-soak-stderr.txt") -ErrorAction SilentlyContinue; Copy-Item (Join-Path $cfg "settings.json") (Join-Path $env:TEMP "zc-soak-settings.json") -ErrorAction SilentlyContinue }
+  if ($died) { Copy-Item $errLog (Join-Path $env:TEMP "zc-soak-stderr.txt") -ErrorAction SilentlyContinue; Copy-Item (Join-Path $cfg "settings.json") (Join-Path $env:TEMP "zc-soak-settings.json") -ErrorAction SilentlyContinue }
   Remove-Item -Recurse -Force $cfg -ErrorAction SilentlyContinue
   if ($null -ne $saved -and $saved -ne "") { [void](Set-Clip $saved) }
 }

@@ -78,7 +78,7 @@ Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không ch
 | Giao diện (vitest) | 24/24 |
 | End-to-end trên app thật | 21/21 (gồm OCR một lần chụp, khung chọn vùng 7/7) |
 | Gõ thẳng có AI trên app thật (Mock) | 7/7 |
-| Chạy dài (`soak.ps1`) | 918 lần copy trong 8 phút, đúng 918 lượt gọi, bộ nhớ không tăng. Chưa chạy trọn 30 phút liền (xem docs/PHA_T_DANH_GIA.md). |
+| Chạy dài (`soak.ps1`) | 30 phút: 888 lần copy, đúng 888 lượt gọi, bộ nhớ app 9,1 MB thành 9,0 MB, handle không tăng |
 | Bản đã cài, kết nối thật của người dùng (`installed-check.ps1`) | 12/12; gỡ và cài lại giữ nguyên cài đặt |
 | Gõ thẳng với Gemini thật (bản đã cài, `gemini-flash-lite-latest`) | 18/20 câu gửi trong 1,5 s (0,7–1,5 s), đo khi mức chờ Enter còn là 1,5 s; nay mức chờ là 3 s. 2 câu AI trả lời chậm hơn nên chưa gửi và báo lý do; 1 câu gửi được ở lần Enter thứ hai. |
 | Clippy `-D warnings` (4 crate), `tsc`, `vite build` | sạch |
