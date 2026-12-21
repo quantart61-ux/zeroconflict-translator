@@ -45,8 +45,38 @@ thread_local! {
 pub enum ReadSkip {
     Busy,
     PrivacyExcluded,
+    /// Files copied in Explorer (never text to translate).
+    Files,
     NotPlainText,
     TooLong,
+}
+
+impl ReadSkip {
+    /// Right after another program writes, the clipboard can look empty or be
+    /// held open for a few ms (found by the end-to-end test: real copies were
+    /// dropped). Worth reading again shortly; files or privacy flags are final.
+    fn may_settle(self) -> bool {
+        matches!(self, ReadSkip::Busy | ReadSkip::NotPlainText)
+    }
+}
+
+/// Reads after a write that looked empty: 3 more tries, 40 ms apart.
+const SETTLE_TRIES: u32 = 3;
+const SETTLE_PAUSE: Duration = Duration::from_millis(40);
+
+/// `read_text`, read again a few times while the clipboard is still settling.
+fn read_text_settled() -> Result<String, ReadSkip> {
+    let mut r = read_text();
+    for _ in 0..SETTLE_TRIES {
+        match r {
+            Err(e) if e.may_settle() => {
+                std::thread::sleep(SETTLE_PAUSE);
+                r = read_text();
+            }
+            _ => break,
+        }
+    }
+    r
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,7 +161,10 @@ pub fn read_text() -> Result<String, ReadSkip> {
         return Err(ReadSkip::PrivacyExcluded);
     }
     let text_fmt = u32::from(CF_UNICODETEXT.0);
-    if is_available(CF_HDROP) || !is_available(text_fmt) {
+    if is_available(CF_HDROP) {
+        return Err(ReadSkip::Files);
+    }
+    if !is_available(text_fmt) {
         return Err(ReadSkip::NotPlainText);
     }
     unsafe {
@@ -295,7 +328,7 @@ impl InputSource for ClipboardInputSource {
                             sink(InputEvent::Skipped { at: now });
                             return;
                         }
-                        match read_text() {
+                        match read_text_settled() {
                             Ok(text) => sink(InputEvent::Captured(CapturedText {
                                 origin: InputOrigin::Clipboard,
                                 text,

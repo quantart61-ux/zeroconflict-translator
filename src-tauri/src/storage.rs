@@ -8,6 +8,13 @@ use std::sync::Mutex;
 pub const APP_DIR_NAME: &str = "ZeroConflictTranslator";
 const SETTINGS_FILE: &str = "settings.json";
 
+/// Some editors (old Notepad, PowerShell 5.1) start UTF-8 files with a BOM,
+/// which JSON parsers reject. Without this, a hand-edited file would read as
+/// corrupt, load as defaults, and be overwritten on the next save.
+fn without_bom(b: &[u8]) -> &[u8] {
+    b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(b)
+}
+
 #[derive(Debug)]
 pub struct SettingsStore {
     dir: PathBuf,
@@ -33,7 +40,7 @@ impl SettingsStore {
     pub fn load(&self) -> Settings {
         std::fs::read(self.dir.join(SETTINGS_FILE))
             .ok()
-            .and_then(|b| serde_json::from_slice::<Settings>(&b).ok())
+            .and_then(|b| serde_json::from_slice::<Settings>(without_bom(&b)).ok())
             .unwrap_or_default()
             .normalized()
     }
@@ -69,7 +76,7 @@ impl UsageStore {
     pub fn load(&self) -> UsageCounter {
         std::fs::read(self.dir.join(USAGE_FILE))
             .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|b| serde_json::from_slice(without_bom(&b)).ok())
             .unwrap_or_default()
     }
 
@@ -116,6 +123,11 @@ mod tests {
         assert_eq!(store.load(), s);
         let raw = std::fs::read_to_string(dir.join("settings.json")).unwrap();
         assert!(!raw.to_lowercase().contains("api_key"));
+        // A BOM in front (old Notepad, PowerShell 5.1) must not reset everything.
+        let mut bom = b"\xEF\xBB\xBF".to_vec();
+        bom.extend_from_slice(raw.as_bytes());
+        std::fs::write(dir.join("settings.json"), &bom).unwrap();
+        assert_eq!(store.load(), s);
         std::fs::write(dir.join("settings.json"), b"{not json").unwrap();
         assert_eq!(store.load(), Settings::default().normalized());
         std::fs::remove_dir_all(&dir).unwrap();

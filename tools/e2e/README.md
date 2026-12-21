@@ -1,4 +1,25 @@
-# Thử thật bộ gõ dịch (Windows)
+# Test trên app thật (Windows)
+
+## Toàn bộ app, một lệnh (`run-all.ps1`)
+
+Chạy một bản thử riêng của app (identifier riêng, cài đặt riêng trong `%TEMP%`, nhà cung cấp Mock, phím tắt riêng) rồi điều khiển nó như người dùng. Danh sách ca và kết quả nằm trong `docs/TESTING.md`.
+
+Build bản thử từ Git Bash (PowerShell làm hỏng chuỗi JSON):
+
+```bash
+npx tauri build --debug --no-bundle --config '{"identifier":"app.zeroconflict.translator.e2e"}'
+```
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/run-all.ps1
+```
+
+- `-SkipRegion`: bỏ 7 ca khung chọn vùng (nhanh hơn khoảng 30 giây).
+- `-KeepConfig`: giữ lại thư mục cài đặt của bản thử để xem.
+
+Có thể chạy khi app đã cài đang mở: các phím tắt khác nhau, và mỗi lần ghi clipboard chỉ là một lần copy, trong khi app đã cài mặc định chỉ dịch khi copy hai lần. Mã thoát là số ca thất bại.
+
+## Bộ gõ dịch
 
 Script này điều khiển bản thử `poc/win-input` như một người gõ thật, rồi đọc lại chữ trong ô nhập. Nó chỉ gửi phím khi đúng cửa sổ thử đang ở trên cùng; nếu không thì dừng.
 

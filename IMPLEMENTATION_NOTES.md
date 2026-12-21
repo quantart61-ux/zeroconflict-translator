@@ -103,6 +103,8 @@ Phiên bản lấy từ registry chính thức (crates.io / npmjs) ngày 2026-12
 | `sha2` | 0.11.3 | SHA-256 cho anti-loop (RustCrypto). |
 | `zeroize` | 1.9.2 | Xóa sạch khóa/chuỗi nhạy cảm khỏi RAM (RustCrypto). |
 | `regex` | 1.13.2 | Crate chính thức của rust-lang: lọc bí mật, timestamp, URL (không có backtracking, an toàn trước ReDoS). |
+| `proptest` (dev, app + `ime-core`) | 1.12.0 | Property test: sinh hàng nghìn đầu vào và thu gọn ca lỗi. Thư viện chuẩn của hệ sinh thái Rust, chỉ có trong test, không vào bản build. |
+| `tokio` features `net`, `io-util` (dev) | 1.54.2 | Chỉ cho máy chủ HTTP giả trên 127.0.0.1 trong test hợp đồng nhà cung cấp. |
 
 ### npm
 | Package | Phiên bản | Lý do |
@@ -115,8 +117,11 @@ Phiên bản lấy từ registry chính thức (crates.io / npmjs) ngày 2026-12
 | `vite` (dev) | 8.4.4 | Bundler (multi-page cho 3 cửa sổ). |
 | `@vitejs/plugin-react` (dev) | 6.3.1 | Plugin React chính thức của Vite. |
 | `@types/react`, `@types/react-dom` (dev) | 19.3.4 / 19.3.0 | Kiểu dữ liệu cho React. |
+| `vitest` (dev) | 5.1.2 | Chạy test giao diện; cùng hệ với Vite, dùng lại cấu hình React. |
+| `jsdom` (dev) | 31.3.0 | DOM giả lập cho test React (không cần trình duyệt). |
+| `@testing-library/react`, `@testing-library/dom` (dev) | 16.3.3 / 10.4.2 | Thư viện test React phổ biến nhất: tương tác như người dùng (gõ, Enter, dán, IME). |
 
-Không dùng thêm crate hay package nào khác. **Không dùng plugin JS** của Tauri (clipboard, fs, shell…).
+Không dùng thêm crate hay package nào khác. Các gói test chỉ nằm trong dev-dependencies, không có trong bản cài. **Không dùng plugin JS** của Tauri (clipboard, fs, shell…).
 
 ### Kết quả audit
 - `cargo audit`: **0 lỗ hổng**. Có 3 cảnh báo *unmaintained* (`zbus_names`, `zvariant`, `zvariant_derive`, RUSTSEC-2026-0370/0371/0372). Các crate này đến từ `tauri-plugin-single-instance` **chỉ trên Linux** (D-Bus). `cargo tree --target x86_64-pc-windows-msvc` xác nhận chúng **không có** trong bản build Windows. Hiện chưa có bản sửa từ upstream.
