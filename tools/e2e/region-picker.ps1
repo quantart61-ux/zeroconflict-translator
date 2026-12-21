@@ -97,6 +97,9 @@ $fgIsPicker = ([ZcRp]::GetForegroundWindow() -eq (Get-Picker))
 Add-Result "first press shows picker" ($t -ge 0 -and $fgIsPicker) ("shown_ms=$t picker_has_focus=$fgIsPicker")
 
 # 2. While shown, the app holds Esc; Esc closes and gives focus back.
+# The app takes Esc just after the window appears; probing at that instant could even
+# take Esc before the app does.
+Start-Sleep -Milliseconds 300
 $escHeld = -not (Test-EscFree)
 Press-Esc
 $t = Wait-State $false 1500

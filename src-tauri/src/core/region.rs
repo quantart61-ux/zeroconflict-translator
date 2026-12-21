@@ -113,14 +113,22 @@ pub fn tail_within(lines: &[String], max_chars: usize) -> String {
     kept.join("\n")
 }
 
+/// Single strokes and enclosures that real chat does not use as words. A Chinese
+/// OCR engine returns runs of them when it is given Hangul or Latin letters.
+fn is_loose_stroke(c: char) -> bool {
+    "丨丶丿亅亠冂冖冫凵勹匚卜卩厶囗夂宀屮彐彡彳攵".contains(c)
+}
+
 /// How well an OCR engine for `lang` seems to have read `text`: characters of
 /// its own script count double, Latin letters (all engines read them) once.
-/// The engine with the highest score wins.
+/// Loose strokes count nothing. The engine with the highest score wins.
 pub fn ocr_score(text: &str, lang: Lang) -> usize {
     text.chars()
         .map(|c| {
             let own = match lang {
-                Lang::ZhCn | Lang::ZhTw => ('\u{4E00}'..='\u{9FFF}').contains(&c) || ('\u{3400}'..='\u{4DBF}').contains(&c),
+                Lang::ZhCn | Lang::ZhTw => {
+                    (('\u{4E00}'..='\u{9FFF}').contains(&c) || ('\u{3400}'..='\u{4DBF}').contains(&c)) && !is_loose_stroke(c)
+                }
                 Lang::Ko => ('\u{AC00}'..='\u{D7AF}').contains(&c),
                 Lang::Vi => "ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ"
                     .contains(c.to_lowercase().next().unwrap_or(c)),
@@ -206,5 +214,16 @@ mod tests {
     fn never_ocr_in_the_users_own_language_unless_only_one() {
         assert_eq!(ocr_candidates(&[Lang::En, Lang::ZhCn], Lang::En), vec![Lang::ZhCn]);
         assert_eq!(ocr_candidates(&[Lang::En], Lang::En), vec![Lang::En]);
+    }
+
+    /// Real readings of the same image by two Windows OCR engines.
+    #[test]
+    fn chinese_engine_does_not_win_on_korean_text() {
+        let korean = ocr_score("가장 가까운 기자역이 어디예요", Lang::Ko);
+        assert!(korean > ocr_score("丿卜丿卜丿丿卜丿因巪 0 丨匚围阻", Lang::ZhCn));
+        assert!(korean > ocr_score("丿卜丿卜丿丿卜丿然卜巪匚围阻", Lang::ZhCn));
+        assert!(ocr_score("지금 가요", Lang::Ko) > ocr_score("彐彐彐利丿卜豆", Lang::ZhCn));
+        // Everyday characters that look like radicals still count.
+        assert_eq!(ocr_score("工厂在广州", Lang::ZhCn), 10);
     }
 }

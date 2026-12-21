@@ -342,6 +342,47 @@ try {
   Add-Result "region hotkey: one capture, OCR, translation toast" ($t -ge 0) "shown_ms=$t region=$($ocrRect.R - $ocrRect.L)x$($ocrRect.B - $ocrRect.T) text='$(Toast-Text)' window_at_region_is_ocr_target=$($atCenter -eq $ocrForm.Handle) target_visible=$($ocrForm.Visible) target_now=$(([Dpi]::Physical($ocrForm.Handle)).L),$(([Dpi]::Physical($ocrForm.Handle)).T)"
   Add-Result "focus stays in the game after the region hotkey" (Game-HasFocus) ""
 
+  # The same for each other supported language whose Windows OCR pack is installed.
+  # Sentences ("Where is the nearest train station") are code points: this file is
+  # ASCII. Spaces are ignored. Windows' OCR itself misreads a character now and
+  # then, so one wrong character is allowed (and printed); another language is not.
+  [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+  $packs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { $_.LanguageTag })
+  # The two Korean cases are kept apart, so a toast still on screen cannot pass the next one.
+  $ocrCases = @(
+    # At this size the Chinese engine used to win with a run of loose strokes.
+    @{ Name = "ko, large text"; Tag = "ko*"; Font = "Malgun Gothic"; Size = 28; Cp = @(0xAC00,0xC7A5,0x20,0xAC00,0xAE4C,0xC6B4,0x20,0xAE30,0xCC28,0xC5ED,0xC774,0x20,0xC5B4,0xB514,0xC608,0xC694) },
+    @{ Name = "zh-CN"; Tag = "zh-Hans*"; Font = "Microsoft YaHei UI"; Size = 22; Cp = @(0x6700,0x8FD1,0x7684,0x706B,0x8F66,0x7AD9,0x5728,0x54EA,0x91CC) },
+    @{ Name = "zh-TW"; Tag = "zh-Hant*"; Font = "Microsoft JhengHei UI"; Size = 22; Cp = @(0x6700,0x8FD1,0x7684,0x706B,0x8ECA,0x7AD9,0x5728,0x54EA,0x88E1) },
+    @{ Name = "ko"; Tag = "ko*"; Font = "Malgun Gothic"; Size = 22; Cp = @(0xAC00,0xC7A5,0x20,0xAC00,0xAE4C,0xC6B4,0x20,0xAE30,0xCC28,0xC5ED,0xC774,0x20,0xC5B4,0xB514,0xC608,0xC694) }
+  )
+  # Characters that differ from $flat in the closest "[VI] ..." shown (99: other length).
+  function Wrong-Chars($shown, $flat) {
+    $best = 99
+    foreach ($part in ($shown -split ' \| ')) {
+      if (-not $part.StartsWith('[VI] ')) { continue }
+      $got = $part.Substring(5) -replace '\s', ''
+      if ($got.Length -ne $flat.Length) { continue }
+      $n = 0; for ($i = 0; $i -lt $flat.Length; $i++) { if ($got[$i] -cne $flat[$i]) { $n++ } }
+      if ($n -lt $best) { $best = $n }
+    }
+    return $best
+  }
+  foreach ($c in $ocrCases) {
+    if (-not ($packs -like $c.Tag)) { Write-Output "SKIP  region OCR $($c.Name): Windows OCR pack not installed"; continue }
+    $want = -join ($c.Cp | ForEach-Object { [char]$_ })
+    $ocrLabel.Font = New-Object Drawing.Font($c.Font, $c.Size); $ocrLabel.Text = $want
+    Focus-Game
+    [Dpi]::Place($ocrForm.Handle, $ocrRect); $ocrForm.Refresh(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300
+    [E]::Combo([byte[]]@($VK_CTRL, $VK_ALT), 0x78)  # F9
+    $flat = $want -replace '\s', ''
+    # Keep the last text shown: the toast hides itself before a failed wait ends.
+    $script:last = ""
+    $t = Wait-Until { $x = Toast-Text; if ($x) { $script:last = $x }; $script:wrong = Wrong-Chars $x $flat; $script:wrong -le 1 } 6000
+    $seen = -join ($script:last.ToCharArray() | ForEach-Object { if ([int]$_ -lt 128) { "$_" } else { "\u{0:X4}" -f [int]$_ } })
+    Add-Result "region OCR reads $($c.Name)" ($t -ge 0) "shown_ms=$t wrong_chars=$($script:wrong) text='$seen'"
+  }
+
   # ------------------------------------------------------ region picker
   if (-not $SkipRegion) {
     Focus-Game

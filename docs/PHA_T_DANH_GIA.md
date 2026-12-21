@@ -31,7 +31,7 @@ Quy ước bằng chứng:
 | 2.5 | Game cắt câu dài (DDNet khoảng 255 byte) | Thấp | **Hoãn** | App không có dữ liệu giới hạn của từng game; câu chat thường ngắn hơn nhiều. |
 | 2.6 | Chuỗi tạm của khung xem trước không được ghi 0 | Thấp | **Hoãn (giới hạn đã biết)** | Chỉ nằm trong RAM. Câu chính, câu AI và clipboard thì có ghi 0. |
 | 2.7 | Khe vài micro-giây khi kiểm tra số thứ tự clipboard | Rất thấp | **Rủi ro chấp nhận** | Windows chỉ đổi số khi đóng clipboard, nên không đọc sớm hơn được. |
-| 2.8 | OCR tiếng Trung/Hàn chưa thử | Trung bình | **Hoãn: cần người dùng cho phép** | Muốn thử phải cài gói ngôn ngữ Windows (thay đổi hệ thống). OCR tiếng Anh nay đã có test e2e (mục 4). |
+| 2.8 | OCR tiếng Trung/Hàn chưa thử | Trung bình | **Đã kiểm; tìm ra và sửa một lỗi** | Người dùng cho phép cài ba gói OCR của Windows (zh-CN, zh-TW, ko-KR). **Lỗi:** khi máy có nhiều gói OCR, gói tiếng Trung có thể đọc chữ Hàn thành các nét rời (丿卜丿卜…), và cách chấm điểm của app chọn chuỗi đó. **Sửa:** nét rời không được tính điểm (`ocr_score`). Đo trên 720 ảnh (60 câu, 6 cỡ chữ, nền sáng và nền tối; 676 ảnh có ít nhất một gói đọc ra chữ): chọn sai ngôn ngữ giảm từ 20 xuống 5. Trong đó 323 ảnh là bộ câu mới, không dùng để chọn cách sửa: từ 7 xuống 2. e2e: ca chữ Hàn cỡ lớn trượt trên bản cũ, qua trên bản sửa. **Giới hạn còn lại, do bộ OCR của Windows:** đôi khi sai một chữ (裡 thành 裎, 차 thành 자), và câu chỉ có một chữ (네, 好) thường không đọc được. |
 | 2.9 | Bộ cài chưa ký số, chưa có tự cập nhật | Trung bình | **Hoãn: người dùng quyết** | Ký số có phí. |
 | 2.10 | Gõ thẳng trong game có anti-cheat cấp nhân | Cao | **Rủi ro do người dùng quyết** | App cảnh báo hai lần trước khi bật. Mã không thể giảm rủi ro này mà không lách anti-cheat, và lách anti-cheat là việc bị cấm. |
 | 2.11 | Mã chưa theo `rustfmt` | Thấp | **Hoãn** | 421 khối thay đổi, không đổi hành vi. Làm một commit riêng sau Pha T để không lẫn với các bản sửa. |
@@ -60,14 +60,14 @@ Quy ước bằng chứng:
 
 | Bộ | Kết quả |
 |---|---|
-| App `src-tauri` (unit, property, hợp đồng HTTP, luật bảo mật) | 195/195 |
+| App `src-tauri` (unit, property, hợp đồng HTTP, luật bảo mật) | 196/196 (sau bản sửa OCR) |
 | `ime-core` | 93/93 |
 | `win-input` | 19/19 |
 | `window-identity` | 2/2 |
 | Giao diện (vitest), `tsc` + `vite build` | 24/24, sạch |
 | Clippy `-D warnings` (4 crate) | sạch |
 | `npm audit`, `cargo audit` (4 crate) | 0 lỗ hổng |
-| e2e `run-all.ps1` (gồm OCR và 7 ca khung chọn vùng) | 21/21 |
+| e2e `run-all.ps1` (gồm OCR 4 ngôn ngữ và 7 ca khung chọn vùng) | 25/25 (sau bản sửa OCR) |
 | e2e copy hai lần: copy một lần không dịch | 30 lần copy, 0 lượt dịch |
 | e2e `direct-typing-ai.ps1` | 7/7 trên bản trước khi đổi mức chờ Enter. **Không chạy lại** sau khi đổi, vì app đã cài đang giữ Ctrl+Shift+G. Thay vào đó, gõ thẳng được kiểm trên bản cài thật (T5). Mức chờ mới có unit test trong `session.rs`. |
 | CI trên GitHub (commit 22ff392) | xanh: Rust tests + lint, frontend, cargo audit |
@@ -93,5 +93,6 @@ Gỡ cài đặt im lặng (`uninstall.exe /S`): mã thoát 0. File chạy, ti�
 
 **Chưa kiểm ở T5:**
 - **Dịch vùng màn hình trên bản cài:** người dùng chưa chọn vùng nào; đã có e2e.
-- **OCR tiếng Trung/Hàn, Unikey:** cần người dùng cho phép (mục 2.2, 2.8).
+- **EVKey:** chưa thử. Unikey và OCR tiếng Trung/Hàn đã kiểm sau đó (mục 2.2, 2.8).
+- **Cài lại sau bản sửa OCR:** bộ cài SHA-256 `C699C6FE…32B6EB`, `installed-check.ps1` 12/12, cài đặt giữ nguyên. Copy lần này mất 3,4 s.
 - **Chạy dài 30 phút liền:** xem mục 4.
