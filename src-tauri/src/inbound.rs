@@ -77,6 +77,8 @@ pub fn on_captured(app: &AppHandle, captured: &CapturedText) {
         if !dc.on_update(hash_text(&captured.text), now) {
             return;
         }
+    } else if !state.double_copy.guard().on_single(hash_text(&captured.text), now) {
+        return;
     }
 
     let Ok(prepared) = prepare_inbound(&captured.text, s.native_lang, s.toast_max_chars, s.strip_chat_prefix) else {

@@ -147,7 +147,7 @@ fn render(app: &App) {
             (Status::Local, _) => vec!["Dịch sẵn".into(), "Enter: gửi".into()],
             (Status::None, _) if app.session.waiting_enter() => vec!["Đang dịch… sẽ gửi khi có câu AI".into(), "Esc: huỷ".into()],
             (Status::None, Some(Refusal::Edited)) => vec!["Câu đã đổi: Enter lại để gửi".into(), shift],
-            (Status::None, Some(Refusal::TimedOut)) => vec!["Chưa gửi: AI trả lời quá 1,5 giây".into(), "Enter: thử lại".into(), shift],
+            (Status::None, Some(Refusal::TimedOut)) => vec!["Chưa gửi: AI trả lời quá 3 giây".into(), "Enter: thử lại".into(), shift],
             (Status::None, Some(Refusal::Failed)) => vec!["Chưa gửi: AI không dịch được".into(), shift],
             (Status::None, Some(Refusal::NoAi)) => vec!["Chưa gửi: chưa có AI để dịch cả câu".into(), "Bật \"Hỏi AI\" trong Cài đặt".into(), shift],
             (Status::None, None) if ai => vec!["Chờ AI dịch cả câu".into(), "Enter: gửi khi có câu AI".into()],

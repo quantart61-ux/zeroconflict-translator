@@ -59,6 +59,7 @@ Trong khoảng 2 phút chạy, không chạm chuột và bàn phím. Script bấ
 | Popup dịch | Copy thì hiện bản dịch. Popup không lấy focus của cửa sổ đang dùng. Cờ cửa sổ đủ TOPMOST, TRANSPARENT (click xuyên qua), TOOLWINDOW (ẩn khỏi Alt+Tab), LAYERED, NOACTIVATE. |
 | Clipboard | Tôn trọng `ExcludeClipboardContentFromMonitorProcessing` và `CanIncludeInClipboardHistory=0`. Khóa API, URL và tiếng Việt của chính người dùng đều bị bỏ qua. Mỗi ca có đối chứng. |
 | Thanh nhập nhanh | Mở và nhận bàn phím. Topmost và ẩn khỏi Alt+Tab. Enter chép bản dịch vào clipboard (chế độ an toàn, không dán). Sau đó thanh ẩn và trả focus lại cửa sổ trước. Chữ app vừa ghi không bị dịch lại. Esc hủy, trả focus, không đụng clipboard. |
+| Dịch vùng màn hình | Một cửa sổ in sẵn một dòng tiếng Anh. Vùng đã lưu là đúng hình chữ nhật của cửa sổ đó, tính bằng pixel vật lý. Một lần bấm phím tắt phải chụp đúng một lần, OCR đọc đúng câu, popup hiện bản dịch, và cửa sổ đang dùng vẫn giữ focus. |
 | Khung chọn vùng | Gọi `region-picker.ps1`, 7 ca: hiện ngay lần bấm đầu, Esc, bấm lại phím tắt, bấm liên tục, Alt+Tab, để yên 20 giây, kéo chọn vùng thì vùng được lưu. |
 | Ổ đĩa | Mọi câu trong bài test mang một mã đánh dấu ngẫu nhiên. Sau khi chạy, script quét toàn bộ thư mục cài đặt và profile WebView2 của bản thử (UTF-8 và UTF-16) và không được tìm thấy mã đó. |
 
@@ -70,14 +71,16 @@ Máy chạy CI của GitHub chạy bằng tài khoản admin, nên ca "không ch
 
 | Bộ | Kết quả |
 |---|---|
-| App (`src-tauri`: unit, property, hợp đồng HTTP, luật bảo mật) | 194/194 |
+| App (`src-tauri`: unit, property, hợp đồng HTTP, luật bảo mật) | 195/195 |
 | Bộ gõ (`ime-core`: unit và property; property được chạy thêm 3 lần × 30.000 ca) | 93/93 |
 | Tiến trình phụ gõ thẳng (`win-input`) | 19/19 |
 | `window-identity` | 2/2 |
 | Giao diện (vitest) | 24/24 |
-| End-to-end trên app thật | 19/19 (khung chọn vùng 7/7) |
+| End-to-end trên app thật | 21/21 (gồm OCR một lần chụp, khung chọn vùng 7/7) |
 | Gõ thẳng có AI trên app thật (Mock) | 7/7 |
-| Gõ thẳng với Gemini thật (bản đã cài, `gemini-flash-lite-latest`) | 18/20 câu gửi trong 1,5 s (0,7–1,5 s). 2 câu AI trả lời chậm hơn nên chưa gửi và báo lý do; 1 câu gửi được ở lần Enter thứ hai. |
+| Chạy dài (`soak.ps1`) | 918 lần copy trong 8 phút, đúng 918 lượt gọi, bộ nhớ không tăng. Chưa chạy trọn 30 phút liền (xem docs/PHA_T_DANH_GIA.md). |
+| Bản đã cài, kết nối thật của người dùng (`installed-check.ps1`) | 12/12; gỡ và cài lại giữ nguyên cài đặt |
+| Gõ thẳng với Gemini thật (bản đã cài, `gemini-flash-lite-latest`) | 18/20 câu gửi trong 1,5 s (0,7–1,5 s), đo khi mức chờ Enter còn là 1,5 s; nay mức chờ là 3 s. 2 câu AI trả lời chậm hơn nên chưa gửi và báo lý do; 1 câu gửi được ở lần Enter thứ hai. |
 | Clippy `-D warnings` (4 crate), `tsc`, `vite build` | sạch |
 | `npm audit`, `cargo audit` (4 crate) | 0 lỗ hổng (3 cảnh báo unmaintained chỉ có trên Linux, xem IMPLEMENTATION_NOTES.md) |
 

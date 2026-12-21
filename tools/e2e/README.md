@@ -19,6 +19,40 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/run-all.p
 
 Có thể chạy khi app đã cài đang mở: các phím tắt khác nhau, và mỗi lần ghi clipboard chỉ là một lần copy, trong khi app đã cài mặc định chỉ dịch khi copy hai lần. Mã thoát là số ca thất bại.
 
+## Gõ thẳng có AI (`direct-typing-ai.ps1`)
+
+Bản thử (kết nối Mock) tự bật tiến trình phụ gõ thẳng. Script gõ Ctrl+Shift+G vào một ô chữ WinForms, rồi kiểm tra: Enter chờ câu AI, chữ viết tắt được viết đủ, cụm có sẵn được gửi ngay, Shift+Enter gửi tiếng Việt, không có kết nối thì Enter không gửi gì. Phím Ctrl+Shift+G phải còn trống, nên hãy tắt app đã cài trước khi chạy.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/direct-typing-ai.ps1
+```
+
+## Chạy dài (`soak.ps1`)
+
+Bản thử dịch một dòng copy mới mỗi 2 giây. Mỗi phút script ghi bộ nhớ, số handle và số thread của app. Cuối lần chạy, script in số lượt gọi nhà cung cấp, để đối chiếu với số lần copy: mỗi lần copy phải đúng một lượt.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/soak.ps1 -Minutes 30
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/soak.ps1 -Minutes 1 -Trigger double_copy
+```
+
+Với `-Trigger double_copy`, mỗi dòng chỉ được copy một lần, nên số lượt gọi phải bằng 0.
+
+## Bản đã cài (`installed-check.ps1`)
+
+Kiểm tra trước khi phát hành, chạy trên app đã cài với cài đặt và kết nối AI thật của người dùng. Mỗi lần chạy tốn vài lượt API. Script kiểm tra:
+- chỉ có một bản chạy, chạy bằng tài khoản người dùng;
+- tiến trình phụ chạy đúng theo cài đặt;
+- copy một lần thì không dịch, copy hai lần thì dịch;
+- thanh nhập nhanh dịch rồi dán vào ô chữ và trả lại focus;
+- gõ thẳng gửi câu tiếng Anh.
+
+Script chỉ đọc ô chữ của chính nó và popup của app.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File tools/e2e/installed-check.ps1
+```
+
 ## Bộ gõ dịch
 
 Script này điều khiển bản thử `poc/win-input` như một người gõ thật, rồi đọc lại chữ trong ô nhập. Nó chỉ gửi phím khi đúng cửa sổ thử đang ở trên cùng; nếu không thì dừng.

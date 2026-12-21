@@ -134,6 +134,54 @@ function Wait-Until([scriptblock]$cond, [int]$ms) {
   return -1
 }
 
+# ------------------------------------------------------------ OCR target
+# A window with one printed English line. Its rectangle, in physical pixels,
+# becomes the saved region, so one press of the region hotkey must capture it,
+# read it with Windows OCR and show the translation (one-shot, CLAUDE.md rule 2).
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class Dpi {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // Physical pixels whatever this script's own DPI awareness is.
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+  // Top-level window at a physical point.
+  public static IntPtr At(int x, int y) {
+    IntPtr old = SetThreadDpiAwarenessContext(new IntPtr(-4));
+    POINT p; p.X = x; p.Y = y; IntPtr w = GetAncestor(WindowFromPoint(p), 2);
+    SetThreadDpiAwarenessContext(old);
+    return w;
+  }
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+  // Put the window back on its physical rectangle, on top of the topmost band,
+  // without taking the focus (SWP_NOACTIVATE). Later UI in this script can
+  // change the DPI context and move it.
+  public static void Place(IntPtr h, RECT r) {
+    IntPtr old = SetThreadDpiAwarenessContext(new IntPtr(-4));
+    SetWindowPos(h, new IntPtr(-1), r.L, r.T, r.R - r.L, r.B - r.T, 0x10);
+    SetThreadDpiAwarenessContext(old);
+  }
+  public static RECT Physical(IntPtr h) {
+    IntPtr old = SetThreadDpiAwarenessContext(new IntPtr(-4));
+    RECT r; GetWindowRect(h, out r);
+    SetThreadDpiAwarenessContext(old);
+    return r;
+  }
+}
+"@
+$ocrForm = New-Object Windows.Forms.Form
+$ocrForm.Text = "ZC E2E OCR"; $ocrForm.TopMost = $true; $ocrForm.StartPosition = 'Manual'; $ocrForm.FormBorderStyle = 'None'
+$ocrForm.Location = New-Object Drawing.Point(620, 60); $ocrForm.Size = New-Object Drawing.Size(640, 90); $ocrForm.BackColor = [Drawing.Color]::White
+$ocrLabel = New-Object Windows.Forms.Label
+$ocrLabel.Text = "Where is the nearest train station?"; $ocrLabel.Dock = 'Fill'; $ocrLabel.ForeColor = [Drawing.Color]::Black
+$ocrLabel.Font = New-Object Drawing.Font("Segoe UI", 22); $ocrLabel.TextAlign = 'MiddleLeft'
+$ocrForm.Controls.Add($ocrLabel); $ocrForm.Show(); [Windows.Forms.Application]::DoEvents()
+$ocrRect = [Dpi]::Physical($ocrForm.Handle)
+
 # ------------------------------------------------------------ test instance
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $cfg = Join-Path $env:TEMP "zc-e2e-all-$stamp"
@@ -144,7 +192,8 @@ $settings = [ordered]@{
   enabled_target_langs = @("en", "zh-CN", "ko")
   trigger_mode = "single_copy"; double_copy_window_ms = 500
   hotkey_quick_input = "Ctrl+Alt+F11"; hotkey_toggle_pause = ""; hotkey_pin_toast = ""
-  hotkey_region = "Ctrl+Alt+F9"; hotkey_region_pick = "Ctrl+Alt+F10"; region = $null
+  hotkey_region = "Ctrl+Alt+F9"; hotkey_region_pick = "Ctrl+Alt+F10"
+  region = @{ x = $ocrRect.L; y = $ocrRect.T; w = $ocrRect.R - $ocrRect.L; h = $ocrRect.B - $ocrRect.T }
   toast_corner = "top-right"; toast_opacity = 0.88; toast_font_size = 15; toast_margin_pct = 3.0
   toast_max_chars = 500; strip_chat_prefix = $true; auto_paste_enabled = $false; game_name = ""
   back_translate = $false; reply_follows_sender = $false; fast_translate = $false; ai_refine = $false
@@ -282,17 +331,29 @@ try {
   $clip = try { [Windows.Forms.Clipboard]::GetText() } catch { "?" }
   Add-Result "Esc cancels: bar hides, focus returns, clipboard untouched" (($t -ge 0) -and ($clip -eq "keep me $marker")) "back_ms=$t clip='$clip'"
 
+  # ------------------------------------------------------ one-shot region OCR
+  Focus-Game
+  # Another always-on-top window may cover the target, and earlier steps can move
+  # it: put it back, focus untouched.
+  [Dpi]::Place($ocrForm.Handle, $ocrRect); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200
+  [E]::Combo([byte[]]@($VK_CTRL, $VK_ALT), 0x78)  # F9
+  $t = Wait-Until { (Toast-Text) -like "*nearest train station*" } 6000
+  $atCenter = [Dpi]::At([int]($ocrRect.L + $ocrRect.R) / 2, [int]($ocrRect.T + $ocrRect.B) / 2)
+  Add-Result "region hotkey: one capture, OCR, translation toast" ($t -ge 0) "shown_ms=$t region=$($ocrRect.R - $ocrRect.L)x$($ocrRect.B - $ocrRect.T) text='$(Toast-Text)' window_at_region_is_ocr_target=$($atCenter -eq $ocrForm.Handle) target_visible=$($ocrForm.Visible) target_now=$(([Dpi]::Physical($ocrForm.Handle)).L),$(([Dpi]::Physical($ocrForm.Handle)).T)"
+  Add-Result "focus stays in the game after the region hotkey" (Game-HasFocus) ""
+
   # ------------------------------------------------------ region picker
   if (-not $SkipRegion) {
     Focus-Game
-    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "region-picker.ps1") -AppPid $appPid -ConfigDir $cfg
+    # The pick hotkey (Ctrl+Alt+F10) always opens the picker; F9 captures the region saved above.
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "region-picker.ps1") -AppPid $appPid -ConfigDir $cfg -HotkeyVk 0x79
     $out | ForEach-Object { Write-Output ("    region: " + $_) }
     $summary = $out | Where-Object { $_ -like "SUMMARY*" }
     $m = [regex]::Match("$summary", "(\d+)/(\d+)")
     Add-Result "region picker suite" ($m.Success -and $m.Groups[1].Value -eq $m.Groups[2].Value) "$summary"
   }
 } finally {
-  $form.Close()
+  $form.Close(); $ocrForm.Close()
   if (-not $app.HasExited) { Stop-Process -Id $appPid -Force }
   Start-Sleep -Milliseconds 800
   Remove-Item Env:\ZC_E2E_CONFIG_DIR -ErrorAction SilentlyContinue

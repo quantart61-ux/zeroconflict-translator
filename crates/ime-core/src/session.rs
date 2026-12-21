@@ -19,7 +19,7 @@ pub const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_CHARS: usize = 200;
 /// Enter on a sentence with no AI answer yet waits this long for it, then
 /// sends nothing.
-pub const ENTER_WAIT: Duration = Duration::from_millis(1500);
+pub const ENTER_WAIT: Duration = Duration::from_millis(3000);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {

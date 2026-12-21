@@ -553,7 +553,7 @@ Người dùng bấm Ctrl+Alt+R thì không thấy gì, bấm thêm vài lần t
 Người dùng báo: Ctrl+Shift+G dịch từng chữ, không dịch cả câu. Nguyên nhân: tầng dịch nhanh ghép nghĩa từng từ trong từ điển rồi đánh dấu "●" (gửi được) khi mọi từ đều có trong từ điển. Thiết kế mới theo câu trả lời của GPT (docs/HOI_GPT_DICH_GO_THANG.md) và yêu cầu Vietnamese Chat Normalizer của người dùng:
 
 - **AI là đường chính.** "●" chỉ còn cho câu là đúng một cụm có sẵn trong từ điển (ví dụ "gom lại" → "group up", "bạn ở đâu vậy"), để vẫn dùng được khi không có mạng. Câu có từ hai cụm trở lên luôn chờ AI. Câu ghép từng chữ không bao giờ được gửi (đúng CLAUDE.md 7a).
-- **Enter chờ AI tối đa 1,5 s** (`session::ENTER_WAIT`): nếu câu đang ở "○", Enter hỏi AI ngay và gửi câu "✦" của đúng phiên bản câu đó khi có. Sửa câu trong lúc chờ thì huỷ, không gửi câu cũ lẫn câu mới. Quá giờ, AI lỗi, hoặc không có kết nối thì không gửi gì và khung xem trước nói lý do. Shift+Enter vẫn gửi tiếng Việt như đã gõ. Hook vẫn giữ phím trong lúc chờ (cờ "Enter sẽ gửi" tắt khi trạng thái là ○).
+- **Enter chờ AI tối đa 3 s** (`session::ENTER_WAIT`). Lúc đầu đặt 1,5 s theo đề xuất của GPT; khi kiểm tra bản cài với kết nối OmniRoute của người dùng (trả lời mất khoảng 2,5 s), nhiều câu không được gửi, nên nâng lên 3 s, vì CLAUDE.md xếp ổn định trên tốc độ. nếu câu đang ở "○", Enter hỏi AI ngay và gửi câu "✦" của đúng phiên bản câu đó khi có. Sửa câu trong lúc chờ thì huỷ, không gửi câu cũ lẫn câu mới. Quá giờ, AI lỗi, hoặc không có kết nối thì không gửi gì và khung xem trước nói lý do. Shift+Enter vẫn gửi tiếng Việt như đã gõ. Hook vẫn giữ phím trong lúc chờ (cờ "Enter sẽ gửi" tắt khi trạng thái là ○).
 - **Hỏi AI sau 350 ms ngừng gõ** (trước là 400 ms), và mở sẵn kết nối HTTPS tới nhà cung cấp khi phiên bắt đầu (một yêu cầu `rev = 0` rỗng qua pipe; app chỉ gửi HEAD không khoá, không chữ). Lần đo đầu tiên với Gemini thật: câu đầu tiên sau khi bắt đầu mất hơn 1,5 s vì phải bắt tay TLS.
 - **Gõ thẳng luôn dùng AI** khi có kết nối. Mục "Hỏi AI…" trong Cài đặt giờ chỉ áp dụng cho thanh dịch nhanh (Ctrl+Alt+T), vì ở đó mỗi lần ngừng gõ tốn một lượt gọi. Không đổi mặc định và không sửa file cài đặt của người dùng.
 - **Chuẩn hoá chữ viết tắt** (`ime-core/src/normalize.rs`) trước khi gửi AI: ko/kh/hok/hong, dc/đc, mn/mng, mk/mik, j, rùi, nx, cx, ib luôn được viết đủ; k, bn, gj, r, nt chỉ khi ngữ cảnh chắc chắn (k sau số là nghìn, bn trước "người/cái" là bao nhiêu, gj đứng đầu là "good job", r sau tên kỹ năng là chiêu R, nt chỉ khi sau là "cho/với"). Không thêm dấu, không sửa chính tả, không đụng từ có chữ số. Chữ người dùng thấy trên khung xem trước và khi Shift+Enter vẫn là chữ họ gõ.
@@ -561,3 +561,13 @@ Người dùng báo: Ctrl+Shift+G dịch từng chữ, không dịch cả câu. 
 - **Cache** có thêm ngữ cảnh game trong khoá, để cùng một câu ở hai game khác nhau không dùng lẫn bản dịch.
 - **Không làm:** không dùng tên model GPT gợi ý (không kiểm chứng được; người dùng tự chọn model). Không giới hạn số lượt gọi mỗi phút: hàng đợi chỉ giữ câu mới nhất và mỗi kết nối đã có hạn mức theo ngày.
 - **Kiểm tra:** 30 câu mẫu (`tests/data/chat_vi_en.json`, kèm bản dịch chuẩn) trong `tests/chat_reference.rs`; `tools/e2e/direct-typing-ai.ps1` 7/7 trên app thật với Mock; Gemini thật trên bản đã cài: xem docs/TESTING.md.
+
+## Pha T: đối chiếu báo cáo vấn đề mở (2026-12-21)
+
+Mỗi mục trong `docs/BAO_CAO_GUI_GPT_2026-12-21.md` được xếp vào một trong ba nhóm: đã sửa, hoãn có lý do, hoặc không còn phù hợp. Mỗi mục kèm bằng chứng, xem `docs/PHA_T_DANH_GIA.md`. Pha T có thêm hai bản sửa:
+
+- **Mỗi lần copy bị dịch hai lần.** Một số chương trình ghi clipboard hai lượt cho mỗi lần copy (OleSetClipboard rồi OleFlushClipboard). Trong lúc app chờ clipboard hết bận để đọc, lượt ghi thứ hai đã nằm trong hàng đợi. Nó được xử lý trễ, nên trông như một lần copy mới.
+  - Hậu quả: ở chế độ copy một lần, mỗi lần copy tốn hai lượt gọi API. Ở chế độ copy hai lần, một lần Ctrl+C có thể bị coi là copy hai lần.
+  - Cách sửa: sau khi đọc được chữ, bộ nghe ghi nhận số thứ tự clipboard hiện tại. Nếu đọc thất bại thì không ghi nhận, để notification sau vẫn được xử lý. Chế độ copy một lần cũng gộp các lượt ghi cách nhau dưới 40 ms.
+  - Đo bằng `soak.ps1`: 30 lần copy, trước khi sửa 60 lượt gọi, sau khi sửa 30.
+- **Enter chờ AI tối đa 3 s** (trước là 1,5 s), xem mục gõ thẳng ở trên.

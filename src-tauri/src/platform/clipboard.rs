@@ -328,7 +328,19 @@ impl InputSource for ClipboardInputSource {
                             sink(InputEvent::Skipped { at: now });
                             return;
                         }
-                        match read_text_settled() {
+                        let read = read_text_settled();
+                        // The text read is the clipboard as it is now. A writer that
+                        // publishes twice (OleSetClipboard then OleFlushClipboard) may
+                        // have written again while we waited for it to settle: that
+                        // queued notification is the same copy, not a second one
+                        // (it was translated twice, or looked like a double copy).
+                        // Only after a successful read: if the read failed, the next
+                        // notification must still get its chance.
+                        let after = GetClipboardSequenceNumber();
+                        if read.is_ok() && after != 0 {
+                            last_seq.set(after);
+                        }
+                        match read {
                             Ok(text) => sink(InputEvent::Captured(CapturedText {
                                 origin: InputOrigin::Clipboard,
                                 text,
