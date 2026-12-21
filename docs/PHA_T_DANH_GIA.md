@@ -70,7 +70,7 @@ Quy ước bằng chứng:
 | e2e `run-all.ps1` (gồm OCR và 7 ca khung chọn vùng) | 21/21 |
 | e2e copy hai lần: copy một lần không dịch | 30 lần copy, 0 lượt dịch |
 | e2e `direct-typing-ai.ps1` | 7/7 trên bản trước khi đổi mức chờ Enter. **Không chạy lại** sau khi đổi, vì app đã cài đang giữ Ctrl+Shift+G. Thay vào đó, gõ thẳng được kiểm trên bản cài thật (T5). Mức chờ mới có unit test trong `session.rs`. |
-| CI trên GitHub | xem commit của Pha T |
+| CI trên GitHub (commit 22ff392) | xanh: Rust tests + lint, frontend, cargo audit |
 
 ### T5: kiểm tra bản cài (`tools/e2e/installed-check.ps1`)
 
