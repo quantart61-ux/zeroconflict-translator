@@ -28,7 +28,7 @@ Read their messages in your language. Reply in theirs. Two hotkeys, in any Windo
 </div>
 
 > [!NOTE]
-> **The download is v0.1.0** (released 20 December 2026). **Version 0.2 is in testing.** It adds translation of chat you cannot copy, 15 languages and an interface in 15 languages. Everything marked <kbd>0.2</kbd> below is not in the v0.1.0 installer yet. [What is in each version](#what-is-in-each-version)
+> **New in v0.2.0:** translate chat you cannot copy, 15 languages and an interface in 15 languages. Items marked <kbd>0.2</kbd> are new. Already on 0.1.0? [Update in one step](#updating-to-a-new-version).
 
 ---
 
@@ -68,7 +68,7 @@ The text is read by the OCR built into Windows, on your PC. The screen is read o
 
 For Vietnamese players who chat in English. Click the game's chat box, press **Ctrl+Shift+G** and type Vietnamese. A small box shows the English sentence, and **Enter** types it into the chat box for you, with no quick bar and no Ctrl+V.
 
-It is **off by default**. Turn it on under Settings → Languages & Hotkeys → Direct typing, after reading the anti-cheat warning. v0.1.0 reads Telex. <kbd>0.2</kbd> adds VNI and three more things:
+It is **off by default**. Turn it on under Settings → Languages & Hotkeys → Direct typing, after reading the anti-cheat warning. It reads Telex or VNI. <kbd>0.2</kbd> adds three things:
 
 - **Whole sentences, not word by word.** Your own AI connection translates the full sentence. A sentence assembled word by word is never sent.
 - **A mark that tells you what Enter will do:**
@@ -182,7 +182,7 @@ More detail: [technical overview](docs/TECHNICAL.md) · [security policy](SECURI
 
 ## What is in each version
 
-| | v0.1.0 *(download now)* | <kbd>0.2</kbd> *(in testing)* |
+| | v0.1.0 | <kbd>0.2</kbd> *(download now)* |
 |---|:---:|:---:|
 | Read: `Ctrl+C` twice | ✓ | ✓ |
 | Popup: keeps up with fast copying, hover to scroll, pin, follow the mouse | | ✓ |
@@ -221,12 +221,6 @@ Not yet. Download the new installer and run it over the old one: your settings a
 </details>
 
 <details>
-<summary><b>When does 0.2 come out?</b></summary>
-<br>
-When its tests pass on more PCs and games. It will appear under Releases; click Watch → Custom → Releases to be told.
-</details>
-
-<details>
 <summary><b>Mac or Linux?</b></summary>
 <br>
 Windows only for now.
@@ -235,7 +229,7 @@ Windows only for now.
 ## Roadmap
 
 - [x] **0.1:** read and reply in five languages, five connections with fallback, instant offline Vietnamese → English, direct typing with Telex
-- [ ] **0.2** *(in testing)*: screen-region translation, 15 languages, a 15-language interface, a better popup, direct typing with VNI and whole-sentence AI
+- [x] **0.2:** screen-region translation, 15 languages, a 15-language interface, a better popup, direct typing with VNI and whole-sentence AI
 - [ ] Signed installer and automatic updates
 - [ ] Direct typing for more languages
 - [ ] Optional hosted plan, so no key of your own is needed
