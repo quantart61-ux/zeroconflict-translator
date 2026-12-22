@@ -1,12 +1,13 @@
-//! AI tier link to the app (helper side, design D4).
+//! Link to the app for the AI (✦) and machine-translation (◆) tiers (helper
+//! side, design D4, CLAUDE.md rule 7a).
 //!
 //! The helper never calls the network. When the preview has words the word
-//! list does not know and the player pauses, the message loop hands the
-//! Vietnamese sentence to this thread; it writes it to the app over a local
-//! named pipe and posts the answer back to the message loop. The hook callback
-//! never touches any of this.
+//! list does not know, the message loop hands the Vietnamese sentence to this
+//! thread; it writes it to the app over a local named pipe, and a second
+//! thread reads the answers from another pipe and posts them back to the
+//! message loop. The hook callback never touches any of this.
 //!
-//! The pipe is ours: a random name chosen by the app, one instance only
+//! Each pipe is ours: a random name chosen by the app, one instance only
 //! (`FILE_FLAG_FIRST_PIPE_INSTANCE` fails if anyone else made it first), no
 //! remote clients, and the one client allowed is the app that started us
 //! (checked by process id). Nothing is logged or written to disk.
@@ -14,7 +15,9 @@
 use ime_core::wire::{self, MAX_LINE, Reply, Request};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::windows::io::FromRawHandle;
+use std::os::windows::io::{AsRawHandle, FromRawHandle};
+use std::sync::{Arc, Mutex};
+use zeroize::Zeroize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use windows::Win32::Foundation::{ERROR_PIPE_CONNECTED, HWND, LPARAM, WPARAM};
@@ -59,7 +62,7 @@ pub fn start(name: String, parent: u32, notify: HWND) -> Sender<Request> {
 }
 
 fn unavailable(req: &Request) -> Reply {
-    Reply { session: req.session, rev: req.rev, text: None, error: Some(UNAVAILABLE.into()) }
+    Reply { session: req.session, rev: req.rev, text: None, error: Some(UNAVAILABLE.into()), tier: req.tier, caps: None }
 }
 
 /// Hand an answer to the message loop. Takes the box back if posting fails.
@@ -79,7 +82,8 @@ pub unsafe fn take(lparam: LPARAM) -> Reply {
     *unsafe { Box::from_raw(lparam.0 as *mut Reply) }
 }
 
-fn serve(name: &str, parent: u32, notify: isize, rx: &Receiver<Request>) -> Result<(), ()> {
+/// Create one end of the link: ours only, never a remote client.
+fn create(name: &str) -> Result<File, ()> {
     let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
     let h = unsafe {
         CreateNamedPipeW(
@@ -96,8 +100,13 @@ fn serve(name: &str, parent: u32, notify: isize, rx: &Receiver<Request>) -> Resu
     if h.is_invalid() {
         return Err(());
     }
-    // The File owns the handle and closes it when this function returns.
-    let file = unsafe { File::from_raw_handle(h.0 as _) };
+    // The File owns the handle and closes it when dropped.
+    Ok(unsafe { File::from_raw_handle(h.0 as _) })
+}
+
+/// Wait for the app, and make sure the client is the app that started us.
+fn accept(file: &File, parent: u32) -> Result<(), ()> {
+    let h = windows::Win32::Foundation::HANDLE(file.as_raw_handle());
     if let Err(e) = unsafe { ConnectNamedPipe(h, None) }
         && e.code() != ERROR_PIPE_CONNECTED.to_hresult()
     {
@@ -107,34 +116,78 @@ fn serve(name: &str, parent: u32, notify: isize, rx: &Receiver<Request>) -> Resu
     if unsafe { GetNamedPipeClientProcessId(h, &mut client) }.is_err() || client != parent {
         return Err(());
     }
-    // Questions asked before the app connected are stale now.
-    while rx.try_recv().is_ok() {}
-    CONNECTED.store(true, Ordering::Relaxed);
-    let mut reader = BufReader::new(&file);
-    let mut writer = &file;
-    while let Ok(mut req) = rx.recv() {
-        // The player kept typing while we waited: only the newest matters.
-        while let Ok(newer) = rx.try_recv() {
-            req = newer;
-        }
-        match ask(&mut reader, &mut writer, &req) {
-            Some(reply) => post(notify, reply),
-            None => {
-                post(notify, unavailable(&req));
-                return Err(());
-            }
-        }
-    }
     Ok(())
 }
 
-/// One request, one answer line. `None` when the pipe broke.
-fn ask(reader: &mut BufReader<&File>, writer: &mut &File, req: &Request) -> Option<Reply> {
-    writer.write_all(wire::encode(req).as_bytes()).ok()?;
-    let mut line = String::new();
-    let n = reader.take(MAX_LINE as u64 + 1).read_line(&mut line).ok()?;
-    if n == 0 {
-        return None;
+/// Questions still waiting to be written: the warm-up, and the newest of
+/// each tier (the player kept typing: older sentences no longer matter).
+fn coalesce(first: Request, rx: &Receiver<Request>) -> Vec<Request> {
+    let mut out: Vec<Request> = Vec::new();
+    let mut add = |req: Request| {
+        if req.rev != wire::WARM_UP {
+            out.retain(|r| r.rev == wire::WARM_UP || r.tier != req.tier);
+        }
+        out.push(req);
+    };
+    add(first);
+    while let Ok(newer) = rx.try_recv() {
+        add(newer);
     }
-    wire::decode::<Reply>(&line)
+    out
+}
+
+fn serve(name: &str, parent: u32, notify: isize, rx: &Receiver<Request>) -> Result<(), ()> {
+    let requests = create(name)?;
+    let replies = create(&crate::reply_pipe(name))?;
+    accept(&requests, parent)?;
+    accept(&replies, parent)?;
+    // Questions asked before the app connected are stale now.
+    while rx.try_recv().is_ok() {}
+    CONNECTED.store(true, Ordering::Relaxed);
+    // The newest question of each tier, to answer "unavailable" if the
+    // answers pipe breaks while it waits.
+    let pending: Arc<Mutex<Vec<Request>>> = Arc::default();
+    let waiting = pending.clone();
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(&replies);
+        loop {
+            let mut line = String::new();
+            match (&mut reader).take(MAX_LINE as u64 + 1).read_line(&mut line) {
+                Ok(n) if n > 0 => {
+                    if let Some(reply) = wire::decode::<Reply>(&line) {
+                        if let Ok(mut w) = waiting.lock() {
+                            w.retain(|r| !(r.tier == reply.tier && r.rev <= reply.rev && r.session == reply.session));
+                        }
+                        post(notify, reply);
+                    }
+                    line.zeroize();
+                }
+                _ => break,
+            }
+        }
+        CONNECTED.store(false, Ordering::Relaxed);
+        if let Ok(mut w) = waiting.lock() {
+            for req in w.drain(..) {
+                post(notify, unavailable(&req));
+            }
+        }
+    });
+    let mut writer = &requests;
+    while let Ok(req) = rx.recv() {
+        for mut req in coalesce(req, rx) {
+            let sent = writer.write_all(wire::encode(&req).as_bytes()).is_ok();
+            if !sent {
+                post(notify, unavailable(&req));
+                return Err(());
+            }
+            if req.rev != wire::WARM_UP
+                && let Ok(mut w) = pending.lock()
+            {
+                w.retain(|r| r.tier != req.tier);
+                w.push(Request { text: String::new(), ..req.clone() });
+            }
+            req.text.zeroize();
+        }
+    }
+    Ok(())
 }

@@ -121,6 +121,7 @@ export interface Settings {
   reply_follows_sender: boolean;
   fast_translate: boolean;
   ai_refine: boolean;
+  live_ai: boolean;
   direct_typing: boolean;
   typing_method: TypingMethod;
   connections: Connection[];
@@ -269,4 +270,13 @@ export function asCmdError(e: unknown): CmdError {
     return { code: ce.code, detail: ce.detail ?? null };
   }
   return { code: "unknown", detail: null };
+}
+
+/** Result of a connection's "Test" button. */
+export interface TestResult {
+  text: string;
+  /** How long the sample took, in ms. */
+  ms: number;
+  /** An AI connection too slow for chat: show the fast-model tip. */
+  slow: boolean;
 }

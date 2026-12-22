@@ -74,8 +74,46 @@ pub async fn translate_in(
     target: Lang,
     ctx: &GameContext,
 ) -> Result<TranslationResponse, TranslationError> {
+    translate_tier(app, text, source, target, ctx, Tier::Any).await
+}
+
+/// Which connections a call may use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Tier {
+    /// All of them, in the user's order (the bar, copy reading).
+    Any,
+    /// AI connections only (direct typing's ✦ sentence, with game context).
+    Ai,
+    /// Machine translation only (direct typing's live ◆ line).
+    Machine,
+}
+
+impl Tier {
+    pub fn allows(self, conn: &Connection) -> bool {
+        match self {
+            Tier::Any => true,
+            Tier::Ai => !conn.kind.is_machine(),
+            Tier::Machine => conn.kind.is_machine(),
+        }
+    }
+}
+
+/// The user has an enabled connection this tier can use.
+pub fn tier_available(app: &AppHandle, tier: Tier) -> bool {
+    app.state::<AppState>().settings_snapshot().active_connections().any(|c| tier.allows(c))
+}
+
+/// `translate_in` on the connections of one tier.
+pub async fn translate_tier(
+    app: &AppHandle,
+    text: &str,
+    source: Option<Lang>,
+    target: Lang,
+    ctx: &GameContext,
+    tier: Tier,
+) -> Result<TranslationResponse, TranslationError> {
     let settings = app.state::<AppState>().settings_snapshot();
-    let conns: Vec<Connection> = settings.active_connections().cloned().collect();
+    let conns: Vec<Connection> = settings.active_connections().filter(|c| tier.allows(c)).cloned().collect();
     if conns.is_empty() {
         return Err(TranslationError::InvalidConfig("no_connection".into()));
     }

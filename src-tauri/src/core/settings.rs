@@ -194,6 +194,14 @@ impl ProviderKind {
     pub fn needs_key(self) -> bool {
         !matches!(self, ProviderKind::Mock)
     }
+
+    /// A machine-translation service (Google Cloud Translation, DeepL): a
+    /// dedicated translation model that answers in a few hundred ms, without
+    /// the game context an AI gets. Direct typing shows it as the live line
+    /// (◆) while the AI works on the whole sentence.
+    pub fn is_machine(self) -> bool {
+        matches!(self, ProviderKind::GoogleCloud | ProviderKind::Deepl)
+    }
 }
 
 /// Flash-Lite: measured 0.35–0.7 s per chat line (Flash: 4–17 s, over the 5 s cap).
@@ -378,6 +386,11 @@ pub struct Settings {
     /// at once. Uses the user's own API connection. OFF by default (v2 feature:
     /// each pause with an unknown word costs one API call).
     pub ai_refine: bool,
+    /// Direct typing: ask the AI at every word and after a short pause
+    /// (200 ms) instead of only when the user stops (350 ms), so the ✦
+    /// sentence follows the typing. OFF by default: several calls per
+    /// sentence (user request 2026-12-23, "dịch thời gian thực").
+    pub live_ai: bool,
     /// Type straight into the game's chat box (Ctrl+Shift+G). Runs a helper
     /// process with a keyboard hook while a sentence is typed. OFF by default.
     pub direct_typing: bool,
@@ -423,6 +436,7 @@ impl Default for Settings {
             reply_follows_sender: true,
             fast_translate: true,
             ai_refine: false,
+            live_ai: false,
             direct_typing: false,
             typing_method: TypingMethod::Telex,
             connections: vec![Connection::default()],

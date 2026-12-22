@@ -104,7 +104,7 @@ export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: Pag
           ? <>
               <Steps items={range("direct", 3)} />
               {/* Each line starts with its own mark (✦ ● ○), so no list bullets. */}
-              {["markAi", "markReady", "markWait"].map((k) => <p key={k}>{g(k)}</p>)}
+              {["markAi", "markReady", "markMachine", "markWait"].map((k) => <p key={k}>{g(k)}</p>)}
               <p className="guide-note">{g("directNote")}</p>
             </>
           : <p>{t("settings.lang.directOnlyVi", { hotkey: s.hotkey_quick_input })}</p>}
@@ -132,6 +132,9 @@ export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: Pag
         <p>{g("quota2")}</p>
         <p className="guide-sub">{g("gatewayTitle")}</p>
         <p>{g("gateway1")}</p>
+        <p className="guide-sub">{g("speedTitle")}</p>
+        <p>{g("speed1")}</p>
+        <p>{g("speed2")}</p>
         <p className="guide-note">{g("keySafe")}</p>
       </Section>
 

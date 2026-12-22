@@ -598,3 +598,18 @@ Người dùng hỏi "còn ngôn ngữ hiển thị thì sao, sao ko thêm vô?"
 - **Test mới:** `dictionaries_are_translated` (Rust) báo lỗi nếu một từ điển còn trên 6% chuỗi giống hệt tiếng Anh (bắt bản chép chưa dịch); vitest nạp đủ 15 từ điển rồi kiểm tên ngôn ngữ và gợi ý gõ, và kiểm việc nạp khi cần.
 - **Kiểm tra trên app thật:** bản debug mở Cài đặt bằng tiếng Nhật, Thái, Nga, Đức; chữ hiện đủ, phông Nhật/Thái không vỡ.
 - **Dependency:** không thêm gói nào.
+
+## Dịch nhanh khi gõ thẳng: dịch máy ◆, AI ít suy nghĩ, báo tốc độ (2026-12-23)
+
+Người dùng: Ctrl+Shift+G chờ AI 3–4 giây với câu ngắn; muốn dòng dịch hiện theo từng chữ như Google Dịch. Đo thật: 2,8 giây một câu ngắn qua cổng OmniRoute (combo của người dùng). Quyết định:
+
+- **AI ít suy nghĩ.** Kết nối OpenAI-compatible gửi `reasoning_effort: "low"`; Gemini 3 Flash dùng `thinkingLevel: "minimal"`, Gemini 2.5 Flash `thinkingBudget: 0` (Pro không tắt được nên để nguyên). Máy chủ không hiểu trường này mà trả 400/422 thì gửi lại một lần không kèm, và kết nối đó không gửi kèm nữa cho tới khi app khởi động lại (cờ trong RAM). Không thêm `max_tokens`: với model suy nghĩ, nó tính cả token suy nghĩ và có thể cắt cụt câu trả lời.
+- **Không dùng streaming.** Một câu chat chỉ 5–20 token: thời gian sinh chữ chưa tới 0,1 giây, cái chậm là chờ token đầu. Streaming tốn công sức (phải lọc từng mảnh) mà gần như không nhanh hơn.
+- **Dịch máy ◆ (DeepL / Google Cloud).** Kết nối loại `deepl`, `google_cloud` là "máy"; `Tier::Machine` chỉ dùng chúng, `Tier::Ai` (câu ✦ của gõ thẳng) chỉ dùng kết nối AI. Thanh dịch nhanh và đọc tin vẫn dùng mọi kết nối theo thứ tự như cũ (`Tier::Any`). Bộ nhớ đệm tách khóa `~mt|` để bản dịch máy không lẫn với câu AI. Câu gửi đi đã được viết đầy đủ các chữ tắt (`normalize`), như câu gửi AI. DeepL nhận tên game qua `context`.
+- **Quy tắc 7a sửa đổi.** Enter gửi ◆ như ✦ (người dùng duyệt phương án C). Ở ○, Enter chờ tối đa 3 giây, gửi bản nào tới trước cho đúng câu đó. Câu AI tới sau thay ◆; ◆ tới sau không đè câu AI.
+- **Dòng lớn ở ○ hiện nghĩa từng từ** (làm mờ, không bao giờ gửi), dòng nhỏ giữ tiếng Việt. Trước đây (21/12) dòng lớn hiện lại tiếng Việt; người dùng muốn thấy chữ đã dịch.
+- **Hai đường ống một chiều.** Trên một handle đồng bộ, Windows xếp hàng mọi thao tác đọc/ghi, nên một lần đọc đang chờ câu AI sẽ chặn yêu cầu dịch máy mới. Giờ yêu cầu đi một ống (`--pipe <tên>`), trả lời về ống thứ hai (`<tên>-replies`). Cả hai cùng `FILE_FLAG_FIRST_PIPE_INSTANCE`, từ chối máy khác, kiểm tra số tiến trình hai phía. App trả lời mỗi yêu cầu trên một tác vụ riêng; yêu cầu đã cũ (người dùng gõ tiếp) thì bỏ, không gọi mạng. Bộ gõ thẳng chỉ gửi yêu cầu mới nhất của mỗi loại, riêng yêu cầu làm nóng luôn được gửi.
+- **Khả năng của app** (có AI, có dịch máy, "AI liên tục") đi kèm câu trả lời làm nóng ở đầu mỗi phiên, nên đổi cài đặt có tác dụng từ câu gõ kế tiếp. Làm nóng thêm kết nối DeepL (cả hai máy chủ Free và Pro, vì không biết key loại nào) hoặc Google Cloud.
+- **Thời điểm hỏi.** Dịch máy: ngay khi gõ dấu cách, và sau 150 ms ngừng gõ. AI: 350 ms ngừng gõ như cũ; bật "Dịch AI liên tục" (tắt sẵn vì tốn lượt) thì 200 ms và mỗi dấu cách.
+- **Báo tốc độ.** Nút Kiểm tra kết nối hiện số giây; kết nối AI chậm hơn 1,5 giây thì hiện gợi ý chọn model Flash-Lite, tránh Pro/thinking, và chỉnh cổng (OmniRoute) sang model như vậy. Hướng dẫn có mục "Dịch nhanh hơn".
+- **Không dùng** đường dịch Google không chính thức (`translate.googleapis.com/translate_a`): trái điều khoản, không có SLA.

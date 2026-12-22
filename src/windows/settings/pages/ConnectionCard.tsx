@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ExternalLink, PlugZap, Trash2 } from "lucide-react";
 import { Button } from "../../../components/Button";
-import { Field } from "../../../components/Card";
+import { Banner, Field } from "../../../components/Card";
 import { Spinner } from "../../../components/Pill";
 import { Select } from "../../../components/Select";
 import { Toggle } from "../../../components/Toggle";
@@ -13,7 +13,7 @@ import { asCmdError, PROVIDERS } from "../../../lib/types";
 import type { Connection, ConnectionState, ProviderKind, SettingsView } from "../../../lib/types";
 import { CommitInput } from "./CommitInput";
 
-type Async = { state: "idle" | "loading" | "success" | "error"; text: string };
+type Async = { state: "idle" | "loading" | "success" | "error"; text: string; ms?: number; slow?: boolean };
 const IDLE: Async = { state: "idle", text: "" };
 /** Providers with a fixed official key page (mirrors `platform::key_page`). */
 const KEY_PAGE_PROVIDERS: ProviderKind[] = ["gemini", "deepl", "google_cloud"];
@@ -48,7 +48,8 @@ export function ConnectionCard({ t, ui, conn, index, total, st, onChange, onMove
   const runTest = async () => {
     setTest({ state: "loading", text: "" });
     try {
-      setTest({ state: "success", text: await ipc.testProvider(conn.id) });
+      const r = await ipc.testProvider(conn.id);
+      setTest({ state: "success", text: r.text, ms: r.ms, slow: r.slow });
     } catch (e) {
       fail(e, setTest);
     }
@@ -191,11 +192,16 @@ export function ConnectionCard({ t, ui, conn, index, total, st, onChange, onMove
         {test.state === "success" && (
           <span className="status-line status-line--success test-result">
             <Check size={14} strokeWidth={2} aria-hidden />
-            {t("settings.provider.testOk")} · <span className="test-result__text">{test.text}</span>
+            {t("settings.provider.testOk")}
+            {test.ms !== undefined && <> · {t("settings.provider.testTime", { s: (test.ms / 1000).toFixed(1) })}</>}
+            {" · "}<span className="test-result__text">{test.text}</span>
           </span>
         )}
         {test.state === "error" && <span className="status-line status-line--error">{test.text}</span>}
       </div>
+      {test.state === "success" && test.slow && (
+        <Banner tone="warning">{t("settings.provider.testSlow", { s: (test.ms! / 1000).toFixed(1) })}</Banner>
+      )}
     </div>
   );
 }

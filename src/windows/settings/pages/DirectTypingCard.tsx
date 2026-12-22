@@ -12,6 +12,7 @@ export function DirectTypingCard({ t, view, update }: Pick<PageProps, "t" | "vie
   const on = view.settings.direct_typing;
   const status = view.directTyping;
   const [confirming, setConfirming] = useState(false);
+  const hasMachine = view.settings.connections.some((c) => c.enabled && (c.kind === "deepl" || c.kind === "google_cloud"));
 
   return (
     <Card title={t("settings.lang.sectionDirect")} desc={t("settings.lang.directDesc")}>
@@ -46,6 +47,12 @@ export function DirectTypingCard({ t, view, update }: Pick<PageProps, "t" | "vie
           ]}
           onChange={(v) => void update({ typing_method: v })} />
       </Field>
+      <Field label={t("settings.lang.liveAi")} hint={t("settings.lang.liveAiHint")}>
+        <Toggle label={t("settings.lang.liveAi")} checked={view.settings.live_ai}
+          onChange={(v) => void update({ live_ai: v })} />
+      </Field>
+      {/* The live ◆ line needs a machine-translation connection (DeepL / Google Cloud). */}
+      <p className="field__hint">{t(hasMachine ? "settings.lang.machineOn" : "settings.lang.machineOff")}</p>
       {on && status.running && <Banner tone="info">{t("settings.lang.directRunning")}</Banner>}
       {on && !status.running && status.error && <Banner tone="danger">{errorMessage(t, status.error)}</Banner>}
     </Card>

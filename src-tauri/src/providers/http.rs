@@ -45,6 +45,16 @@ pub fn warm_up_origin(provider_id: &str) -> Option<&'static str> {
     }
 }
 
+/// Origins to pre-connect for a machine-translation connection (direct
+/// typing's live line). A DeepL key may be Free or Pro: both hosts.
+pub fn machine_warm_up_origins(provider_id: &str) -> &'static [&'static str] {
+    match provider_id {
+        "google_cloud" => &["https://translation.googleapis.com/"],
+        "deepl" => &["https://api-free.deepl.com/", "https://api.deepl.com/"],
+        _ => &[],
+    }
+}
+
 /// Open the DNS/TCP/TLS connection ahead of the first translation so it lands in
 /// the client's pool. Sends a bare HEAD without credentials; the result is ignored.
 pub async fn warm_up(client: Client, origin: &'static str) {

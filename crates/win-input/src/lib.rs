@@ -45,6 +45,14 @@ pub const VNI_FLAG: &str = "--vni";
 /// Prefix every pipe name must have (`\\.\pipe\` is the local namespace).
 pub const PIPE_PREFIX: &str = r"\\.\pipe\ZeroConflictTranslator-";
 
+/// The second pipe of a link, for answers (app -> helper). Requests use
+/// `name` itself. Two one-way pipes, because Windows serializes reads and
+/// writes on one synchronous handle: a blocked read would hold back a new
+/// request until the slow AI answered.
+pub fn reply_pipe(name: &str) -> String {
+    format!("{name}-replies")
+}
+
 /// Parse `--pipe <name>`; only names under `PIPE_PREFIX` are accepted.
 pub fn pipe_from_args<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
     let mut it = args.into_iter();
