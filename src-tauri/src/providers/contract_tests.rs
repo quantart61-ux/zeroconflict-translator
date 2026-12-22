@@ -240,3 +240,17 @@ async fn over_length_text_never_reaches_the_server() {
     assert_eq!(e, TranslationError::TextTooLong);
     assert!(s.seen.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn speed_hint_is_dropped_once_the_server_rejects_it() {
+    let s = serve(vec![reply(400, r#"{"error":{"message":"Unrecognized request argument: reasoning_effort"}}"#), ok("đi mid")]).await;
+    let p = provider(&s.base);
+    let r = execute_once(&p, &req("go mid", 5000)).await.unwrap();
+    assert_eq!(r.translated_text, "đi mid");
+    execute_once(&p, &req("go top", 5000)).await.unwrap();
+    let seen = s.seen.lock().unwrap();
+    assert_eq!(seen.len(), 3, "one retry without the hint, then never sent again");
+    assert_eq!(body_of(&seen[0])["reasoning_effort"], "low");
+    assert!(body_of(&seen[1]).get("reasoning_effort").is_none());
+    assert!(body_of(&seen[2]).get("reasoning_effort").is_none());
+}

@@ -28,7 +28,7 @@
 </div>
 
 > [!NOTE]
-> **Mới ở v0.2.0:** dịch chat không copy được, 15 ngôn ngữ và giao diện 15 thứ tiếng. Mục đánh dấu <kbd>0.2</kbd> là mới. Đang dùng 0.1.0? [Cập nhật một bước](#cập-nhật-lên-bản-mới).
+> **Mới ở v0.2.0:** dịch chat không copy được, 15 ngôn ngữ và giao diện 15 thứ tiếng. Mục đánh dấu <kbd>0.2</kbd> là mới. Đang dùng 0.1.0? [Cập nhật một bước](#cập-nhật-lên-bản-mới). Mục đánh dấu <kbd>0.3</kbd> có ở bản kế tiếp, chưa có trong bản tải.
 
 ---
 
@@ -77,8 +77,10 @@ Tính năng này **tắt sẵn**. Bật trong Cài đặt → Ngôn ngữ & Phí
 |---|---|---|
 | ✦ | Đã dịch bằng kết nối AI của bạn | Gửi câu này |
 | ● xanh | Cụm từ đã biết, dịch ngay trên máy | Gửi câu này |
-| ○ vàng | Chưa dịch xong | Chờ AI tối đa 3 giây rồi gửi. Nếu AI không trả lời thì không gửi gì. **Shift+Enter** gửi nguyên văn tiếng Việt bạn đã gõ |
+| <kbd>0.3</kbd> ◆ | Dịch máy (DeepL hoặc Google Cloud), hiện sau mỗi từ | Gửi câu này. Câu AI sẽ thay vào khi có |
+| ○ vàng | Mới có nghĩa từng từ (chữ mờ) | Chờ tối đa 3 giây để có bản dịch cả câu rồi gửi. Không có thì không gửi gì. **Shift+Enter** gửi nguyên văn tiếng Việt bạn đã gõ |
 
+- <kbd>0.3</kbd> **Dịch theo từng chữ, giống Google Dịch.** Khung nhỏ hiện nghĩa từng từ ngay khi bạn gõ. Thêm kết nối DeepL hoặc Google Cloud thì sau mỗi từ đã có câu dịch (◆); AI của bạn sau đó sửa lại theo ngữ cảnh game. AI được hỏi sớm hơn, và bật **Dịch AI liên tục khi gõ** trong Cài đặt thì AI được hỏi sau mỗi từ.
 - **Luôn có đường thoát.** **Esc** để hủy. Chuyển cửa sổ, 30 giây không gõ, gặp lỗi, hoặc nhấn phím **Pause** đều kết thúc câu và trả bàn phím ngay, không gửi gì.
 
 <table>
@@ -165,10 +167,12 @@ App không bán lại dịch vụ dịch. Bạn kết nối dịch vụ mình th
 |---|---|
 | **Gemini** *(khuyên dùng)* | Khóa miễn phí từ Google AI Studio, có hạn mức miễn phí mỗi ngày. Mặc định dùng model `flash-lite` nhanh. |
 | **OpenRouter**, **OmniRoute** hoặc API **tương thích OpenAI** bất kỳ | Một khóa, nhiều model. |
-| **DeepL** | Dịch máy truyền thống. |
-| **Google Cloud Translation** | Dịch máy truyền thống. |
+| **DeepL** | Dịch máy truyền thống. <kbd>0.3</kbd> Cho gõ thẳng dòng dịch theo từng chữ. |
+| **Google Cloud Translation** | Dịch máy truyền thống. <kbd>0.3</kbd> Cho gõ thẳng dòng dịch theo từng chữ. |
 
 Thêm tối đa năm kết nối. Nếu một kết nối hết hạn mức hoặc lỗi, kết nối tiếp theo sẽ thay, và app cho bạn biết lý do.
+
+**Tốc độ.** Chat cần model nhanh: Gemini Flash-Lite (mặc định) trả lời dưới 1 giây, còn model Pro hoặc model "thinking" có thể mất vài giây. <kbd>0.3</kbd> Nút **Kiểm tra kết nối** cho biết mỗi câu mất bao lâu và gợi ý model nhanh hơn khi chậm.
 
 ## Quyền riêng tư
 
@@ -182,17 +186,18 @@ Chi tiết hơn: [tổng quan kỹ thuật](docs/TECHNICAL.md) · [chính sách 
 
 ## Mỗi bản có gì
 
-| | v0.1.0 | <kbd>0.2</kbd> *(tải được ngay)* |
-|---|:---:|:---:|
-| Đọc: `Ctrl+C` hai lần | ✓ | ✓ |
-| Ô dịch: theo kịp khi copy nhanh, rê chuột để cuộn, ghim, chạy theo chuột | | ✓ |
-| Trả lời: thanh nhập nhanh, trả lời bằng tiếng người gửi, kiểm tra bằng tiếng của bạn | ✓ | ✓ |
-| Dịch Việt → Anh tức thì, không cần mạng | ✓ | ✓ |
-| Dịch vùng màn hình (chat không copy được) | | ✓ |
-| Số ngôn ngữ | 5 | 15 |
-| Ngôn ngữ giao diện | 2 | 15 |
-| Gõ thẳng Việt → Anh (thử nghiệm) | Telex | Telex và VNI, AI dịch cả câu, dấu trạng thái |
-| Tối đa năm kết nối, tự chuyển khi lỗi | ✓ | ✓ |
+| | v0.1.0 | <kbd>0.2</kbd> *(tải được ngay)* | <kbd>0.3</kbd> *(bản kế tiếp)* |
+|---|:---:|:---:|:---:|
+| Đọc: `Ctrl+C` hai lần | ✓ | ✓ | ✓ |
+| Ô dịch: theo kịp khi copy nhanh, rê chuột để cuộn, ghim, chạy theo chuột | | ✓ | ✓ |
+| Trả lời: thanh nhập nhanh, trả lời bằng tiếng người gửi, kiểm tra bằng tiếng của bạn | ✓ | ✓ | ✓ |
+| Dịch Việt → Anh tức thì, không cần mạng | ✓ | ✓ | ✓ |
+| Dịch vùng màn hình (chat không copy được) | | ✓ | ✓ |
+| Số ngôn ngữ | 5 | 15 | 15 |
+| Ngôn ngữ giao diện | 2 | 15 | 15 |
+| Gõ thẳng Việt → Anh (thử nghiệm) | Telex | Telex và VNI, AI dịch cả câu, dấu trạng thái | thêm dòng dịch theo từng chữ (◆), AI nhanh hơn |
+| Tối đa năm kết nối, tự chuyển khi lỗi | ✓ | ✓ | ✓ |
+| Đo tốc độ, gợi ý model nhanh | | | ✓ |
 
 ## Câu hỏi thường gặp
 
@@ -221,6 +226,12 @@ Chưa. Tải bộ cài mới và chạy đè lên bản cũ: cài đặt và kh�
 </details>
 
 <details>
+<summary><b>Vì sao AI dịch mất vài giây?</b></summary>
+<br>
+AI viết cả câu, và có model "suy nghĩ" trước khi trả lời, nên tốc độ tùy model bạn chọn. Gemini Flash-Lite dịch một câu chat dưới 1 giây; model Pro, model "thinking", hoặc cổng API chuyển tới các model đó có thể mất 3–5 giây. Hãy chọn model Flash-Lite, và <kbd>0.3</kbd> thêm kết nối DeepL hoặc Google Cloud để có câu dịch sau mỗi từ.
+</details>
+
+<details>
 <summary><b>Có cho Mac hay Linux không?</b></summary>
 <br>
 Hiện chỉ có Windows.
@@ -230,6 +241,7 @@ Hiện chỉ có Windows.
 
 - [x] **0.1:** đọc và trả lời bằng năm thứ tiếng, năm kết nối tự chuyển khi lỗi, dịch Việt → Anh tức thì không cần mạng, gõ thẳng với Telex
 - [x] **0.2:** dịch vùng màn hình, 15 ngôn ngữ, giao diện 15 thứ tiếng, ô dịch tốt hơn, gõ thẳng có VNI và AI dịch cả câu
+- [ ] **0.3:** dòng dịch máy theo từng chữ khi gõ thẳng (DeepL / Google Cloud), AI trả lời nhanh hơn, đo tốc độ và gợi ý model nhanh
 - [ ] Bộ cài được ký số và tự cập nhật
 - [ ] Gõ thẳng cho nhiều ngôn ngữ hơn
 - [ ] Gói dịch vụ có sẵn, không cần khóa riêng (tùy chọn)

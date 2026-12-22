@@ -62,6 +62,10 @@ pub enum Status {
     Ai,
     /// ● A verified local translation (`Translation::complete`): Enter sends it.
     Local,
+    /// ◆ A machine translation (DeepL / Google Cloud) of exactly this text:
+    /// Enter sends it (added 2026-12-23, CLAUDE.md rule 7a). The AI sentence
+    /// replaces it when it comes.
+    Machine,
     /// ○ No complete translation yet: Enter sends nothing, Shift+Enter sends
     /// the Vietnamese sentence.
     None,
@@ -103,6 +107,10 @@ pub struct Session {
     /// AI tier state and the revision it belongs to. Any key press makes it
     /// stale, so a late answer can never replace newer typing.
     ai: Option<(u64, AiSlot)>,
+    /// Machine-translation tier, same rules as `ai`.
+    mt: Option<(u64, AiSlot)>,
+    /// A machine-translation connection can be asked.
+    mt_available: bool,
     /// Telex or VNI: how the typed keys are read.
     method: telex::Method,
     /// The AI can be asked (the app is connected and has AI turned on).
@@ -145,6 +153,8 @@ impl Session {
             blocked: false,
             game: None,
             ai: None,
+            mt: None,
+            mt_available: false,
             method: telex::Method::Telex,
             ai_available: false,
             enter_wait: None,
@@ -178,6 +188,11 @@ impl Session {
     /// Whether the AI can be asked; set by the helper before keys are handled.
     pub fn set_ai_available(&mut self, on: bool) {
         self.ai_available = on;
+    }
+
+    /// Whether a machine translation can be asked; set by the helper.
+    pub fn set_mt_available(&mut self, on: bool) {
+        self.mt_available = on;
     }
 
     /// Enter is waiting for the AI answer of the current sentence.
@@ -221,6 +236,7 @@ impl Session {
         }
         self.game = game;
         self.ai = None;
+        self.mt = None;
         self.blocked = false;
         self.enter_wait = None;
         self.refusal = None;
@@ -243,6 +259,26 @@ impl Session {
     /// tests: `;vi`, `;ko`, `;zh`...); anything else goes through the fast
     /// lexicon translator.
     pub fn view(&self) -> Translation {
+        if let Some(AiSlot::Ready(text)) = self.slot() {
+            return Translation { source: self.source_shown(), text: text.clone(), unknown: Vec::new(), complete: true };
+        }
+        let local = self.local_view();
+        match self.mt_slot() {
+            Some(AiSlot::Ready(text)) if !local.complete => {
+                Translation { source: local.source, text: text.clone(), unknown: Vec::new(), complete: true }
+            }
+            _ => local,
+        }
+    }
+
+    /// The Vietnamese line as shown (Telex/VNI applied).
+    fn source_shown(&self) -> String {
+        self.local_view().source
+    }
+
+    /// The offline translation alone: a sample (`;key`), one known phrase
+    /// (complete) or words side by side (not complete).
+    fn local_view(&self) -> Translation {
         match self.buffer.strip_prefix(';') {
             Some(key) => Translation {
                 source: self.buffer.clone(),
@@ -250,13 +286,7 @@ impl Session {
                 unknown: Vec::new(),
                 complete: true,
             },
-            None => {
-                let fast = translate::translate_with(&self.buffer, self.game, self.method);
-                match self.slot() {
-                    Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new(), complete: true },
-                    _ => fast,
-                }
-            }
+            None => translate::translate_with(&self.buffer, self.game, self.method),
         }
     }
 
@@ -264,12 +294,18 @@ impl Session {
         self.ai.as_ref().filter(|(rev, _)| *rev == self.revision).map(|(_, slot)| slot)
     }
 
+    fn mt_slot(&self) -> Option<&AiSlot> {
+        self.mt.as_ref().filter(|(rev, _)| *rev == self.revision).map(|(_, slot)| slot)
+    }
+
     /// ✦ / ● / ○ for the sentence as it is now.
     pub fn status(&self) -> Status {
         if matches!(self.slot(), Some(AiSlot::Ready(_))) {
             Status::Ai
-        } else if self.view().complete {
+        } else if self.local_view().complete {
             Status::Local
+        } else if matches!(self.mt_slot(), Some(AiSlot::Ready(_))) {
+            Status::Machine
         } else {
             Status::None
         }
@@ -295,6 +331,65 @@ impl Session {
         let fast = translate::translate_with(&self.buffer, self.game, self.method);
         // The AI gets the sentence with chat abbreviations spelled out.
         (!fast.complete && !fast.source.trim().is_empty()).then(|| (self.revision, normalize::normalize(&fast.source)))
+    }
+
+    /// What to ask the machine translation about: `(revision, sentence)`,
+    /// under the same conditions as `refine_request`.
+    pub fn mt_request(&self) -> Option<(u64, String)> {
+        if !self.mt_available || self.state != State::Composing || self.buffer.starts_with(';') || self.mt_slot().is_some() {
+            return None;
+        }
+        let fast = translate::translate_with(&self.buffer, self.game, self.method);
+        (!fast.complete && !fast.source.trim().is_empty()).then(|| (self.revision, normalize::normalize(&fast.source)))
+    }
+
+    /// The machine-translation request for `rev` went out.
+    pub fn mt_sent(&mut self, rev: u64) {
+        if rev == self.revision && self.state == State::Composing {
+            self.mt = Some((rev, AiSlot::Waiting));
+        }
+    }
+
+    /// The machine translation for `rev` (see `refine_done`). `None`: no
+    /// machine-translation connection any more; it is not asked again.
+    pub fn mt_done(&mut self, rev: u64, result: Option<Result<String, String>>) -> bool {
+        if result.is_none() {
+            self.mt_available = false;
+        }
+        if rev != self.revision || self.state != State::Composing {
+            return false;
+        }
+        self.mt = match result {
+            Some(Ok(text)) if !text.trim().is_empty() => Some((rev, AiSlot::Ready(text))),
+            Some(Ok(_)) => Some((rev, AiSlot::Failed(String::new()))),
+            Some(Err(why)) => Some((rev, AiSlot::Failed(why))),
+            None => None,
+        };
+        true
+    }
+
+    /// The machine translation for the sentence as it is now.
+    pub fn mt(&self) -> Ai {
+        match self.mt_slot() {
+            None => Ai::None,
+            Some(AiSlot::Waiting) => Ai::Waiting,
+            Some(AiSlot::Ready(_)) => Ai::Ready,
+            Some(AiSlot::Failed(why)) => Ai::Failed(why.clone()),
+        }
+    }
+
+    /// Neither tier can still bring a translation of this revision: each is
+    /// unavailable or failed. `Some(Refusal)` says which reason to show.
+    fn nothing_coming(&self) -> Option<Refusal> {
+        let ai_failed = matches!(self.slot(), Some(AiSlot::Failed(_)));
+        let mt_failed = matches!(self.mt_slot(), Some(AiSlot::Failed(_)));
+        let ai_dead = !self.ai_available || ai_failed;
+        let mt_dead = !self.mt_available || mt_failed;
+        match (ai_dead, mt_dead) {
+            (true, true) if ai_failed || mt_failed => Some(Refusal::Failed),
+            (true, true) => Some(Refusal::NoAi),
+            _ => None,
+        }
     }
 
     /// The request for `rev` went out.
@@ -393,19 +488,21 @@ impl Session {
                     return Effect::Cancel;
                 }
                 match self.status() {
-                    Status::Ai | Status::Local => self.freeze(snapshot),
+                    Status::Ai | Status::Local | Status::Machine => self.freeze(snapshot),
                     // Never send words put side by side as a translation.
-                    // Wait (at most ENTER_WAIT) for the AI sentence instead.
+                    // Wait (at most ENTER_WAIT) for the AI sentence or the
+                    // machine translation instead, whichever comes first.
                     Status::None if waited.is_some_and(|(rev, _)| rev == self.revision) => {
                         self.enter_wait = waited;
                         Effect::None
                     }
-                    Status::None if matches!(self.slot(), Some(AiSlot::Failed(_))) => self.refuse(Refusal::Failed),
-                    Status::None if self.ai_available => {
-                        self.enter_wait = Some((self.revision, now + ENTER_WAIT));
-                        Effect::Render
-                    }
-                    Status::None => self.refuse(Refusal::NoAi),
+                    Status::None => match self.nothing_coming() {
+                        Some(why) => self.refuse(why),
+                        None => {
+                            self.enter_wait = Some((self.revision, now + ENTER_WAIT));
+                            Effect::Render
+                        }
+                    },
                 }
             }
             Key::EnterOriginal => {
@@ -428,27 +525,20 @@ impl Session {
             self.enter_wait = None;
             return Effect::None;
         }
-        match self.slot() {
-            Some(AiSlot::Ready(_)) => {
-                self.enter_wait = None;
-                let text = self.output();
-                self.freeze(text)
-            }
-            Some(AiSlot::Failed(_)) => {
-                self.enter_wait = None;
-                self.refuse(Refusal::Failed)
-            }
-            // AI turned off in the app while Enter waited.
-            None if !self.ai_available => {
-                self.enter_wait = None;
-                self.refuse(Refusal::NoAi)
-            }
-            _ if now >= deadline => {
-                self.enter_wait = None;
-                self.refuse(Refusal::TimedOut)
-            }
-            _ => Effect::None,
+        if matches!(self.status(), Status::Ai | Status::Machine | Status::Local) {
+            self.enter_wait = None;
+            let text = self.output();
+            return self.freeze(text);
         }
+        if let Some(why) = self.nothing_coming() {
+            self.enter_wait = None;
+            return self.refuse(why);
+        }
+        if now >= deadline {
+            self.enter_wait = None;
+            return self.refuse(Refusal::TimedOut);
+        }
+        Effect::None
     }
 
     fn refuse(&mut self, why: Refusal) -> Effect {
@@ -473,10 +563,12 @@ impl Session {
     }
 
     fn wipe_ai(&mut self) {
-        if let Some((_, AiSlot::Ready(t) | AiSlot::Failed(t))) = self.ai.as_mut() {
-            t.zeroize();
+        for slot in [&mut self.ai, &mut self.mt] {
+            if let Some((_, AiSlot::Ready(t) | AiSlot::Failed(t))) = slot.as_mut() {
+                t.zeroize();
+            }
+            *slot = None;
         }
-        self.ai = None;
     }
 
     /// Cancel for an outside reason (focus change, idle, panic, error).
@@ -695,6 +787,112 @@ mod tests {
         s.refine_done(rev2, Some(Ok("I want to play jungle, ok?".into())));
         assert_eq!(s.resolve_enter(now), Effect::None, "no Enter pending: nothing is sent by itself");
         assert_eq!(s.state(), State::Composing);
+    }
+
+    #[test]
+    fn machine_translation_is_the_live_line_and_enter_sends_it() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        s.set_ai_available(true);
+        s.set_mt_available(true);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.status(), Status::None);
+        let (rev, text) = s.mt_request().expect("ask the machine translation");
+        assert_eq!(text, "tôi muốn đi rừng");
+        s.mt_sent(rev);
+        assert!(s.mt_request().is_none(), "once per revision");
+        assert_eq!(s.mt(), Ai::Waiting);
+        assert!(s.mt_done(rev, Some(Ok("I want to go jungle".into()))));
+        assert_eq!(s.status(), Status::Machine);
+        assert_eq!(s.view().text, "I want to go jungle");
+        assert_eq!(s.view().source, "tôi muốn đi rừng");
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("I want to go jungle".into()));
+    }
+
+    #[test]
+    fn the_ai_sentence_replaces_the_machine_line() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        s.set_ai_available(true);
+        s.set_mt_available(true);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        let rev = s.revision();
+        s.mt_sent(rev);
+        s.refine_sent(rev);
+        s.mt_done(rev, Some(Ok("I want to go jungle".into())));
+        s.refine_done(rev, Some(Ok("I want to jungle".into())));
+        assert_eq!(s.status(), Status::Ai);
+        assert_eq!(s.view().text, "I want to jungle");
+        // A late machine answer never pushes the AI sentence out.
+        s.mt_done(rev, Some(Ok("other".into())));
+        assert_eq!(s.view().text, "I want to jungle");
+    }
+
+    #[test]
+    fn a_stale_machine_answer_is_dropped_and_never_sent() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        s.set_mt_available(true);
+        typed(&mut s, "tooi muoons ddi", now);
+        let old = s.revision();
+        s.mt_sent(old);
+        typed(&mut s, " rwngf", now);
+        assert!(!s.mt_done(old, Some(Ok("I want to go".into()))), "answer for an older sentence");
+        assert_eq!(s.status(), Status::None);
+        assert!(s.mt_request().is_some(), "the new sentence is asked");
+    }
+
+    #[test]
+    fn enter_waits_for_whichever_tier_answers_first() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        s.set_mt_available(true);
+        s.mt_sent(rev);
+        s.mt_done(rev, Some(Ok("I want to go jungle".into())));
+        assert_eq!(s.resolve_enter(now), Effect::Commit("I want to go jungle".into()));
+    }
+
+    #[test]
+    fn enter_keeps_waiting_for_the_machine_when_the_ai_fails() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        s.set_mt_available(true);
+        s.mt_sent(rev);
+        s.refine_done(rev, Some(Err("Hết lượt".into())));
+        assert_eq!(s.resolve_enter(now), Effect::None, "the machine translation may still come");
+        s.mt_done(rev, Some(Ok("I want to go jungle".into())));
+        assert_eq!(s.resolve_enter(now), Effect::Commit("I want to go jungle".into()));
+    }
+
+    #[test]
+    fn machine_only_user_waits_for_it_and_without_any_tier_enter_refuses() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        s.set_mt_available(true);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "waits for the machine translation");
+        let rev = s.revision();
+        s.mt_done(rev, None);
+        assert_eq!(s.resolve_enter(now), Effect::Render);
+        assert_eq!(s.refusal(), Some(Refusal::NoAi));
+        assert!(s.mt_request().is_none(), "no machine connection: not asked again");
+    }
+
+    #[test]
+    fn a_known_phrase_stays_local_and_is_not_sent_to_the_machine() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        s.set_mt_available(true);
+        typed(&mut s, "gom laij", now);
+        assert_eq!(s.status(), Status::Local);
+        assert!(s.mt_request().is_none());
     }
 
     #[test]

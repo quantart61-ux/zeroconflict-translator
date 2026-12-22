@@ -5,6 +5,7 @@ use super::prompt::{system_prompt, wrap_source};
 use super::{BoxFuture, TranslationError, TranslationProvider, TranslationRequest, TranslationResponse};
 use reqwest::{Client, Url};
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicBool, Ordering};
 use zeroize::Zeroizing;
 
 pub struct OpenAiCompatProvider {
@@ -12,6 +13,9 @@ pub struct OpenAiCompatProvider {
     api_key: Zeroizing<String>,
     url: Url,
     model: String,
+    /// Send the speed hint (`reasoning_effort`) until the server rejects it
+    /// once; kept in RAM for this connection (see `speed_hint_rejected`).
+    hints: AtomicBool,
 }
 
 impl OpenAiCompatProvider {
@@ -28,23 +32,53 @@ impl OpenAiCompatProvider {
         if model.is_empty() {
             return Err(TranslationError::InvalidConfig("model_missing".into()));
         }
-        Ok(Self { client, api_key, url, model: model.to_string() })
+        Ok(Self { client, api_key, url, model: model.to_string(), hints: AtomicBool::new(true) })
     }
 
     pub fn url(&self) -> &Url {
         &self.url
     }
+
+    async fn post(&self, req: &TranslationRequest, hints: bool) -> Result<Value, TranslationError> {
+        let mut post = self.client.post(self.url.clone());
+        // A gateway on this PC may run without a key.
+        if !self.api_key.is_empty() {
+            post = post.bearer_auth(self.api_key.as_str());
+        }
+        let resp = post
+            .json(&build_body(&self.model, req, hints))
+            .send()
+            .await
+            .map_err(|e| map_reqwest_error(&e))?;
+        read_json(resp).await
+    }
 }
 
-pub fn build_body(model: &str, req: &TranslationRequest) -> Value {
-    json!({
+/// `hints`: ask a reasoning model to think little (`reasoning_effort: low`).
+/// A chat line needs no long reasoning, and thinking is most of the wait on
+/// reasoning models (measured 2026-12-23: 2.8 s for a short line through a
+/// gateway). Servers that do not know the field may reject it: see
+/// `speed_hint_rejected`.
+pub fn build_body(model: &str, req: &TranslationRequest, hints: bool) -> Value {
+    let mut body = json!({
         "model": model,
         "n": 1,
         "messages": [
             { "role": "system", "content": system_prompt(req.target_lang, req.source_lang, req.game_tone, &req.game, &req.glossary) },
             { "role": "user", "content": wrap_source(&req.text) }
         ]
-    })
+    });
+    if hints {
+        body["reasoning_effort"] = json!("low");
+    }
+    body
+}
+
+/// A 400/422 answer to a request that carried a speed hint: the server may not
+/// know the field. The request is sent once more without it, and the hint is
+/// not sent again on this connection until the app restarts.
+pub fn speed_hint_rejected(e: &TranslationError) -> bool {
+    matches!(e, TranslationError::ProviderError(code) if code == "http_400" || code == "http_422")
 }
 
 /// `choices[0].message.content` as a string or an array of parts. Only `text`
@@ -82,17 +116,14 @@ impl TranslationProvider for OpenAiCompatProvider {
         req: &'a TranslationRequest,
     ) -> BoxFuture<'a, Result<TranslationResponse, TranslationError>> {
         Box::pin(async move {
-            let mut post = self.client.post(self.url.clone());
-            // A gateway on this PC may run without a key.
-            if !self.api_key.is_empty() {
-                post = post.bearer_auth(self.api_key.as_str());
-            }
-            let resp = post
-                .json(&build_body(&self.model, req))
-                .send()
-                .await
-                .map_err(|e| map_reqwest_error(&e))?;
-            let v = read_json(resp).await?;
+            let hints = self.hints.load(Ordering::Relaxed);
+            let v = match self.post(req, hints).await {
+                Err(e) if hints && speed_hint_rejected(&e) => {
+                    self.hints.store(false, Ordering::Relaxed);
+                    self.post(req, false).await?
+                }
+                other => other?,
+            };
             Ok(TranslationResponse {
                 translated_text: parse_response(&v)?,
                 detected_source: None,
@@ -120,6 +151,25 @@ mod tests {
             OpenAiCompatProvider::new(c, k(), "https://x.com/v1", " ").err(),
             Some(TranslationError::InvalidConfig("model_missing".into()))
         );
+    }
+
+    #[test]
+    fn speed_hint_is_sent_until_rejected() {
+        let req = TranslationRequest {
+            text: "di mid".into(),
+            source_lang: None,
+            target_lang: crate::core::lang::Lang::En,
+            game_tone: true,
+            game: String::new(),
+            glossary: Vec::new(),
+            timeout_ms: 5000,
+        };
+        assert_eq!(build_body("m", &req, true)["reasoning_effort"], "low");
+        assert!(build_body("m", &req, false).get("reasoning_effort").is_none());
+        assert!(speed_hint_rejected(&TranslationError::ProviderError("http_400".into())));
+        assert!(speed_hint_rejected(&TranslationError::ProviderError("http_422".into())));
+        assert!(!speed_hint_rejected(&TranslationError::ProviderError("http_500".into())));
+        assert!(!speed_hint_rejected(&TranslationError::InvalidApiKey));
     }
 
     #[test]

@@ -39,7 +39,10 @@ pub enum Badge {
     Ai,
     /// ● Verified local translation: Enter sends it (success #34D399).
     Local,
-    /// ○ Words side by side only: Enter sends nothing (warning #FBBF24).
+    /// ◆ Machine translation (DeepL / Google Cloud): Enter sends it
+    /// (primary text #F3F4F6: one accent colour only, kept for the AI).
+    Machine,
+    /// ○ Words side by side only (dimmed): Enter sends nothing (warning #FBBF24).
     None,
 }
 
@@ -49,6 +52,7 @@ impl Badge {
             Badge::Empty => "",
             Badge::Ai => "✦",
             Badge::Local => "●",
+            Badge::Machine => "◆",
             Badge::None => "○",
         }
     }
@@ -59,6 +63,7 @@ impl Badge {
             Badge::Empty => 0x0080_726B, // muted #6B7280
             Badge::Ai => 0x00F8_BD38,
             Badge::Local => 0x0099_D334,
+            Badge::Machine => 0x00F6_F4F3,
             Badge::None => 0x0024_BFFB,
         }
     }
@@ -67,7 +72,7 @@ impl Badge {
     fn text_color(self) -> u32 {
         match self {
             Badge::None | Badge::Empty => 0x00AF_A39C, // secondary #9CA3AF
-            Badge::Ai | Badge::Local => 0x00F6_F4F3,  // primary #F3F4F6
+            Badge::Ai | Badge::Local | Badge::Machine => 0x00F6_F4F3, // primary #F3F4F6
         }
     }
 }

@@ -425,9 +425,23 @@ pub fn open_key_page(window: WebviewWindow, provider: String) -> CmdResult<()> {
     }
 }
 
+/// An AI connection slower than this per short line feels slow in chat
+/// (Gemini Flash-Lite answers in 0.35-0.7 s; a reasoning model or a busy
+/// gateway takes several seconds): the test then suggests a faster model.
+pub const SLOW_CHAT_MS: u64 = 1500;
+
+/// Result of the "Test" button: the sample translation and how long it took.
+#[derive(Debug, Serialize)]
+pub struct TestResult {
+    pub text: String,
+    pub ms: u64,
+    /// An AI connection over `SLOW_CHAT_MS`: show the "pick a fast model" tip.
+    pub slow: bool,
+}
+
 /// Translate a fixed sample with one connection (its "Test" button).
 #[tauri::command]
-pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: String) -> CmdResult<String> {
+pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: String) -> CmdResult<TestResult> {
     ensure(&window, SETTINGS)?;
     let state = app.state::<AppState>();
     let s = state.settings_snapshot();
@@ -448,9 +462,12 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: St
     };
     // The explicit test ignores any cooldown, but its outcome still updates health
     // (a successful test clears a stale "key invalid" warning).
+    let started = std::time::Instant::now();
     let result = crate::translate::attempt(&app, &conn, &req).await;
+    let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     notify_settings_changed(&app);
-    result.map(|r| r.translated_text).map_err(|e| to_cmd_error(&e))
+    let llm = !conn.kind.is_machine() && conn.kind != ProviderKind::Mock;
+    result.map(|r| TestResult { text: r.translated_text, ms, slow: llm && ms > SLOW_CHAT_MS }).map_err(|e| to_cmd_error(&e))
 }
 
 /// Copy a support report (codes and settings only, see `diagnostics`) and return

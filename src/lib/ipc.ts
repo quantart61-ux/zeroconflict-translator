@@ -10,6 +10,7 @@ import type {
   Settings,
   SettingsView,
   SubmitResult,
+  TestResult,
 } from "./types";
 
 // Typed wrappers: one function per backend command. API keys are write-only.
@@ -53,7 +54,7 @@ export const ipc = {
   checkHotkey: (hotkey: string) => invoke<HotkeyCheck>("check_hotkey", { hotkey }),
   setApiKey: (connection: string, key: string) => invoke<SettingsView>("set_api_key", { connection, key }),
   clearApiKey: (connection: string) => invoke<SettingsView>("clear_api_key", { connection }),
-  testProvider: (connection: string) => invoke<string>("test_provider", { connection }),
+  testProvider: (connection: string) => invoke<TestResult>("test_provider", { connection }),
   openKeyPage: (provider: ProviderKind) => invoke<void>("open_key_page", { provider }),
   previewToast: () => invoke<void>("preview_toast"),
   acceptDisclaimer: () => invoke<SettingsView>("accept_disclaimer"),

@@ -13,7 +13,7 @@ use crate::core::pipeline::{Prepared, prepare_outbound};
 use crate::core::router::{BarMode, Direction, bar_mode, reply_lang, route_inbound, target_cycle};
 use crate::core::settings::Settings;
 use crate::platform::clipboard;
-use crate::translate::GameContext;
+use crate::translate::{GameContext, Tier};
 use crate::{toast, translate, tray};
 use serde::Serialize;
 use std::time::Instant;
@@ -78,7 +78,7 @@ async fn cached_translate(
     source: Option<Lang>,
     target: Lang,
 ) -> Result<(String, Option<Lang>), OutboundError> {
-    cached_translate_in(app, text, source, target, &GameContext::default()).await
+    cached_translate_in(app, text, source, target, &GameContext::default(), Tier::Any).await
 }
 
 /// The cache key includes the game context: the same words can be different
@@ -89,14 +89,15 @@ async fn cached_translate_in(
     source: Option<Lang>,
     target: Lang,
     ctx: &GameContext,
+    tier: Tier,
 ) -> Result<(String, Option<Lang>), OutboundError> {
     let state = app.state::<AppState>();
-    let context = cache_context(ctx);
+    let context = cache_context(ctx, tier);
     let hit = state.cache.guard().get_in(text, target, &context).map(|h| (h.translated.clone(), h.detected_source));
     if let Some((t, d)) = hit {
         return Ok((t, d.or(source)));
     }
-    let resp = translate::translate_in(app, text, source, target, ctx).await.map_err(|e| to_error(&e))?;
+    let resp = translate::translate_tier(app, text, source, target, ctx, tier).await.map_err(|e| to_error(&e))?;
     let detected = resp.detected_source.or(source);
     state.cache.guard().put_in(
         text,
@@ -120,29 +121,45 @@ pub async fn refine(app: &AppHandle, text: &str, native: Lang, target: Lang) -> 
     if !app.state::<AppState>().settings_snapshot().ai_refine {
         return Err(OutboundError::new("refine_off"));
     }
-    refine_in(app, text, native, target, &GameContext::default()).await
+    // The bar keeps the user's whole connection order (unchanged behaviour).
+    tiered_in(app, text, native, target, &GameContext::default(), Tier::Any).await
 }
 
 /// Direct typing: the AI is how whole sentences are translated (2026-12-21
 /// review), so it is always asked while direct typing is on, with the game
 /// the user types into. The user turned direct typing on themselves.
+/// Only AI connections answer here: a machine translation is the ◆ line.
 pub async fn refine_in(app: &AppHandle, text: &str, native: Lang, target: Lang, ctx: &GameContext) -> Result<String, OutboundError> {
+    tiered_in(app, text, native, target, ctx, Tier::Ai).await
+}
+
+/// Direct typing's live line (◆): the same sentence through the user's
+/// machine-translation connection (DeepL, Google Cloud), which answers in a
+/// few hundred ms. Same preparation, filters and RAM cache as the AI tier.
+pub async fn machine_in(app: &AppHandle, text: &str, native: Lang, target: Lang, ctx: &GameContext) -> Result<String, OutboundError> {
+    tiered_in(app, text, native, target, ctx, Tier::Machine).await
+}
+
+async fn tiered_in(app: &AppHandle, text: &str, native: Lang, target: Lang, ctx: &GameContext, tier: Tier) -> Result<String, OutboundError> {
     let prepared = prepare_outbound(text, native, target).map_err(|e| match e {
         SkipReason::Empty | SkipReason::TooShort => OutboundError::new("empty"),
         SkipReason::TooLong => OutboundError::new("text_too_long"),
         SkipReason::Sensitive(_) => OutboundError::new("sensitive_blocked"),
         _ => OutboundError::new("unknown"),
     })?;
-    Ok(cached_translate_in(app, &prepared.text, prepared.route.source, target, ctx).await?.0)
+    Ok(cached_translate_in(app, &prepared.text, prepared.route.source, target, ctx, tier).await?.0)
 }
 
-/// Cache key part for a game context (empty without one).
-fn cache_context(ctx: &GameContext) -> String {
-    if ctx.name.is_empty() && ctx.glossary.is_empty() {
-        return String::new();
-    }
-    let terms: Vec<String> = ctx.glossary.iter().map(|(vi, en)| format!("{vi}={en}")).collect();
-    format!("{}|{}", ctx.name, terms.join(";"))
+/// Cache key part for a game context (empty without one). A machine
+/// translation is kept apart from the AI sentence for the same text.
+fn cache_context(ctx: &GameContext, tier: Tier) -> String {
+    let base = if ctx.name.is_empty() && ctx.glossary.is_empty() {
+        String::new()
+    } else {
+        let terms: Vec<String> = ctx.glossary.iter().map(|(vi, en)| format!("{vi}={en}")).collect();
+        format!("{}|{}", ctx.name, terms.join(";"))
+    };
+    if tier == Tier::Machine { format!("~mt|{base}") } else { base }
 }
 
 /// `text` is borrowed: the caller owns (and wipes) the only copy of the raw input.

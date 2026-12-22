@@ -13,7 +13,7 @@ use crate::preview::{self, Badge, Content};
 use crate::refine::{self, WM_REFINED};
 use crate::watchdog::{self, WM_WATCHDOG};
 use ime_core::session::{Ai, ENTER_WAIT, Effect, Key, Refusal, Session, State, Status};
-use ime_core::wire::Request;
+use ime_core::wire::{Caps, Request, Tier};
 use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
 use std::cell::RefCell;
@@ -52,8 +52,14 @@ const TIMER_BEAT: usize = 6;
 /// 2026-12-21 review: long enough not to ask at every key, short enough that
 /// the answer is usually there before Enter).
 const REFINE_MS: u32 = 350;
+/// "Live AI" on: the AI is asked after a shorter pause, and at every space.
+const REFINE_LIVE_MS: u32 = 200;
 /// Enter is waiting for the AI answer (`session::ENTER_WAIT`).
 const TIMER_ENTER: usize = 7;
+/// Pause before asking the machine translation (it answers in a few hundred
+/// ms and costs characters, not calls): also asked at once at every space.
+const TIMER_MT: usize = 8;
+const MT_MS: u32 = 150;
 
 /// How the helper was started.
 #[derive(Debug, Clone, Default)]
@@ -93,11 +99,21 @@ struct App {
     refine: Option<Sender<Request>>,
     /// The app answered that AI is turned off. Tried again next session.
     ai_off: bool,
+    /// What the app can answer (warm-up reply of this session).
+    caps: Caps,
 }
+
+/// Until the app says otherwise: the AI tier as before, no machine tier.
+const DEFAULT_CAPS: Caps = Caps { ai: true, machine: false, live_ai: false };
 
 /// The AI can be asked now.
 fn ai_available(app: &App) -> bool {
-    app.refine.is_some() && refine::connected() && !app.ai_off
+    app.refine.is_some() && refine::connected() && !app.ai_off && app.caps.ai
+}
+
+/// A machine translation can be asked now.
+fn mt_available(app: &App) -> bool {
+    app.refine.is_some() && refine::connected() && app.caps.machine
 }
 
 thread_local! {
@@ -139,24 +155,31 @@ fn render(app: &App) {
     } else {
         let view = app.session.view();
         let status = app.session.status();
-        let ai = ai_available(app);
+        let ai = ai_available(app) || mt_available(app);
         // The small line is cut at the right edge: what Enter does comes first.
         let shift = "Shift+Enter: gửi tiếng Việt".to_string();
         let mut parts: Vec<String> = match (status, app.session.refusal()) {
             (Status::Ai, _) => vec!["AI".into(), "Enter: gửi".into()],
             (Status::Local, _) => vec!["Dịch sẵn".into(), "Enter: gửi".into()],
-            (Status::None, _) if app.session.waiting_enter() => vec!["Đang dịch… sẽ gửi khi có câu AI".into(), "Esc: huỷ".into()],
+            (Status::Machine, _) => vec!["Dịch máy".into(), "Enter: gửi".into()],
+            (Status::None, _) if app.session.waiting_enter() => vec!["Đang dịch… sẽ gửi khi có bản dịch".into(), "Esc: huỷ".into()],
             (Status::None, Some(Refusal::Edited)) => vec!["Câu đã đổi: Enter lại để gửi".into(), shift],
-            (Status::None, Some(Refusal::TimedOut)) => vec!["Chưa gửi: AI trả lời quá 3 giây".into(), "Enter: thử lại".into(), shift],
-            (Status::None, Some(Refusal::Failed)) => vec!["Chưa gửi: AI không dịch được".into(), shift],
-            (Status::None, Some(Refusal::NoAi)) => vec!["Chưa gửi: chưa có AI để dịch cả câu".into(), "Bật \"Hỏi AI\" trong Cài đặt".into(), shift],
-            (Status::None, None) if ai => vec!["Chờ AI dịch cả câu".into(), "Enter: gửi khi có câu AI".into()],
-            (Status::None, None) => vec!["Chưa dịch trọn vẹn".into(), shift],
+            (Status::None, Some(Refusal::TimedOut)) => vec!["Chưa gửi: quá 3 giây chưa có bản dịch".into(), "Enter: thử lại".into(), shift],
+            (Status::None, Some(Refusal::Failed)) => vec!["Chưa gửi: không dịch được".into(), shift],
+            (Status::None, Some(Refusal::NoAi)) => vec!["Chưa gửi: chưa có kết nối để dịch cả câu".into(), "Thêm kết nối trong Cài đặt".into(), shift],
+            (Status::None, None) if ai => vec!["Nghĩa từng từ: đang dịch cả câu".into(), "Enter: gửi khi có bản dịch".into()],
+            (Status::None, None) => vec!["Nghĩa từng từ, chưa phải câu dịch".into(), shift],
         };
         match app.session.ai() {
             Ai::Waiting => parts.push("đang hỏi AI…".into()),
             Ai::Failed(why) if !why.is_empty() => parts.push(format!("AI chưa trả lời: {why}")),
             _ => {}
+        }
+        if let Ai::Failed(why) = app.session.mt()
+            && !why.is_empty()
+            && status != Status::Ai
+        {
+            parts.push(format!("dịch máy lỗi: {why}"));
         }
         if !view.unknown.is_empty() && !ai {
             parts.push(format!("chưa có trong từ điển: {}", view.unknown.join(", ")));
@@ -172,23 +195,52 @@ fn render(app: &App) {
         let badge = match status {
             Status::Ai => Badge::Ai,
             Status::Local => Badge::Local,
+            Status::Machine => Badge::Machine,
             Status::None => Badge::None,
         };
         let status = parts.remove(0);
-        // Words put side by side are not a translation: until there is one,
-        // the big line shows the Vietnamese, never the word-by-word English.
-        let main = if matches!(badge, Badge::None) { view.source.clone() } else { view.text };
+        // Until there is a translation of the whole sentence, the big line
+        // shows the words side by side, dimmed and marked ○, so the player
+        // sees the meaning at once (user request 2026-12-23). Enter never
+        // sends it; the Vietnamese stays on the small line.
+        let main = view.text;
         Content { main: if main.trim().is_empty() { "…".into() } else { main }, status, sub: parts.join("   ·   "), badge }
     };
     preview::show(app.hwnd, app.target, content);
 }
 
-/// After every key: (re)start the pause timer for the AI tier.
-fn schedule_refine(app: &App) {
-    if app.refine.is_some() && app.session.state() == State::Composing {
-        unsafe {
-            SetTimer(Some(app.hwnd), TIMER_REFINE, REFINE_MS, None);
+/// After every key: (re)start the pause timers of both tiers. At a space
+/// (a word just ended) the machine translation is asked at once, and the AI
+/// too when "live AI" is on.
+fn schedule_refine(app: &mut App, key: Key) {
+    if app.refine.is_none() || app.session.state() != State::Composing {
+        return;
+    }
+    let live = app.caps.live_ai;
+    unsafe {
+        SetTimer(Some(app.hwnd), TIMER_REFINE, if live { REFINE_LIVE_MS } else { REFINE_MS }, None);
+        SetTimer(Some(app.hwnd), TIMER_MT, MT_MS, None);
+    }
+    if key == Key::Char(' ') {
+        ask_mt(app);
+        if live {
+            ask_refine(app);
         }
+    }
+}
+
+/// Ask the machine translation for the sentence as it is now.
+fn ask_mt(app: &mut App) {
+    unsafe {
+        let _ = KillTimer(Some(app.hwnd), TIMER_MT);
+    }
+    if !mt_available(app) {
+        return;
+    }
+    let (Some(tx), Some((rev, text))) = (app.refine.as_ref(), app.session.mt_request()) else { return };
+    let game = app.session.game().map(|g| g.id.clone());
+    if tx.send(Request { session: app.session.id(), rev, text, game, tier: Tier::Machine }).is_ok() {
+        app.session.mt_sent(rev);
     }
 }
 
@@ -198,34 +250,55 @@ fn ask_refine(app: &mut App) {
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
     }
-    if !refine::connected() {
+    if !ai_available(app) {
         return;
     }
     let (Some(tx), Some((rev, text))) = (app.refine.as_ref(), app.session.refine_request()) else { return };
     let game = app.session.game().map(|g| g.id.clone());
-    if tx.send(Request { session: app.session.id(), rev, text, game }).is_ok() {
+    if tx.send(Request { session: app.session.id(), rev, text, game, tier: Tier::Ai }).is_ok() {
         app.session.refine_sent(rev);
         render(app);
     }
 }
 
 fn on_refined(app: &mut App, reply: ime_core::wire::Reply) {
-    if reply.session != app.session.id() || reply.rev == ime_core::wire::WARM_UP {
+    if reply.session != app.session.id() {
+        return;
+    }
+    if reply.rev == ime_core::wire::WARM_UP {
+        if let Some(caps) = reply.caps {
+            app.caps = caps;
+            app.session.set_ai_available(ai_available(app));
+            app.session.set_mt_available(mt_available(app));
+            log(&format!("app can answer: ai={} machine={} live_ai={}", caps.ai, caps.machine, caps.live_ai));
+            if app.session.state() == State::Composing {
+                // Typed before the answer came: ask now.
+                ask_mt(app);
+                render(app);
+            }
+        }
         return;
     }
     let result = match (reply.text, reply.error) {
         (Some(text), _) => Some(Ok(text)),
         (None, Some(why)) => Some(Err(why)),
-        (None, None) => {
+        (None, None) if reply.tier == Tier::Ai => {
             // AI is turned off in the app: Enter refuses at once from now on.
             app.ai_off = true;
             app.session.set_ai_available(false);
             None
         }
+        (None, None) => {
+            app.caps.machine = false;
+            None
+        }
     };
-    let changed = app.session.refine_done(reply.rev, result);
+    let changed = match reply.tier {
+        Tier::Ai => app.session.refine_done(reply.rev, result),
+        Tier::Machine => app.session.mt_done(reply.rev, result),
+    };
     if changed {
-        log(&format!("session {} AI answer for revision {}", reply.session, reply.rev));
+        log(&format!("session {} {:?} answer for revision {}", reply.session, reply.tier, reply.rev));
     }
     if !resolve_enter(app) && changed {
         render(app);
@@ -266,6 +339,7 @@ fn end_session(app: &mut App, reason: &str) {
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
+        let _ = KillTimer(Some(app.hwnd), TIMER_MT);
         let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
     }
     app.pending = None;
@@ -312,6 +386,8 @@ fn start_session(app: &mut App) {
     }
     app.target = target;
     app.ai_off = false;
+    // Until this session's warm-up reply says what the app can answer.
+    app.caps = DEFAULT_CAPS;
     // Pick the game's word list from the window's exe name / title (names
     // only: the game's process is never opened).
     let game = window_identity::of_window(target.0 as isize).and_then(|id| ime_core::games::find(&id.exe, &id.title));
@@ -323,7 +399,7 @@ fn start_session(app: &mut App) {
     if ai_available(app)
         && let Some(tx) = app.refine.as_ref()
     {
-        let _ = tx.send(Request { session: app.session.id(), rev: ime_core::wire::WARM_UP, text: String::new(), game: None });
+        let _ = tx.send(Request { session: app.session.id(), rev: ime_core::wire::WARM_UP, text: String::new(), game: None, tier: Tier::Ai });
     }
     // Read characters with the target window's own keyboard layout.
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(target, None)) };
@@ -405,6 +481,7 @@ fn commit(app: &mut App, text: Zeroizing<String>) {
         let _ = KillTimer(Some(app.hwnd), TIMER_BEAT);
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
+        let _ = KillTimer(Some(app.hwnd), TIMER_MT);
         let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
     }
     preview::hide(app.hwnd);
@@ -447,6 +524,8 @@ fn send_failure(detail: &str) -> &'static str {
 fn on_hook_events(app: &mut App) {
     let ai = ai_available(app);
     app.session.set_ai_available(ai);
+    let mt = mt_available(app);
+    app.session.set_mt_available(mt);
     while let Some(ev) = hook::next_event() {
         match ev {
             HookEvent::Panic => return end_session(app, "panic"),
@@ -461,6 +540,7 @@ fn on_hook_events(app: &mut App) {
                     }
                     if k == Key::Enter && app.session.waiting_enter() {
                         // Ask now, not after the pause, and wait at most ENTER_WAIT.
+                        ask_mt(app);
                         ask_refine(app);
                         unsafe {
                             SetTimer(Some(app.hwnd), TIMER_ENTER, ENTER_WAIT.as_millis() as u32 + 20, None);
@@ -468,7 +548,7 @@ fn on_hook_events(app: &mut App) {
                         render(app);
                     } else {
                         render(app);
-                        schedule_refine(app);
+                        schedule_refine(app, k);
                     }
                 }
                 Effect::Cancel => return end_session(app, "escape_or_empty"),
@@ -548,6 +628,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             with_app(|app| match wparam.0 {
                 TIMER_DRAIN => send_pending(app),
                 TIMER_REFINE => ask_refine(app),
+                TIMER_MT => {
+                    ask_mt(app);
+                    render(app);
+                }
                 TIMER_ENTER => {
                     unsafe {
                         let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
@@ -680,7 +764,7 @@ pub fn run(opts: Options) -> i32 {
         if opts.vni {
             session.set_method(ime_core::telex::Method::Vni);
         }
-        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, pending_since: None, refine: None, ai_off: false })
+        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, pending_since: None, refine: None, ai_off: false, caps: DEFAULT_CAPS })
         });
         // AI tier: only when the app started us and gave a pipe name.
         if let (Some(name), Some(pid)) = (opts.pipe.clone(), opts.parent) {

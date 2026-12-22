@@ -5,6 +5,11 @@
 //! showing, the app asks the user's AI connection and answers. `session` and
 //! `rev` come back unchanged, so the helper can drop an answer that arrives
 //! after the user typed another key.
+//!
+//! Two tiers share the link (2026-12-23): the AI sentence (✦) and a machine
+//! translation (◆, DeepL / Google Cloud) for the live line. Requests flow on
+//! one pipe and answers on another, so a fast machine answer never waits
+//! behind a slow AI one.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -20,6 +25,29 @@ pub const MAX_LINE: usize = 4096;
 /// reply that the helper ignores.
 pub const WARM_UP: u64 = 0;
 
+/// Which translation a request asks for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tier {
+    /// The whole sentence from the user's AI connection, with game context.
+    #[default]
+    Ai,
+    /// A machine translation (DeepL / Google Cloud): the live line.
+    Machine,
+}
+
+/// What the app can answer, sent with the warm-up reply at every session
+/// start (settings may have changed since the last one).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Caps {
+    /// An AI connection is enabled.
+    pub ai: bool,
+    /// A machine-translation connection is enabled.
+    pub machine: bool,
+    /// "Live AI": ask the AI at every word, not only when the user pauses.
+    pub live_ai: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
     pub session: u64,
@@ -30,6 +58,8 @@ pub struct Request {
     /// app can send that game's terms to the AI. Absent from older helpers.
     #[serde(default)]
     pub game: Option<String>,
+    #[serde(default)]
+    pub tier: Tier,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +71,11 @@ pub struct Reply {
     /// Why there is none, in words for the player. `None` with no `text`
     /// means AI refining is turned off: show nothing.
     pub error: Option<String>,
+    #[serde(default)]
+    pub tier: Tier,
+    /// Only on the warm-up reply.
+    #[serde(default)]
+    pub caps: Option<Caps>,
 }
 
 /// One line, ending in `\n`. JSON escapes line breaks inside strings, so a
@@ -65,11 +100,11 @@ mod tests {
 
     #[test]
     fn round_trip_on_one_line() {
-        let req = Request { session: 3, rev: 7, text: "địch\nở \"bụi\"".into(), game: Some("lol".into()) };
+        let req = Request { session: 3, rev: 7, text: "địch\nở \"bụi\"".into(), game: Some("lol".into()), tier: Tier::Machine };
         let line = encode(&req);
         assert_eq!(line.matches('\n').count(), 1, "exactly one line");
         assert_eq!(decode::<Request>(&line), Some(req));
-        let reply = Reply { session: 3, rev: 7, text: Some("enemy in bush".into()), error: None };
+        let reply = Reply { session: 3, rev: 7, text: Some("enemy in bush".into()), error: None, tier: Tier::Machine, caps: Some(Caps { ai: true, machine: true, live_ai: false }) };
         assert_eq!(decode::<Reply>(&encode(&reply)), Some(reply));
     }
 
@@ -77,13 +112,14 @@ mod tests {
     fn a_request_without_game_from_an_older_helper_still_reads() {
         let r: Request = decode("{\"session\":1,\"rev\":2,\"text\":\"x\"}").unwrap();
         assert_eq!(r.game, None);
+        assert_eq!(r.tier, Tier::Ai);
     }
 
     #[test]
     fn rejects_garbage_and_oversized_lines() {
         assert_eq!(decode::<Request>("not json"), None);
         assert_eq!(decode::<Request>("{\"session\":1}"), None);
-        let huge = encode(&Request { session: 1, rev: 1, text: "a".repeat(MAX_LINE), game: None });
+        let huge = encode(&Request { session: 1, rev: 1, text: "a".repeat(MAX_LINE), game: None, tier: Tier::Ai });
         assert_eq!(decode::<Request>(&huge), None);
     }
 }

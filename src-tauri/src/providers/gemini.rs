@@ -7,6 +7,7 @@ use super::{BoxFuture, TranslationError, TranslationProvider, TranslationRequest
 use crate::core::settings::clean_url_model_name;
 use reqwest::Client;
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicBool, Ordering};
 use zeroize::Zeroizing;
 
 const BASE: &str = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -15,6 +16,8 @@ pub struct GeminiProvider {
     client: Client,
     api_key: Zeroizing<String>,
     model: String,
+    /// Send the speed hint until the API rejects it once (RAM only).
+    hints: AtomicBool,
 }
 
 impl GeminiProvider {
@@ -23,7 +26,7 @@ impl GeminiProvider {
         if model.is_empty() {
             return Err(TranslationError::InvalidConfig("model_missing".into()));
         }
-        Ok(Self { client, api_key, model })
+        Ok(Self { client, api_key, model, hints: AtomicBool::new(true) })
     }
 }
 
@@ -38,10 +41,19 @@ fn supports_thinking_level(model: &str) -> bool {
 /// Thinking tokens count toward `maxOutputTokens` on current Gemini models and the
 /// default thinking level is "medium". A chat line needs little reasoning: ask for
 /// "low" (fits the 5 s timeout) and leave headroom so the answer is never cut off.
-pub fn build_body(model: &str, req: &TranslationRequest) -> Value {
+///
+/// `hints` (speed): Gemini 3 Flash models think at "minimal", and Gemini 2.5
+/// Flash models (not Pro, which cannot turn thinking off) get a thinking
+/// budget of 0. If the API rejects that once, the request goes again without
+/// the hint (`openai_compat::speed_hint_rejected`).
+pub fn build_body(model: &str, req: &TranslationRequest, hints: bool) -> Value {
     let mut generation = json!({ "temperature": 0.2, "candidateCount": 1, "maxOutputTokens": 4096 });
+    let m = model.to_ascii_lowercase();
     if supports_thinking_level(model) {
-        generation["thinkingConfig"] = json!({ "thinkingLevel": "low" });
+        let level = if hints && m.contains("flash") { "minimal" } else { "low" };
+        generation["thinkingConfig"] = json!({ "thinkingLevel": level });
+    } else if hints && m.starts_with("gemini-2.5-flash") {
+        generation["thinkingConfig"] = json!({ "thinkingBudget": 0 });
     }
     json!({
         "systemInstruction": { "parts": [{ "text": system_prompt(req.target_lang, req.source_lang, req.game_tone, &req.game, &req.glossary) }] },
@@ -72,6 +84,21 @@ pub fn parse_response(v: &Value) -> Result<String, TranslationError> {
     Ok(text)
 }
 
+impl GeminiProvider {
+    async fn post(&self, req: &TranslationRequest, hints: bool) -> Result<Value, TranslationError> {
+        let url = format!("{BASE}/{}:generateContent", self.model);
+        let resp = self
+            .client
+            .post(url)
+            .header("x-goog-api-key", self.api_key.as_str())
+            .json(&build_body(&self.model, req, hints))
+            .send()
+            .await
+            .map_err(|e| map_reqwest_error(&e))?;
+        read_json(resp).await
+    }
+}
+
 impl TranslationProvider for GeminiProvider {
     fn id(&self) -> &'static str {
         "gemini"
@@ -86,16 +113,14 @@ impl TranslationProvider for GeminiProvider {
         req: &'a TranslationRequest,
     ) -> BoxFuture<'a, Result<TranslationResponse, TranslationError>> {
         Box::pin(async move {
-            let url = format!("{BASE}/{}:generateContent", self.model);
-            let resp = self
-                .client
-                .post(url)
-                .header("x-goog-api-key", self.api_key.as_str())
-                .json(&build_body(&self.model, req))
-                .send()
-                .await
-                .map_err(|e| map_reqwest_error(&e))?;
-            let v = read_json(resp).await?;
+            let hints = self.hints.load(Ordering::Relaxed);
+            let v = match self.post(req, hints).await {
+                Err(e) if hints && super::openai_compat::speed_hint_rejected(&e) => {
+                    self.hints.store(false, Ordering::Relaxed);
+                    self.post(req, false).await?
+                }
+                other => other?,
+            };
             Ok(TranslationResponse {
                 translated_text: parse_response(&v)?,
                 detected_source: None,
@@ -121,18 +146,27 @@ mod tests {
             glossary: Vec::new(),
             timeout_ms: 5000,
         };
-        let b = build_body("gemini-flash-latest", &req);
+        let b = build_body("gemini-flash-latest", &req, false);
         let user = b.pointer("/contents/0/parts/0/text").unwrap().as_str().unwrap();
         assert_eq!(user.matches("</source_text>").count(), 1);
         assert!(b.pointer("/systemInstruction/parts/0/text").unwrap().as_str().unwrap().contains("Vietnamese"));
         assert_eq!(b.pointer("/generationConfig/thinkingConfig/thinkingLevel").unwrap(), "low");
         // Older / non-Gemini models never get the unsupported field.
         for m in ["gemini-2.5-flash", "gemini-1.5-pro", "gemma-3-27b-it", "learnlm-2.0-flash"] {
-            assert!(build_body(m, &req).pointer("/generationConfig/thinkingConfig").is_none(), "{m}");
+            assert!(build_body(m, &req, false).pointer("/generationConfig/thinkingConfig").is_none(), "{m}");
         }
         for m in ["gemini-flash-latest", "gemini-3-flash", "gemini-4-pro"] {
-            assert!(build_body(m, &req).pointer("/generationConfig/thinkingConfig").is_some(), "{m}");
+            assert!(build_body(m, &req, false).pointer("/generationConfig/thinkingConfig").is_some(), "{m}");
         }
+        // Speed hint: flash models think as little as they can; Pro and
+        // non-Gemini models are left alone.
+        let level = |m: &str| build_body(m, &req, true).pointer("/generationConfig/thinkingConfig/thinkingLevel").cloned();
+        assert_eq!(level("gemini-flash-lite-latest"), Some(json!("minimal")));
+        assert_eq!(level("gemini-3-pro"), Some(json!("low")));
+        let budget = |m: &str| build_body(m, &req, true).pointer("/generationConfig/thinkingConfig/thinkingBudget").cloned();
+        assert_eq!(budget("gemini-2.5-flash-lite"), Some(json!(0)));
+        assert_eq!(budget("gemini-2.5-pro"), None);
+        assert!(build_body("gemma-3-27b-it", &req, true).pointer("/generationConfig/thinkingConfig").is_none());
     }
 
     #[test]
