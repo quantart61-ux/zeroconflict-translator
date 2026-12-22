@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, Globe, KeyRound, Lightbulb, MessageCircleReply, MessageSquareText, Repeat, Keyboard } from "lucide-react";
+import { ArrowRight, ExternalLink, Globe, KeyRound, Lightbulb, MessageCircleReply, MessageSquareText, Repeat, Keyboard, ScanText } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/Button";
 import { Banner, Card, Field } from "../../../components/Card";
@@ -41,6 +41,11 @@ export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: Pag
     paused: t("common.paused"),
     trayPause: t("tray.pause"),
     trayQuit: t("tray.quit"),
+    pin: s.hotkey_pin_toast || "—",
+    region: s.hotkey_region || "—",
+    regionPick: s.hotkey_region_pick || "—",
+    overlay: t("settings.nav.overlay"),
+    regionSection: t("settings.region.section"),
   };
   const vietnamese = directTypingSupported(s.native_lang);
   const langOpts = ALL_LANGS.map((l) => ({ value: l, label: `${t(`langs.${l}`)} · ${LANG_BADGE[l]}` }));
@@ -76,7 +81,14 @@ export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: Pag
         <Steps items={range("readA", 2)} />
         <p className="guide-sub">{g("readWay2")}</p>
         <Steps items={range("readB", 3)} />
+        <p className="guide-sub">{g("popupTitle")}</p>
+        <p>{g("popup1")}</p>
         <p className="guide-note">{g("readNote")}</p>
+      </Section>
+
+      <Section icon={<ScanText size={18} strokeWidth={1.5} aria-hidden />} title={g("regionTitle")}>
+        <Steps items={range("region", 3)} />
+        <p className="guide-note">{g("regionNote")}</p>
       </Section>
 
       <Section icon={<MessageCircleReply size={18} strokeWidth={1.5} aria-hidden />} title={g("sendTitle")}>
@@ -89,7 +101,12 @@ export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: Pag
           method: shown only to people whose language it can read. */}
       <Section icon={<Keyboard size={18} strokeWidth={1.5} aria-hidden />} title={g("directTitle")}>
         {vietnamese
-          ? <><Steps items={range("direct", 3)} /><p className="guide-note">{g("directNote")}</p></>
+          ? <>
+              <Steps items={range("direct", 3)} />
+              {/* Each line starts with its own mark (✦ ● ○), so no list bullets. */}
+              {["markAi", "markReady", "markWait"].map((k) => <p key={k}>{g(k)}</p>)}
+              <p className="guide-note">{g("directNote")}</p>
+            </>
           : <p>{t("settings.lang.directOnlyVi", { hotkey: s.hotkey_quick_input })}</p>}
       </Section>
 
