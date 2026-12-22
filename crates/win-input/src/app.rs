@@ -5,17 +5,20 @@
 //! `--direct-typing` when the user turns direct typing on. If this process
 //! dies, Windows removes the hook, so the keyboard is never left captured.
 //! Nothing is written to disk; the log never contains typed or sent text.
+use crate::elevation;
 use crate::hook::{self, WM_HOOK_DRAINED, WM_HOOK_EVENT};
 use crate::keylogic::HookEvent;
 use crate::output::{self, Mode};
-use crate::preview::{self, Content};
+use crate::preview::{self, Badge, Content};
 use crate::refine::{self, WM_REFINED};
-use ime_core::session::{Ai, Effect, Session, State};
+use crate::watchdog::{self, WM_WATCHDOG};
+use ime_core::session::{Ai, ENTER_WAIT, Effect, Key, Refusal, Session, State, Status};
 use ime_core::wire::Request;
 use std::sync::mpsc::Sender;
 use crate::foreground::{self, WM_FOREGROUND};
 use std::cell::RefCell;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+use zeroize::Zeroizing;
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -39,10 +42,18 @@ const TIMER_HIDE: usize = 2;
 const TIMER_DRAIN: usize = 3;
 /// Longest wait for the Enter key to be released before sending anyway.
 const DRAIN_MS: u32 = 300;
+/// Longest wait for Shift to be released after Shift+Enter.
+const SHIFT_WAIT: Duration = Duration::from_secs(2);
 const TIMER_PARENT: usize = 4;
 const TIMER_REFINE: usize = 5;
-/// Pause after the last key before asking the AI (design D4).
-const REFINE_MS: u32 = 400;
+/// Keeps the loop beating for the watchdog while the hook is installed.
+const TIMER_BEAT: usize = 6;
+/// Pause after the last key before asking the AI (design D4; 350 ms after the
+/// 2026-12-21 review: long enough not to ask at every key, short enough that
+/// the answer is usually there before Enter).
+const REFINE_MS: u32 = 350;
+/// Enter is waiting for the AI answer (`session::ENTER_WAIT`).
+const TIMER_ENTER: usize = 7;
 
 /// How the helper was started.
 #[derive(Debug, Clone, Default)]
@@ -64,6 +75,9 @@ pub mod exit {
     pub const INIT_FAILED: i32 = 3;
     /// Ctrl+Shift+G is registered by another program.
     pub const HOTKEY_TAKEN: i32 = 4;
+    /// The message loop stopped responding while the hook was installed;
+    /// the watchdog ended the process so Windows gave the keyboard back.
+    pub const WATCHDOG: i32 = 5;
 }
 
 struct App {
@@ -72,9 +86,18 @@ struct App {
     target: HWND,
     hwnd: HWND,
     /// Frozen sentence waiting for the Enter release.
-    pending: Option<String>,
+    pending: Option<Zeroizing<String>>,
+    /// When the pending text was frozen (to bound the wait for Shift).
+    pending_since: Option<Instant>,
     /// Link to the app for the AI tier; `None` when run alone (PoC).
     refine: Option<Sender<Request>>,
+    /// The app answered that AI is turned off. Tried again next session.
+    ai_off: bool,
+}
+
+/// The AI can be asked now.
+fn ai_available(app: &App) -> bool {
+    app.refine.is_some() && refine::connected() && !app.ai_off
 }
 
 thread_local! {
@@ -98,10 +121,13 @@ fn log(line: &str) {
 }
 
 fn hint(mode: Mode) -> String {
-    format!("Enter: gửi  ·  Esc: huỷ  ·  Pause: thoát khẩn  ·  {}", mode.label())
+    format!("Enter: gửi  ·  Shift+Enter: gửi tiếng Việt  ·  Esc: huỷ  ·  Pause: thoát khẩn  ·  {}", mode.label())
 }
 
 fn render(app: &App) {
+    // Let the hook know whether Enter will send, so it stops holding keys
+    // back at that Enter (keylogic invariant 4).
+    hook::set_enter_sends(!app.session.source().is_empty() && app.session.status() != Status::None);
     // The game profile in use, so the player knows which word list applies.
     let game = app.session.game().map(|g| format!("{}  ·  ", g.name)).unwrap_or_default();
     let content = if app.session.source().is_empty() {
@@ -109,28 +135,50 @@ fn render(app: &App) {
             ime_core::telex::Method::Vni => "Gõ VNI… (vd: d9i ru7ng2 → go jungle)",
             ime_core::telex::Method::Telex => "Gõ Telex hoặc không dấu… (vd: ddi rwngf → go jungle)",
         };
-        Content { main: example.into(), sub: format!("{game}{}", hint(app.mode)), phrase: false }
+        Content { main: example.into(), status: String::new(), sub: format!("{game}{}", hint(app.mode)), badge: Badge::Empty }
     } else {
         let view = app.session.view();
-        let mut sub = format!("{game}VI: {}", view.source);
+        let status = app.session.status();
+        let ai = ai_available(app);
+        // The small line is cut at the right edge: what Enter does comes first.
+        let shift = "Shift+Enter: gửi tiếng Việt".to_string();
+        let mut parts: Vec<String> = match (status, app.session.refusal()) {
+            (Status::Ai, _) => vec!["AI".into(), "Enter: gửi".into()],
+            (Status::Local, _) => vec!["Dịch sẵn".into(), "Enter: gửi".into()],
+            (Status::None, _) if app.session.waiting_enter() => vec!["Đang dịch… sẽ gửi khi có câu AI".into(), "Esc: huỷ".into()],
+            (Status::None, Some(Refusal::Edited)) => vec!["Câu đã đổi: Enter lại để gửi".into(), shift],
+            (Status::None, Some(Refusal::TimedOut)) => vec!["Chưa gửi: AI trả lời quá 3 giây".into(), "Enter: thử lại".into(), shift],
+            (Status::None, Some(Refusal::Failed)) => vec!["Chưa gửi: AI không dịch được".into(), shift],
+            (Status::None, Some(Refusal::NoAi)) => vec!["Chưa gửi: chưa có AI để dịch cả câu".into(), "Bật \"Hỏi AI\" trong Cài đặt".into(), shift],
+            (Status::None, None) if ai => vec!["Chờ AI dịch cả câu".into(), "Enter: gửi khi có câu AI".into()],
+            (Status::None, None) => vec!["Chưa dịch trọn vẹn".into(), shift],
+        };
         match app.session.ai() {
-            Ai::Ready => sub.push_str("   ·   AI"),
-            Ai::Waiting => sub.push_str("   ·   đang hỏi AI…"),
-            Ai::Failed(why) if !why.is_empty() => sub.push_str(&format!("   ·   AI chưa trả lời: {why}")),
+            Ai::Waiting => parts.push("đang hỏi AI…".into()),
+            Ai::Failed(why) if !why.is_empty() => parts.push(format!("AI chưa trả lời: {why}")),
             _ => {}
         }
-        if !view.unknown.is_empty() {
-            sub.push_str(&format!("   ·   chưa có trong từ điển: {}", view.unknown.join(", ")));
+        if !view.unknown.is_empty() && !ai {
+            parts.push(format!("chưa có trong từ điển: {}", view.unknown.join(", ")));
         }
         if app.session.notice() {
-            sub.push_str("   ·   phím này không dùng khi đang gõ");
+            parts.push("phím này không dùng khi đang gõ".into());
         }
-        sub.push_str(&format!("   ·   {}", hint(app.mode)));
-        Content {
-            phrase: view.unknown.is_empty() && !view.text.is_empty(),
-            main: if view.text.is_empty() { "…".into() } else { view.text },
-            sub,
+        parts.push(format!("VI: {}", view.source));
+        if let Some(g) = app.session.game() {
+            parts.push(g.name.clone());
         }
+        parts.push(format!("Esc: huỷ  ·  {}", app.mode.label()));
+        let badge = match status {
+            Status::Ai => Badge::Ai,
+            Status::Local => Badge::Local,
+            Status::None => Badge::None,
+        };
+        let status = parts.remove(0);
+        // Words put side by side are not a translation: until there is one,
+        // the big line shows the Vietnamese, never the word-by-word English.
+        let main = if matches!(badge, Badge::None) { view.source.clone() } else { view.text };
+        Content { main: if main.trim().is_empty() { "…".into() } else { main }, status, sub: parts.join("   ·   "), badge }
     };
     preview::show(app.hwnd, app.target, content);
 }
@@ -144,8 +192,8 @@ fn schedule_refine(app: &App) {
     }
 }
 
-/// The player paused: ask the app's AI about the sentence, if the word list
-/// misses a word. Enter never waits for this.
+/// The player paused (or pressed Enter): ask the app's AI for the whole
+/// sentence, unless it is one known phrase.
 fn ask_refine(app: &mut App) {
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
@@ -154,24 +202,57 @@ fn ask_refine(app: &mut App) {
         return;
     }
     let (Some(tx), Some((rev, text))) = (app.refine.as_ref(), app.session.refine_request()) else { return };
-    if tx.send(Request { session: app.session.id(), rev, text }).is_ok() {
+    let game = app.session.game().map(|g| g.id.clone());
+    if tx.send(Request { session: app.session.id(), rev, text, game }).is_ok() {
         app.session.refine_sent(rev);
         render(app);
     }
 }
 
 fn on_refined(app: &mut App, reply: ime_core::wire::Reply) {
-    if reply.session != app.session.id() {
+    if reply.session != app.session.id() || reply.rev == ime_core::wire::WARM_UP {
         return;
     }
     let result = match (reply.text, reply.error) {
         (Some(text), _) => Some(Ok(text)),
         (None, Some(why)) => Some(Err(why)),
-        (None, None) => None,
+        (None, None) => {
+            // AI is turned off in the app: Enter refuses at once from now on.
+            app.ai_off = true;
+            app.session.set_ai_available(false);
+            None
+        }
     };
-    if app.session.refine_done(reply.rev, result) {
+    let changed = app.session.refine_done(reply.rev, result);
+    if changed {
         log(&format!("session {} AI answer for revision {}", reply.session, reply.rev));
+    }
+    if !resolve_enter(app) && changed {
         render(app);
+    }
+}
+
+/// A pending Enter got its answer, an error or its deadline: send or say
+/// why not. Returns true when it handled the preview.
+fn resolve_enter(app: &mut App) -> bool {
+    match app.session.resolve_enter(Instant::now()) {
+        Effect::Commit(text) => {
+            unsafe {
+                let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
+            }
+            log(&format!("session {} sending the AI sentence after Enter", app.session.id()));
+            begin_commit(app, text);
+            true
+        }
+        Effect::Render => {
+            unsafe {
+                let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
+            }
+            log(&format!("session {} Enter not sent: {:?}", app.session.id(), app.session.refusal()));
+            render(app);
+            true
+        }
+        _ => false,
     }
 }
 
@@ -181,9 +262,11 @@ fn end_session(app: &mut App, reason: &str) {
     hook::uninstall();
     foreground::uninstall();
     unsafe {
+        let _ = KillTimer(Some(app.hwnd), TIMER_BEAT);
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
+        let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
     }
     app.pending = None;
     let was_active = app.session.cancel();
@@ -208,7 +291,27 @@ fn start_session(app: &mut App) {
         }
         return;
     }
+    if elevation::input_blocked(target) {
+        // Windows would drop every key we send to this window, and hold
+        // nothing back: say so instead of letting the player type blind.
+        log("not starting: the window runs as administrator (Windows drops our keys)");
+        preview::show(
+            app.hwnd,
+            target,
+            Content {
+                main: "Cửa sổ này chạy quyền quản trị (admin)".into(),
+                status: "Gõ thẳng không gõ vào được".into(),
+                sub: "Không giữ phím nào  ·  Chạy game không cần admin, hoặc dịch bằng thanh nhập nhanh rồi tự dán (Ctrl+V)".into(),
+                badge: Badge::None,
+            },
+        );
+        unsafe {
+            SetTimer(Some(app.hwnd), TIMER_HIDE, 5000, None);
+        }
+        return;
+    }
     app.target = target;
+    app.ai_off = false;
     // Pick the game's word list from the window's exe name / title (names
     // only: the game's process is never opened).
     let game = window_identity::of_window(target.0 as isize).and_then(|id| ime_core::games::find(&id.exe, &id.title));
@@ -216,8 +319,18 @@ fn start_session(app: &mut App) {
         return;
     }
     log(&format!("game profile: {}", game.map_or("none", |g| g.id.as_str())));
+    // Let the app open its connection to the AI now, not at the first sentence.
+    if ai_available(app)
+        && let Some(tx) = app.refine.as_ref()
+    {
+        let _ = tx.send(Request { session: app.session.id(), rev: ime_core::wire::WARM_UP, text: String::new(), game: None });
+    }
     // Read characters with the target window's own keyboard layout.
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(target, None)) };
+    watchdog::beat();
+    unsafe {
+        SetTimer(Some(app.hwnd), TIMER_BEAT, watchdog::BEAT_MS, None);
+    }
     if !hook::install(app.hwnd, layout) {
         log("keyboard hook could not be installed");
         app.session.cancel();
@@ -235,12 +348,14 @@ fn start_session(app: &mut App) {
     render(app);
 }
 
-/// Enter froze `text`. The hook no longer captures anything new, but the
-/// Enter release is still on its way: wait for it (at most DRAIN_MS) so the
-/// game never gets a release without a press, then send.
+/// Enter froze `text`. From here the hook captures nothing new, but the
+/// Enter release may still be on its way: wait for it (at most DRAIN_MS) so
+/// the game never gets a release without a press, then send.
 fn begin_commit(app: &mut App, text: String) {
+    hook::stop_capturing();
     preview::hide(app.hwnd);
-    app.pending = Some(text);
+    app.pending = Some(Zeroizing::new(text));
+    app.pending_since = Some(Instant::now());
     if hook::pending_keyups() {
         unsafe {
             SetTimer(Some(app.hwnd), TIMER_DRAIN, DRAIN_MS, None);
@@ -254,18 +369,43 @@ fn send_pending(app: &mut App) {
     unsafe {
         let _ = KillTimer(Some(app.hwnd), TIMER_DRAIN);
     }
+    // Shift+Enter: Shift may still be down. Sent now, our Enter would reach
+    // the game as Shift+Enter (a new line in many chats, not "send"). Wait
+    // for the release; if it never comes, send nothing rather than the wrong key.
+    if app.pending.is_some() && hook::shift_down() {
+        let waited = app.pending_since.map_or(Duration::ZERO, |t| t.elapsed());
+        if waited < SHIFT_WAIT {
+            unsafe {
+                SetTimer(Some(app.hwnd), TIMER_DRAIN, 30, None);
+            }
+        } else {
+            // Send nothing rather than the wrong key, and say so.
+            end_session(app, "not sent: shift_held");
+            preview::show(
+                app.hwnd,
+                app.target,
+                Content { main: "Chưa gửi".into(), status: "Shift vẫn đang giữ sau Shift+Enter".into(), sub: "Thả Shift rồi gõ lại câu".into(), badge: Badge::None },
+            );
+            unsafe {
+                SetTimer(Some(app.hwnd), TIMER_HIDE, 4000, None);
+            }
+        }
+        return;
+    }
     if let Some(text) = app.pending.take() {
         commit(app, text);
     }
 }
 
-fn commit(app: &mut App, text: String) {
+fn commit(app: &mut App, text: Zeroizing<String>) {
     // Give the keyboard back first: nothing of ours sees the output.
     hook::uninstall();
     foreground::uninstall();
     unsafe {
+        let _ = KillTimer(Some(app.hwnd), TIMER_BEAT);
         let _ = KillTimer(Some(app.hwnd), TIMER_IDLE);
         let _ = KillTimer(Some(app.hwnd), TIMER_REFINE);
+        let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
     }
     preview::hide(app.hwnd);
     let id = app.session.id();
@@ -275,15 +415,38 @@ fn commit(app: &mut App, text: String) {
         log(&format!("session {id} not sent: focus_changed"));
         return;
     }
-    let outcome = output::send(app.mode, &text, app.target);
+    let outcome = output::send(app.mode, text.as_str(), app.target);
     app.session.finish_commit();
     log(&format!(
         "session {id} commit mode={:?} units={} ok={} detail={}",
         app.mode, outcome.units, outcome.ok, outcome.detail
     ));
+    if !outcome.ok {
+        // Say why, so the player checks the chat box instead of guessing.
+        preview::show(
+            app.hwnd,
+            app.target,
+            Content { main: "Chưa gửi xong".into(), status: send_failure(outcome.detail).into(), sub: "Kiểm tra ô chat trước khi tự gửi".into(), badge: Badge::None },
+        );
+        unsafe {
+            SetTimer(Some(app.hwnd), TIMER_HIDE, 4000, None);
+        }
+    }
+}
+
+/// What a failed send means for the player (detail codes from `output`).
+fn send_failure(detail: &str) -> &'static str {
+    match detail {
+        "clipboard_changed_before_enter" => "Clipboard vừa bị chương trình khác ghi nên không nhấn Enter",
+        "clipboard_holds_non_text" => "Clipboard đang chứa ảnh hoặc tệp: đổi cách xuất (Ctrl+Shift+1)",
+        "clipboard_busy" => "Clipboard đang bị chương trình khác giữ",
+        _ => "Windows không nhận phím gửi tới cửa sổ này",
+    }
 }
 
 fn on_hook_events(app: &mut App) {
+    let ai = ai_available(app);
+    app.session.set_ai_available(ai);
     while let Some(ev) = hook::next_event() {
         match ev {
             HookEvent::Panic => return end_session(app, "panic"),
@@ -291,8 +454,22 @@ fn on_hook_events(app: &mut App) {
             HookEvent::Key(k) => match app.session.on_key(k, Instant::now()) {
                 Effect::None => {}
                 Effect::Render => {
-                    render(app);
-                    schedule_refine(app);
+                    if matches!(k, Key::Enter | Key::EnterOriginal) {
+                        // Refused: the hook may have stopped at this Enter
+                        // on a stale view. Hold keys back again.
+                        hook::resume_capturing();
+                    }
+                    if k == Key::Enter && app.session.waiting_enter() {
+                        // Ask now, not after the pause, and wait at most ENTER_WAIT.
+                        ask_refine(app);
+                        unsafe {
+                            SetTimer(Some(app.hwnd), TIMER_ENTER, ENTER_WAIT.as_millis() as u32 + 20, None);
+                        }
+                        render(app);
+                    } else {
+                        render(app);
+                        schedule_refine(app);
+                    }
                 }
                 Effect::Cancel => return end_session(app, "escape_or_empty"),
                 Effect::Commit(text) => return begin_commit(app, text),
@@ -309,7 +486,7 @@ fn set_mode(app: &mut App, mode: Mode) {
         preview::show(
             app.hwnd,
             anchor,
-            Content { main: format!("Cách xuất: {}", mode.label()), sub: "Ctrl+Shift+G để bắt đầu gõ".into(), phrase: false },
+            Content { main: format!("Cách xuất: {}", mode.label()), status: String::new(), sub: "Ctrl+Shift+G để bắt đầu gõ".into(), badge: Badge::Empty },
         );
         unsafe {
             SetTimer(Some(app.hwnd), TIMER_HIDE, 1500, None);
@@ -326,7 +503,18 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             LRESULT(0)
         }
         WM_HOOK_EVENT => {
-            with_app(on_hook_events);
+            with_app(|app| {
+                if hook::take_overflow() {
+                    end_session(app, "queue_full");
+                } else {
+                    on_hook_events(app);
+                }
+            });
+            LRESULT(0)
+        }
+        WM_WATCHDOG => {
+            with_app(|app| end_session(app, "watchdog_stall"));
+            watchdog::stall_handled();
             LRESULT(0)
         }
         WM_HOOK_DRAINED => {
@@ -360,6 +548,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             with_app(|app| match wparam.0 {
                 TIMER_DRAIN => send_pending(app),
                 TIMER_REFINE => ask_refine(app),
+                TIMER_ENTER => {
+                    unsafe {
+                        let _ = KillTimer(Some(app.hwnd), TIMER_ENTER);
+                    }
+                    resolve_enter(app);
+                }
                 TIMER_IDLE if app.session.idle_expired(Instant::now()) => end_session(app, "idle"),
                 TIMER_IDLE if !hook::is_installed() && app.session.state() == State::Composing => {
                     end_session(app, "hook_lost")
@@ -478,6 +672,7 @@ pub fn run(opts: Options) -> i32 {
             return exit::INIT_FAILED;
         };
         preview::init(hwnd);
+        watchdog::start(hwnd, hook::is_installed, hook::force_unhook, exit::WATCHDOG);
         ime_core::lexicon::warm();
         ime_core::games::warm();
         APP.with(|a| {
@@ -485,7 +680,7 @@ pub fn run(opts: Options) -> i32 {
         if opts.vni {
             session.set_method(ime_core::telex::Method::Vni);
         }
-        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, refine: None })
+        *a.borrow_mut() = Some(App { session, mode: Mode::Unicode, target: HWND::default(), hwnd, pending: None, pending_since: None, refine: None, ai_off: false })
         });
         // AI tier: only when the app started us and gave a pipe name.
         if let (Some(name), Some(pid)) = (opts.pipe.clone(), opts.parent) {
@@ -522,6 +717,7 @@ pub fn run(opts: Options) -> i32 {
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            watchdog::beat();
         }
         hook::uninstall();
         foreground::uninstall();

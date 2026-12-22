@@ -21,6 +21,7 @@ export default defineConfig({
         settings: resolve(import.meta.dirname, "settings.html"),
         toast: resolve(import.meta.dirname, "toast.html"),
         quickInput: resolve(import.meta.dirname, "quick-input.html"),
+        region: resolve(import.meta.dirname, "region.html"),
       },
     },
   },

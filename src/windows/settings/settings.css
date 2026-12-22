@@ -523,3 +523,9 @@
     transform: scale(1);
   }
 }
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

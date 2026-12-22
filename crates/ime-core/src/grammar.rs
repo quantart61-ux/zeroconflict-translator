@@ -43,14 +43,20 @@ impl Unit {
     }
 }
 
-/// Apply every rule, clause by clause.
-pub fn apply(units: &mut [Unit]) {
+/// Apply every rule, clause by clause. Returns, for each unit, whether a rule
+/// accounted for it: the rule matched it as part of a complete pattern (verb +
+/// object, không + verb, thing + attribute...). `translate` uses this to tell
+/// a verified sentence from words that were only put side by side.
+pub fn apply(units: &mut [Unit]) -> Vec<bool> {
+    let mut covered = vec![false; units.len()];
     for range in clauses(units) {
-        clause(units, range);
+        clause(units, range, &mut covered);
     }
+    covered
 }
 
-fn clauses(units: &[Unit]) -> Vec<Range<usize>> {
+/// Clauses of the sentence: punctuation ends a clause.
+pub fn clauses(units: &[Unit]) -> Vec<Range<usize>> {
     let mut out = Vec::new();
     let mut start = 0;
     for i in 0..units.len() {
@@ -63,7 +69,7 @@ fn clauses(units: &[Unit]) -> Vec<Range<usize>> {
     out
 }
 
-fn clause(u: &mut [Unit], range: Range<usize>) {
+fn clause(u: &mut [Unit], range: Range<usize>, covered: &mut [bool]) {
     let idx: Vec<usize> = range.clone().filter(|&i| u[i].counts()).collect();
     let n = idx.len();
     if n == 0 {
@@ -73,6 +79,17 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
     let tag = |t: &[Option<Tag>], k: usize| t.get(k).copied().flatten();
     let is = |t: &[Option<Tag>], k: usize, want: &[Tag]| tag(t, k).is_some_and(|x| want.contains(&x));
     let mut question = false;
+    // Positions (in `idx`) a rule accounted for, and the rule heads that may
+    // take a subject in front of them ("tôi không đi", "nó đang đến").
+    let mut cov = vec![false; n];
+    let mut takes_subject = vec![false; n];
+    let mark = |cov: &mut Vec<bool>, ks: &[usize]| {
+        for &k in ks {
+            if k < n {
+                cov[k] = true;
+            }
+        }
+    };
 
     // 1. Thing + attribute -> attribute + thing ("máu thấp" -> "low HP"),
     //    unless another thing follows ("máu thấp" is a phrase, "lính nhiều
@@ -83,6 +100,7 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
             let first = std::mem::take(&mut u[a].en);
             u[a].en = std::mem::replace(&mut u[b].en, first);
             t.swap(k, k + 1);
+            mark(&mut cov, &[k, k + 1]);
         }
     }
 
@@ -106,6 +124,7 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
                 u[idx[j]].en.clear();
                 t[j] = None;
             }
+            mark(&mut cov, &(k..=o).collect::<Vec<_>>());
         }
     }
 
@@ -113,6 +132,11 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
     for k in 1..n {
         if is(&t, k, &[Tag::Pro]) && is(&t, k - 1, &[Tag::V, Tag::Prep]) {
             u[idx[k]].en = object(&u[idx[k]].en).to_string();
+            mark(&mut cov, &[k - 1, k]);
+            // "đi với tôi": the verb before với / cho belongs to the pattern.
+            if k >= 2 && is(&t, k - 1, &[Tag::Prep]) && is(&t, k - 2, &[Tag::V]) {
+                mark(&mut cov, &[k - 2]);
+            }
         }
     }
 
@@ -124,9 +148,12 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
         u[idx[k]].en.clear();
         if is(&t, k + 1, &[Tag::V]) {
             u[idx[k + 1]].en = ing(&u[idx[k + 1]].en);
+            mark(&mut cov, &[k, k + 1]);
+            takes_subject[k] = true;
         }
         if k > 0 && is(&t, k - 1, &[Tag::Pro]) && is(&t, k + 1, &[Tag::V, Tag::St, Tag::A]) {
             u[idx[k - 1]].en = contracted(&u[idx[k - 1]].en);
+            mark(&mut cov, &[k - 1, k, k + 1]);
         }
     }
 
@@ -136,6 +163,8 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
             || (is(&t, k + 1, &[Tag::Neg]) && is(&t, k + 2, &[Tag::St, Tag::A]));
         if is(&t, k, &[Tag::Pro]) && state_next {
             u[idx[k]].en = contracted(&u[idx[k]].en);
+            let last = if is(&t, k + 1, &[Tag::Neg]) { k + 2 } else { k + 1 };
+            mark(&mut cov, &(k..=last).collect::<Vec<_>>());
         }
     }
 
@@ -147,24 +176,38 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
                 // "đi không" -> "go?"; "có đi không" drops the "có" too.
                 u[idx[k]].en.clear();
                 question = true;
+                mark(&mut cov, &[k - 1, k]);
+                let mut head = k - 1;
                 for j in 0..k {
                     if u[idx[j]].en == "have" && is(&t, j + 1, &[Tag::V, Tag::St, Tag::A]) {
                         u[idx[j]].en.clear();
+                        if j + 2 == k {
+                            mark(&mut cov, &[j]);
+                            head = j;
+                        }
                     }
                 }
+                takes_subject[head] = true;
             }
             Some(Tag::Neg) if is(&t, k + 1, &[Tag::V]) && !u[idx[k + 1]].en.contains('\'') => {
                 u[idx[k]].en = "don't".into();
+                mark(&mut cov, &[k, k + 1]);
+                takes_subject[k] = true;
             }
-            Some(Tag::Neg) if is(&t, k + 1, &[Tag::St, Tag::A]) => u[idx[k]].en = "not".into(),
+            Some(Tag::Neg) if is(&t, k + 1, &[Tag::St, Tag::A]) => {
+                u[idx[k]].en = "not".into();
+                mark(&mut cov, &[k, k + 1]);
+            }
             Some(Tag::Yet) if last => {
                 u[idx[k]].en = "yet".into();
                 question = true;
+                mark(&mut cov, &[k - 1, k]);
             }
             Some(Tag::Yet) if is(&t, k + 1, &[Tag::V, Tag::St, Tag::A]) => {
                 u[idx[k]].en = "not".into();
                 let next = &mut u[idx[k + 1]].en;
                 *next = if tag(&t, k + 1) == Some(Tag::V) { ing(next) } else { next.clone() } + " yet";
+                mark(&mut cov, &[k, k + 1]);
             }
             _ => {}
         }
@@ -185,17 +228,48 @@ fn clause(u: &mut [Unit], range: Range<usize>) {
             };
             u[first].en = format!("where {be} {x}");
             u[idx[n - 1]].en.clear();
+            mark(&mut cov, &[live[0], n - 1]);
+        } else if live.len() == 2 && is(&t, live[0], &[Tag::V]) {
+            // "đi đâu" -> "go where?"
+            mark(&mut cov, &[live[0], n - 1]);
         }
     }
 
     // 8. A final với / cho is a plea, not a preposition: "cứu tôi với" -> "help me".
     if n >= 2 && is(&t, n - 1, &[Tag::Prep]) {
         u[idx[n - 1]].en.clear();
+        mark(&mut cov, &[n - 1]);
     }
 
     // 9. A question word at either end makes it a question.
     if is(&t, 0, &[Tag::Q]) || is(&t, n - 1, &[Tag::Q]) {
         question = true;
+    }
+    if is(&t, 0, &[Tag::Q]) {
+        mark(&mut cov, &[0]);
+    }
+    if is(&t, n - 1, &[Tag::Q]) {
+        mark(&mut cov, &[n - 1]);
+    }
+
+    // 10. Verb + object noun: "đi rừng" -> "go jungle", "lấy đồ" -> "take items".
+    let heads: Vec<usize> = (0..n.saturating_sub(1)).filter(|&k| is(&t, k, &[Tag::V]) && is(&t, k + 1, &[Tag::N])).collect();
+    for k in heads {
+        mark(&mut cov, &[k, k + 1]);
+        takes_subject[k] = true;
+    }
+    // 11. Just a subject and a verb: "mn đi" -> "everyone go".
+    if n == 2 && is(&t, 0, &[Tag::Pro, Tag::Who]) && is(&t, 1, &[Tag::V]) {
+        mark(&mut cov, &[0, 1]);
+    }
+
+    // A subject in front of a rule head: "tôi không đi", "nó đang đến",
+    // "bạn có đi không".
+    if n >= 2 && !cov[0] && takes_subject[1] && is(&t, 0, &[Tag::Pro, Tag::Who, Tag::N]) {
+        cov[0] = true;
+    }
+    for (k, &i) in idx.iter().enumerate() {
+        covered[i] = cov[k];
     }
 
     if question {

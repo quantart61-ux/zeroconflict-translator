@@ -6,7 +6,7 @@ Gõ tiếng mình, gửi tiếng họ. App dịch tức thì trên Windows, dùn
 
 Ngôn ngữ hỗ trợ: Tiếng Việt, English, 简体中文, 繁體中文, 한국어.
 
-**An toàn cho tài khoản game:** app không chèn mã vào game, không đọc bộ nhớ game, không chụp màn hình. App chỉ làm việc với clipboard (Ctrl+C / Ctrl+V) và một cửa sổ nhỏ của chính nó.
+**An toàn cho tài khoản game:** app không chèn mã vào game, không đọc bộ nhớ game, không chụp màn hình liên tục (phím dịch vùng chỉ chụp một lần đúng khung bạn chọn, rồi xóa ngay). Ngoài ra app chỉ làm việc với clipboard (Ctrl+C / Ctrl+V) và một cửa sổ nhỏ của chính nó.
 
 ## Cách dùng
 
@@ -109,4 +109,4 @@ Tài liệu thiết kế: `SPEC.md`, `DESIGN.md`. Các quyết định triển k
 
 ---
 
-**English (short).** ZeroConflict Translator is a Windows chat translator for games: copy a message twice (or paste it into the Ctrl+Alt+T bar) to read it in your language; press Ctrl+Alt+T, type in your language and press Enter to get a translation on the clipboard, ready to paste into the game chat. Bring your own API key (a free Google Gemini key works; up to 5 connections with automatic failover; OpenAI-compatible gateways such as OmniRoute are supported). No game injection, no memory reading, no screen capture; chat text never touches the disk.
+**English (short).** ZeroConflict Translator is a Windows chat translator for games: copy a message twice (or paste it into the Ctrl+Alt+T bar) to read it in your language; press Ctrl+Alt+T, type in your language and press Enter to get a translation on the clipboard, ready to paste into the game chat. Bring your own API key (a free Google Gemini key works; up to 5 connections with automatic failover; OpenAI-compatible gateways such as OmniRoute are supported). No game injection, no memory reading, no continuous screen capture (Ctrl+Alt+R reads one chosen chat box once, with Windows OCR); chat text never touches the disk.

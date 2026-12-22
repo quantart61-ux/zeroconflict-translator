@@ -4,7 +4,7 @@ import { Select } from "../../../components/Select";
 import { UiLangSelect } from "./UiLangSelect";
 import { Slider } from "../../../components/Slider";
 import { Toggle } from "../../../components/Toggle";
-import { ALL_LANGS, LANG_BADGE, MAX_GAME_NAME, directTypingSupported } from "../../../lib/types";
+import { ALL_LANGS, LANG_BADGE, MAX_GAME_NAME, directTypingSupported, inputHintKey } from "../../../lib/types";
 import type { Lang, TriggerMode } from "../../../lib/types";
 import { HotkeyField } from "../HotkeyField";
 import { CommitInput } from "./CommitInput";
@@ -28,7 +28,7 @@ export function LanguagePage({ t, view, update }: PageProps) {
     <>
       <Card title={t("settings.lang.sectionLanguages")}>
         <Field label={t("settings.lang.native")}
-          hint={`${t("settings.lang.nativeHint")} ${t(`settings.lang.input.${s.native_lang}`)}`}>
+          hint={`${t("settings.lang.nativeHint")} ${t(inputHintKey(s.native_lang))}`}>
           <Select label={t("settings.lang.native")} value={s.native_lang} options={langOpts}
             onChange={(v) => void update({ native_lang: v })} />
         </Field>

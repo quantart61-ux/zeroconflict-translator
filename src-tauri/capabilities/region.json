@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "region",
+  "description": "Region picker: the user drags a box around text to read. May only receive its open/close events, ask for the open data, report that it has drawn, and report the box or a cancel.",
+  "windows": ["region"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-region-pick",
+    "allow-region-cancel",
+    "allow-region-state",
+    "allow-region-ready"
+  ]
+}

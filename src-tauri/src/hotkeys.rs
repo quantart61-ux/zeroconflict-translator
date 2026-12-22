@@ -14,6 +14,21 @@ pub struct HotkeyReport {
     /// `None` = registered fine; otherwise `invalid` | `in_use`.
     pub quick_input: Option<String>,
     pub toggle_pause: Option<String>,
+    pub pin_toast: Option<String>,
+    pub region: Option<String>,
+    pub region_pick: Option<String>,
+}
+
+impl HotkeyReport {
+    fn any(&self) -> bool {
+        self.slots().iter().any(|r| r.is_some())
+    }
+    fn any_in_use(&self) -> bool {
+        self.slots().iter().any(|r| r.as_deref() == Some("in_use"))
+    }
+    fn slots(&self) -> [&Option<String>; 5] {
+        [&self.quick_input, &self.toggle_pause, &self.pin_toast, &self.region, &self.region_pick]
+    }
 }
 
 pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
@@ -24,6 +39,10 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     match action {
         Some(HotkeyAction::QuickInput) => crate::windows::toggle_quick_input(app),
         Some(HotkeyAction::TogglePause) => crate::tray::toggle_pause(app),
+        Some(HotkeyAction::PinToast) => crate::toast_track::toggle_pin(app),
+        Some(HotkeyAction::Region) => crate::region::translate(app),
+        Some(HotkeyAction::RegionPick) => crate::region::open_picker(app),
+        Some(HotkeyAction::RegionClose) => crate::region::request_close(app),
         None => {}
     }
 }
@@ -47,7 +66,7 @@ fn register_one(app: &AppHandle, raw: &str, action: HotkeyAction) -> Option<Stri
 /// so a shortcut taken by another app never fails silently. Returns true on conflict.
 pub fn apply_and_report(app: &AppHandle, s: &Settings) -> bool {
     let report = apply(app, s);
-    let conflict = report.quick_input.is_some() || report.toggle_pause.is_some();
+    let conflict = report.any();
     *app.state::<AppState>().hotkey_report.guard() = report;
     crate::health::set_issue(app, "hotkey_in_use", conflict);
     conflict
@@ -65,8 +84,7 @@ pub fn start_conflict_retry(app: &AppHandle) {
             std::thread::sleep(RETRY_EVERY);
             let pending = {
                 let state = app.state::<AppState>();
-                let r = state.hotkey_report.guard();
-                r.quick_input.as_deref() == Some("in_use") || r.toggle_pause.as_deref() == Some("in_use")
+                state.hotkey_report.guard().any_in_use()
             };
             if pending {
                 // The shortcut manager's window lives on the main thread.
@@ -89,10 +107,19 @@ fn retry_conflicts(app: &AppHandle) {
     if report.toggle_pause.as_deref() == Some("in_use") {
         report.toggle_pause = register_one(app, &s.hotkey_toggle_pause, HotkeyAction::TogglePause);
     }
+    if report.pin_toast.as_deref() == Some("in_use") {
+        report.pin_toast = register_one(app, &s.hotkey_pin_toast, HotkeyAction::PinToast);
+    }
+    if report.region.as_deref() == Some("in_use") {
+        report.region = register_one(app, &s.hotkey_region, HotkeyAction::Region);
+    }
+    if report.region_pick.as_deref() == Some("in_use") {
+        report.region_pick = register_one(app, &s.hotkey_region_pick, HotkeyAction::RegionPick);
+    }
     if report == before {
         return;
     }
-    let conflict = report.quick_input.is_some() || report.toggle_pause.is_some();
+    let conflict = report.any();
     *state.hotkey_report.guard() = report;
     crate::health::set_issue(app, "hotkey_in_use", conflict);
     crate::commands::notify_settings_changed(app);
@@ -105,5 +132,8 @@ pub fn apply(app: &AppHandle, s: &Settings) -> HotkeyReport {
     HotkeyReport {
         quick_input: register_one(app, &s.hotkey_quick_input, HotkeyAction::QuickInput),
         toggle_pause: register_one(app, &s.hotkey_toggle_pause, HotkeyAction::TogglePause),
+        pin_toast: register_one(app, &s.hotkey_pin_toast, HotkeyAction::PinToast),
+        region: register_one(app, &s.hotkey_region, HotkeyAction::Region),
+        region_pick: register_one(app, &s.hotkey_region_pick, HotkeyAction::RegionPick),
     }
 }

@@ -458,7 +458,37 @@ pub fn delete_last_letter_with(method: Method, raw: &str) -> String {
         Method::Telex => to_telex(&kept),
         Method::Vni => to_vni(&kept),
     };
-    if convert_with(method, &keys) == kept { keys } else { fallback }
+    if convert_with(method, &keys) == kept {
+        return keys;
+    }
+    // `kept` may not be a form the engine writes ("oá" after deleting the m
+    // of "oám": the engine puts that tone on the o, "óa"). Remove the key
+    // that typed the last shown letter instead, keeping the tone key, so the
+    // tone moves where the engine puts it rather than vanishing.
+    let chars: Vec<char> = raw.chars().collect();
+    // The keys typed so far, cut short, usually show exactly `kept` (an
+    // escaped tone key: "EJj" shows "Ej", which `to_telex` cannot write).
+    for k in (0..chars.len()).rev() {
+        let prefix: String = chars[..k].iter().collect();
+        if convert_with(method, &prefix) == kept {
+            return prefix;
+        }
+    }
+    let shown_len = shown.chars().count();
+    let want = strip(&kept);
+    for i in (0..chars.len()).rev() {
+        let candidate: String = chars.iter().enumerate().filter(|&(j, _)| j != i).map(|(_, c)| c).collect();
+        let out = convert_with(method, &candidate);
+        if out.chars().count() + 1 == shown_len && strip(&out) == want {
+            return candidate;
+        }
+    }
+    // Keys no syllable explains (mixed tone keys and case): drop keys from
+    // the end until at least one shown letter is gone, so Backspace always
+    // makes progress.
+    let mut keys = raw.to_string();
+    while keys.pop().is_some() && convert_with(method, &keys).chars().count() >= shown_len {}
+    keys
 }
 
 /// Lower-case and remove every Vietnamese mark (đ -> d), for matching text
@@ -574,6 +604,12 @@ mod tests {
         assert_eq!(convert(&delete_last_letter("dduwowcj")), "đượ");
         assert_eq!(delete_last_letter("hello"), "hell");
         assert_eq!(delete_last_letter("x"), "");
+        // Found by the property tests. The tone survives and moves where the
+        // engine puts it ("oám" -> "óa", never "oam"); an escaped tone key
+        // stays a letter ("EjƯ" -> "Ej").
+        assert_eq!(convert(&delete_last_letter("oams")), "óa");
+        assert_eq!(convert_with(Method::Vni, &delete_last_letter_with(Method::Vni, "oam1")), "óa");
+        assert_eq!(convert(&delete_last_letter("EJjUw")), "Ej");
     }
 
     #[test]

@@ -109,6 +109,62 @@ pub fn toast_idle(app: AppHandle, window: WebviewWindow, last_id: u64) -> CmdRes
     Ok(())
 }
 
+/// Where the popup's cards are (CSS px) and whether one is pinned. Used only to
+/// know when the cursor is over a card and how big the card that follows it is.
+#[tauri::command]
+pub fn toast_layout(app: AppHandle, window: WebviewWindow, cards: Vec<crate::toast_track::CardBox>, pinned: bool) -> CmdResult<()> {
+    ensure(&window, TOAST)?;
+    crate::toast_track::on_layout(&app, cards, pinned);
+    Ok(())
+}
+
+// ---------------------------------------------------------- region picker window
+
+/// The user drew a box around the text to read (CSS px of the picker window).
+#[tauri::command]
+pub fn region_pick(app: AppHandle, window: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> CmdResult<()> {
+    ensure(&window, crate::region::REGION)?;
+    crate::region::on_picked(&app, &window, x, y, w, h).map_err(OutboundError::new)
+}
+
+#[tauri::command]
+pub fn region_cancel(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {
+    ensure(&window, crate::region::REGION)?;
+    crate::region::on_cancel(&app);
+    Ok(())
+}
+
+/// The picker page loaded: what to draw, if a picker is open (the open event
+/// may have been sent before the page listened).
+#[tauri::command]
+pub fn region_state(window: WebviewWindow) -> CmdResult<Option<crate::region::PickerOpen>> {
+    ensure(&window, crate::region::REGION)?;
+    Ok(crate::region::pending())
+}
+
+/// The picker page has drawn: show it.
+#[tauri::command]
+pub fn region_ready(app: AppHandle, window: WebviewWindow, session: u64) -> CmdResult<()> {
+    ensure(&window, crate::region::REGION)?;
+    crate::region::on_ready(&app, session);
+    Ok(())
+}
+
+/// Settings: open the region picker.
+#[tauri::command]
+pub fn open_region_picker(app: AppHandle, window: WebviewWindow) -> CmdResult<()> {
+    ensure(&window, SETTINGS)?;
+    crate::region::open_picker(&app);
+    Ok(())
+}
+
+/// Settings: OCR languages installed in Windows.
+#[tauri::command]
+pub fn ocr_languages(window: WebviewWindow) -> CmdResult<Vec<crate::core::lang::Lang>> {
+    ensure(&window, SETTINGS)?;
+    Ok(crate::region::installed_langs())
+}
+
 // ---------------------------------------------------------- quick-input window
 
 #[tauri::command]
@@ -256,7 +312,12 @@ pub fn save_settings(app: AppHandle, window: WebviewWindow, settings: Settings) 
     state.settings_store.save(&new).map_err(|_| OutboundError::new("save_failed"))?;
     *state.settings.write_safe() = new.clone();
 
-    if new.hotkey_quick_input != old.hotkey_quick_input || new.hotkey_toggle_pause != old.hotkey_toggle_pause {
+    if new.hotkey_quick_input != old.hotkey_quick_input
+        || new.hotkey_toggle_pause != old.hotkey_toggle_pause
+        || new.hotkey_pin_toast != old.hotkey_pin_toast
+        || new.hotkey_region != old.hotkey_region
+        || new.hotkey_region_pick != old.hotkey_region_pick
+    {
         hotkeys::apply_and_report(&app, &new);
     }
     // A connection whose provider, model or endpoint changed starts fresh; a removed
@@ -382,6 +443,7 @@ pub async fn test_provider(app: AppHandle, window: WebviewWindow, connection: St
         target_lang: s.native_lang,
         game_tone: true,
         game: String::new(),
+        glossary: Vec::new(),
         timeout_ms: DEFAULT_TIMEOUT_MS,
     };
     // The explicit test ignores any cooldown, but its outcome still updates health

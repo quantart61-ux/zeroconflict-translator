@@ -9,9 +9,15 @@
 //! 2. Shift, Ctrl, Alt and Caps Lock always pass.
 //! 3. Keys already down when the session starts do not type: their
 //!    auto-repeat is held back and their release passes.
-//! 4. After Enter nothing new is held back; only the release (and
-//!    auto-repeat) of keys already held back, so the app can wait for the
-//!    Enter release before it sends. `drained` reports the last such release.
+//! 4. Enter stops capturing at once when it will send: Shift+Enter, or Enter
+//!    while the app says the sentence is complete (`set_enter_sends`). Keys
+//!    typed right after it then reach the game instead of a queue that the
+//!    commit throws away. Enter on an incomplete sentence keeps capturing, so
+//!    the player can go on typing; if the app's view was stale, it calls
+//!    `resume` (Enter refused) or `stop` (Enter accepted). After a stop nothing
+//!    new is held back; only the release (and auto-repeat) of keys already
+//!    held back, so the app can wait for the Enter release before it sends.
+//!    `drained` reports the last such release.
 
 use ime_core::session::Key;
 
@@ -58,6 +64,8 @@ pub struct Mods {
     pub win: bool,
     /// Right Alt, which is AltGr on many layouts.
     pub right_alt: bool,
+    /// Shift: only read for Shift+Enter (Shift itself always passes).
+    pub shift: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,13 +108,17 @@ impl Outcome {
 #[derive(Debug, Clone)]
 pub struct KeyState {
     capturing: bool,
+    /// The sentence shown is complete: Enter will send it (set by the app).
+    enter_sends: bool,
+    /// Keys whose press reached the game and are still down.
+    passed_down: [bool; 256],
     held_back: [bool; 256],
     held_before: [bool; 256],
 }
 
 impl Default for KeyState {
     fn default() -> Self {
-        Self { capturing: false, held_back: [false; 256], held_before: [false; 256] }
+        Self { capturing: false, enter_sends: false, passed_down: [false; 256], held_back: [false; 256], held_before: [false; 256] }
     }
 }
 
@@ -118,12 +130,45 @@ impl KeyState {
         for code in 8..=254u16 {
             held_before[usize::from(code)] = !is_modifier(code) && is_down(code);
         }
-        Self { capturing: true, held_back: [false; 256], held_before }
+        Self { capturing: true, enter_sends: false, passed_down: [false; 256], held_back: [false; 256], held_before }
     }
 
     #[cfg(test)]
     pub fn capturing(&self) -> bool {
         self.capturing
+    }
+
+    /// The app resumes only after an Enter it refused, never after Esc, a
+    /// system key or the panic key (the session ends then).
+    #[cfg(test)]
+    fn stopped_at_enter(&self) -> bool {
+        !self.capturing && self.held_back[usize::from(vk::RETURN)]
+    }
+
+    /// The session committed: hold back nothing new from now on (invariant 4).
+    pub fn stop(&mut self) {
+        self.capturing = false;
+    }
+
+    /// Enter on the current sentence will send it (invariant 4).
+    pub fn set_enter_sends(&mut self, sends: bool) {
+        self.enter_sends = sends;
+    }
+
+    pub fn enter_sends(&self) -> bool {
+        self.enter_sends
+    }
+
+    /// The session refused an Enter that stopped capturing: capture again.
+    /// A key the game saw go down meanwhile is treated like a key held before
+    /// the session (invariant 3): its repeat is held back, its release passes.
+    pub fn resume(&mut self) {
+        for i in 0..256 {
+            if std::mem::replace(&mut self.passed_down[i], false) && !is_modifier(i as u16) {
+                self.held_before[i] = true;
+            }
+        }
+        self.capturing = true;
     }
 
     /// True while a key whose press was held back has not been released.
@@ -134,6 +179,17 @@ impl KeyState {
     /// Decide one key event. `char_of(altgr)` gives the character the key
     /// types in the target's layout (with AltGr when `altgr`), if any.
     pub fn on_key(&mut self, code: u16, up: bool, mods: Mods, char_of: impl Fn(bool) -> Option<char>) -> Outcome {
+        let out = self.decide(code, up, mods, char_of);
+        let i = usize::from(code & 0xFF);
+        if up {
+            self.passed_down[i] = false;
+        } else if out.verdict == Verdict::Pass {
+            self.passed_down[i] = true;
+        }
+        out
+    }
+
+    fn decide(&mut self, code: u16, up: bool, mods: Mods, char_of: impl Fn(bool) -> Option<char>) -> Outcome {
         let i = usize::from(code & 0xFF);
         if up {
             if std::mem::replace(&mut self.held_before[i], false) {
@@ -183,6 +239,7 @@ impl KeyState {
             return Outcome::pass().with(HookEvent::Key(Key::Escape));
         }
         let key = match code {
+            vk::RETURN if mods.shift => Key::EnterOriginal,
             vk::RETURN => Key::Enter,
             vk::BACK => Key::Backspace,
             _ => match altgr.or_else(|| char_of(false)) {
@@ -190,7 +247,7 @@ impl KeyState {
                 None => Key::Unsupported,
             },
         };
-        if key == Key::Enter {
+        if key == Key::EnterOriginal || (key == Key::Enter && self.enter_sends) {
             self.capturing = false;
         }
         self.held_back[i] = true;
@@ -225,8 +282,9 @@ mod tests {
     #[test]
     fn enter_waits_for_its_release_then_reports_drained() {
         let mut s = KeyState::begin(|_| false);
+        s.set_enter_sends(true);
         assert_eq!(key(&mut s, vk::RETURN, false).event, Some(HookEvent::Key(Key::Enter)));
-        assert!(!s.capturing());
+        assert!(!s.capturing(), "Enter that sends stops capturing at once");
         assert!(s.pending_releases());
         // Auto-repeat of Enter is held back too.
         assert_eq!(key(&mut s, vk::RETURN, false).verdict, Verdict::Hold);
@@ -235,6 +293,57 @@ mod tests {
         let up = key(&mut s, vk::RETURN, true);
         assert_eq!(up.verdict, Verdict::Hold);
         assert!(up.drained);
+    }
+
+    #[test]
+    fn shift_enter_sends_the_original_and_shift_always_passes() {
+        let mut s = KeyState::begin(|_| false);
+        assert_eq!(key(&mut s, vk::LSHIFT, false), Outcome::pass(), "the game sees Shift");
+        let shift = Mods { shift: true, ..Mods::default() };
+        let out = s.on_key(vk::RETURN, false, shift, |_| None);
+        assert_eq!(out, Outcome::hold().with(HookEvent::Key(Key::EnterOriginal)));
+        assert!(!s.capturing(), "Shift+Enter always sends: keys after it go to the game");
+        assert_eq!(key(&mut s, vk::LSHIFT, true), Outcome::pass(), "and its release");
+        let mut s = KeyState::begin(|_| false);
+        let caps_a = s.on_key(A, false, shift, |_| Some('A'));
+        assert_eq!(caps_a.event, Some(HookEvent::Key(Key::Char('A'))), "Shift+letter still types");
+    }
+
+    #[test]
+    fn refused_enter_keeps_capturing() {
+        let mut s = KeyState::begin(|_| false);
+        key(&mut s, vk::RETURN, false);
+        let up = key(&mut s, vk::RETURN, true);
+        assert_eq!(up.verdict, Verdict::Hold, "its press was held back");
+        assert!(!up.drained, "not committing");
+        assert_eq!(key(&mut s, A, false).verdict, Verdict::Hold, "the next letter still goes to the session");
+    }
+
+    #[test]
+    fn stale_view_is_corrected_by_the_app() {
+        // The app thought the sentence was complete, the session refused Enter.
+        let mut s = KeyState::begin(|_| false);
+        s.set_enter_sends(true);
+        key(&mut s, vk::RETURN, false);
+        assert_eq!(key(&mut s, W, false), Outcome::pass(), "typed before the app caught up: reaches the game");
+        s.resume();
+        assert_eq!(key(&mut s, W, false), Outcome::hold(), "its auto-repeat is held back, no event");
+        assert_eq!(key(&mut s, W, true), Outcome::pass(), "its release reaches the game: not stuck");
+        assert_eq!(key(&mut s, A, false).verdict, Verdict::Hold, "typing goes on in the session");
+        // The other way: the app thought it incomplete, the session sent it.
+        let mut s = KeyState::begin(|_| false);
+        key(&mut s, vk::RETURN, false);
+        s.stop();
+        assert_eq!(key(&mut s, A, false), Outcome::pass());
+    }
+
+    #[test]
+    fn enter_released_before_the_commit_needs_no_wait() {
+        let mut s = KeyState::begin(|_| false);
+        key(&mut s, vk::RETURN, false);
+        key(&mut s, vk::RETURN, true);
+        s.stop();
+        assert!(!s.pending_releases(), "the app sends at once");
     }
 
     #[test]
@@ -265,7 +374,7 @@ mod tests {
         let ctrl = Mods { ctrl: true, ..Mods::default() };
         assert_eq!(s.on_key(vk::BACK, false, ctrl, |_| None).event, Some(HookEvent::Key(Key::DeleteWord)));
         // AltGr is seen as Ctrl+Alt: it types when the layout gives a character.
-        let altgr = Mods { ctrl: true, alt: true, right_alt: true, win: false };
+        let altgr = Mods { ctrl: true, alt: true, right_alt: true, win: false, shift: false };
         let euro = |g: bool| g.then_some('€');
         assert_eq!(s.on_key(0x45, false, altgr, euro).event, Some(HookEvent::Key(Key::Char('€'))));
         assert_eq!(key(&mut s, LEFT, false), Outcome::hold().with(HookEvent::Key(Key::Unsupported)));
@@ -278,6 +387,7 @@ mod tests {
     #[test]
     fn game_never_ends_with_a_stuck_key() {
         let pool = [A, W, LEFT, vk::RETURN, vk::ESCAPE, vk::BACK, vk::TAB, vk::PAUSE, vk::LSHIFT, vk::LCONTROL, vk::LMENU, vk::RMENU];
+        // (Shift is in the pool: Shift+Enter must keep every invariant too.)
         let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
         let mut next = |n: u64| {
             seed ^= seed << 13;
@@ -302,6 +412,15 @@ mod tests {
                 if hooked && next(25) == 0 {
                     hooked = false; // session ended, hook removed
                 }
+                if hooked && next(10) == 0 {
+                    s.stop(); // the session committed
+                }
+                if hooked && next(8) == 0 {
+                    s.set_enter_sends(next(2) == 0);
+                }
+                if hooked && next(12) == 0 && s.stopped_at_enter() {
+                    s.resume(); // Enter refused
+                }
                 let k = pool[next(pool.len() as u64) as usize];
                 let i = usize::from(k);
                 let up = physical[i] && next(2) == 0;
@@ -309,7 +428,8 @@ mod tests {
                 let right_alt = physical[usize::from(vk::RMENU)];
                 let alt = right_alt || physical[usize::from(vk::LMENU)];
                 // AltGr is reported as Ctrl+Alt.
-                let mods = Mods { ctrl: right_alt || physical[usize::from(vk::LCONTROL)], alt, win: false, right_alt };
+                let shift = physical[usize::from(vk::LSHIFT)];
+                let mods = Mods { ctrl: right_alt || physical[usize::from(vk::LCONTROL)], alt, win: false, right_alt, shift };
                 let verdict = if hooked { s.on_key(k, up, mods, letters(k)).verdict } else { Verdict::Pass };
                 if is_modifier(k) {
                     assert_eq!(verdict, Verdict::Pass, "modifiers always pass");

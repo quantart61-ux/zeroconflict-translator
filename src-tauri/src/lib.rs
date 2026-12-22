@@ -12,14 +12,22 @@ pub mod inbound;
 pub mod outbound;
 pub mod platform;
 pub mod providers;
+pub mod region;
 pub mod security;
 pub mod storage;
 pub mod toast;
+pub mod toast_track;
 pub mod translate;
 pub mod tray;
 pub mod tray_icon;
 pub mod usage;
 pub mod windows;
+
+#[cfg(test)]
+mod property_tests;
+
+#[cfg(test)]
+mod policy_tests;
 
 use crate::app_state::{AppState, LockExt};
 use crate::core::input_source::InputSource;
@@ -34,12 +42,27 @@ const AUTOSTART_ARG: &str = "--autostart";
 /// Keeps the clipboard listener alive for the app's lifetime.
 struct ClipboardSourceHolder(Mutex<Option<ClipboardInputSource>>);
 
+/// Debug builds only: an end-to-end test instance keeps its settings in a
+/// temporary folder, so it never reads or writes the user's own. Release
+/// builds always use %AppData%.
+#[cfg(debug_assertions)]
+fn e2e_config_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("ZC_E2E_CONFIG_DIR").map(std::path::PathBuf::from)
+}
+#[cfg(not(debug_assertions))]
+fn e2e_config_dir() -> Option<std::path::PathBuf> {
+    None
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     core::fast_tier::warm();
 
     // %AppData%\ZeroConflictTranslator\{settings.json, secrets.bin}
-    let dir = app.path().config_dir()?.join(APP_DIR_NAME);
+    let dir = match e2e_config_dir() {
+        Some(d) => d,
+        None => app.path().config_dir()?.join(APP_DIR_NAME),
+    };
     let store = SettingsStore::new(dir.clone());
     // First run: interface and "your language" follow Windows (not saved
     // until the user changes a setting, so it is re-read until then).
@@ -57,6 +80,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A shortcut taken by another app is flagged in the tray and opens Settings below.
     let hotkey_conflict = hotkeys::apply_and_report(&handle, &settings);
     hotkeys::start_conflict_retry(&handle);
+    toast_track::start(&handle);
     if settings.direct_typing_active() {
         platform::direct_typing::sync(&handle, true, settings.typing_method == core::settings::TypingMethod::Vni);
     }
@@ -120,6 +144,13 @@ pub fn run() {
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             commands::toast_idle,
+            commands::toast_layout,
+            commands::region_pick,
+            commands::region_cancel,
+            commands::region_state,
+            commands::region_ready,
+            commands::open_region_picker,
+            commands::ocr_languages,
             commands::quick_input_state,
             commands::quick_input_submit,
             commands::quick_input_fast,
@@ -169,4 +200,34 @@ pub fn run() {
         }
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod config_tests {
+    use std::path::Path;
+
+    /// A capability file not listed in tauri.conf.json is silently ignored:
+    /// that window can then call nothing, not even listen to events. This is
+    /// how the region picker shipped unable to open or close (2026-12-21).
+    #[test]
+    fn every_capability_file_is_enabled() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let conf: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("tauri.conf.json")).unwrap()).unwrap();
+        let enabled: Vec<&str> = conf["app"]["security"]["capabilities"]
+            .as_array()
+            .expect("capabilities list")
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        for entry in std::fs::read_dir(dir.join("capabilities")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let cap: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let id = cap["identifier"].as_str().expect("identifier");
+            assert!(enabled.contains(&id), "capability {id} ({}) is not enabled in tauri.conf.json", path.display());
+        }
+    }
 }

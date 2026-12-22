@@ -5,6 +5,7 @@
 use crate::hook::MAGIC;
 use ime_core::session::utf16_chunks;
 use std::time::Duration;
+use zeroize::Zeroizing;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, CountClipboardFormats, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
@@ -13,8 +14,8 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput,
-    VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_V,
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC,
+    MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetGUIThreadInfo, GetWindowThreadProcessId, PostMessageW, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
@@ -86,8 +87,16 @@ fn inject(inputs: &[INPUT]) -> bool {
     sent as usize == inputs.len()
 }
 
+/// A real key press or release, with its scan code: games built on SDL,
+/// raw input or DirectInput read the scan code and ignore a key without one
+/// (DDNet ignored our Enter until this was added).
+fn vk_input(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+    let scan = unsafe { MapVirtualKeyW(u32::from(vk.0), MAPVK_VK_TO_VSC) } as u16;
+    key_input(vk, scan, if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) })
+}
+
 fn press(vk: VIRTUAL_KEY) -> bool {
-    inject(&[key_input(vk, 0, KEYBD_EVENT_FLAGS(0)), key_input(vk, 0, KEYEVENTF_KEYUP)])
+    inject(&[vk_input(vk, false), vk_input(vk, true)])
 }
 
 fn send_unicode(text: &str) -> Outcome {
@@ -124,6 +133,8 @@ impl Drop for ClipboardGuard {
     }
 }
 
+/// Opened without an owner window: a window of ours as owner would make
+/// other programs wait on our thread (WM_DESTROYCLIPBOARD) when they copy.
 fn open_clipboard() -> Option<ClipboardGuard> {
     for _ in 0..8 {
         if unsafe { OpenClipboard(None) }.is_ok() {
@@ -137,7 +148,8 @@ fn open_clipboard() -> Option<ClipboardGuard> {
 /// What was on the clipboard before we used it.
 enum Saved {
     Empty,
-    Text(String),
+    /// Wiped from memory when dropped: it is the user's own clipboard.
+    Text(Zeroizing<String>),
 }
 
 /// Read the current clipboard. `None` means it holds something other than
@@ -163,7 +175,7 @@ fn save_clipboard() -> Option<Saved> {
         let len = slice.iter().position(|&c| c == 0).unwrap_or(max);
         let s = String::from_utf16_lossy(&slice[..len]);
         let _ = GlobalUnlock(hg);
-        Some(Saved::Text(s))
+        Some(Saved::Text(Zeroizing::new(s)))
     }
 }
 
@@ -194,9 +206,14 @@ fn set_data(fmt: u32, bytes: &[u8]) -> bool {
 
 /// Put `text` (or nothing) on the clipboard, marked so that clipboard
 /// history, cloud sync and clipboard watchers (including our v1 app) skip it.
-fn write_clipboard(text: Option<&str>) -> bool {
+/// With `only_if_seq`, write only if the clipboard is still at that sequence
+/// number: checked while we hold it open, so nobody can write in between.
+fn write_clipboard(text: Option<&str>, only_if_seq: Option<u32>) -> bool {
     let Some(_g) = open_clipboard() else { return false };
     unsafe {
+        if only_if_seq.is_some_and(|s| GetClipboardSequenceNumber() != s) {
+            return false;
+        }
         if EmptyClipboard().is_err() {
             return false;
         }
@@ -207,7 +224,7 @@ fn write_clipboard(text: Option<&str>) -> bool {
         match text {
             None => true,
             Some(t) => {
-                let bytes: Vec<u8> = t.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_ne_bytes).collect();
+                let bytes: Zeroizing<Vec<u8>> = Zeroizing::new(t.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_ne_bytes).collect());
                 set_data(u32::from(CF_UNICODETEXT.0), &bytes)
             }
         }
@@ -219,25 +236,39 @@ fn send_clipboard(text: &str) -> Outcome {
     let Some(saved) = save_clipboard() else {
         return Outcome::fail(0, "clipboard_holds_non_text");
     };
-    if !write_clipboard(Some(text)) {
+    if !write_clipboard(Some(text), None) {
         return Outcome::fail(0, "clipboard_busy");
     }
+    // Read right after our write. Windows changes the number when we close
+    // the clipboard, so it cannot be read earlier; a write by someone else in
+    // the few microseconds between the two calls is not detected (accepted:
+    // a person cannot copy that fast, and programs that react to our write
+    // get the change notice only after this). Any later write is caught.
     let our_seq = unsafe { GetClipboardSequenceNumber() };
     let pasted = inject(&[
-        key_input(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0)),
-        key_input(VK_V, 0, KEYBD_EVENT_FLAGS(0)),
-        key_input(VK_V, 0, KEYEVENTF_KEYUP),
-        key_input(VK_CONTROL, 0, KEYEVENTF_KEYUP),
+        vk_input(VK_CONTROL, false),
+        vk_input(VK_V, false),
+        vk_input(VK_V, true),
+        vk_input(VK_CONTROL, true),
     ]);
+    if !pasted {
+        // Windows took only part of it: release both keys anyway (an extra
+        // release is harmless, a missing one leaves Ctrl stuck down).
+        let _ = inject(&[vk_input(VK_V, true), vk_input(VK_CONTROL, true)]);
+    }
     std::thread::sleep(Duration::from_millis(60));
+    // Someone else wrote the clipboard before the target read it: the box
+    // may hold their text (say, a password just copied), so never press Enter.
+    if pasted && unsafe { GetClipboardSequenceNumber() } != our_seq {
+        return Outcome::fail(units, "clipboard_changed_before_enter");
+    }
     let entered = pasted && press(VK_RETURN);
     std::thread::sleep(CLIPBOARD_HOLD);
     // Put the old clipboard back only if nobody wrote to it meanwhile.
-    let restored = unsafe { GetClipboardSequenceNumber() } == our_seq
-        && match &saved {
-            Saved::Empty => write_clipboard(None),
-            Saved::Text(t) => write_clipboard(Some(t)),
-        };
+    let restored = match &saved {
+        Saved::Empty => write_clipboard(None, Some(our_seq)),
+        Saved::Text(t) => write_clipboard(Some(t), Some(our_seq)),
+    };
     match (pasted, entered, restored) {
         (false, _, _) => Outcome::fail(0, "paste_blocked"),
         (true, false, _) => Outcome::fail(units, "enter_blocked"),

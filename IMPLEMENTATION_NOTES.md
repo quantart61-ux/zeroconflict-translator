@@ -103,6 +103,8 @@ Phiên bản lấy từ registry chính thức (crates.io / npmjs) ngày 2026-12
 | `sha2` | 0.11.3 | SHA-256 cho anti-loop (RustCrypto). |
 | `zeroize` | 1.9.2 | Xóa sạch khóa/chuỗi nhạy cảm khỏi RAM (RustCrypto). |
 | `regex` | 1.13.2 | Crate chính thức của rust-lang: lọc bí mật, timestamp, URL (không có backtracking, an toàn trước ReDoS). |
+| `proptest` (dev, app + `ime-core`) | 1.12.0 | Property test: sinh hàng nghìn đầu vào và thu gọn ca lỗi. Thư viện chuẩn của hệ sinh thái Rust, chỉ có trong test, không vào bản build. |
+| `tokio` features `net`, `io-util` (dev) | 1.54.2 | Chỉ cho máy chủ HTTP giả trên 127.0.0.1 trong test hợp đồng nhà cung cấp. |
 
 ### npm
 | Package | Phiên bản | Lý do |
@@ -115,8 +117,11 @@ Phiên bản lấy từ registry chính thức (crates.io / npmjs) ngày 2026-12
 | `vite` (dev) | 8.4.4 | Bundler (multi-page cho 3 cửa sổ). |
 | `@vitejs/plugin-react` (dev) | 6.3.1 | Plugin React chính thức của Vite. |
 | `@types/react`, `@types/react-dom` (dev) | 19.3.4 / 19.3.0 | Kiểu dữ liệu cho React. |
+| `vitest` (dev) | 5.1.2 | Chạy test giao diện; cùng hệ với Vite, dùng lại cấu hình React. |
+| `jsdom` (dev) | 31.3.0 | DOM giả lập cho test React (không cần trình duyệt). |
+| `@testing-library/react`, `@testing-library/dom` (dev) | 16.3.3 / 10.4.2 | Thư viện test React phổ biến nhất: tương tác như người dùng (gõ, Enter, dán, IME). |
 
-Không dùng thêm crate hay package nào khác. **Không dùng plugin JS** của Tauri (clipboard, fs, shell…).
+Không dùng thêm crate hay package nào khác. Các gói test chỉ nằm trong dev-dependencies, không có trong bản cài. **Không dùng plugin JS** của Tauri (clipboard, fs, shell…).
 
 ### Kết quả audit
 - `cargo audit`: **0 lỗ hổng**. Có 3 cảnh báo *unmaintained* (`zbus_names`, `zvariant`, `zvariant_derive`, RUSTSEC-2026-0370/0371/0372). Các crate này đến từ `tauri-plugin-single-instance` **chỉ trên Linux** (D-Bus). `cargo tree --target x86_64-pc-windows-msvc` xác nhận chúng **không có** trong bản build Windows. Hiện chưa có bản sửa từ upstream.
@@ -420,3 +425,176 @@ Cài đặt của người dùng được sao lưu trước khi thử và trả 
 - Mỗi ngôn ngữ khai báo cách gõ (`Lang::input`, bản TS `LANG_INPUT`): tiếng Việt do app tự đổi phím (Telex/VNI), tiếng Anh gõ thường, tiếng Trung/Hàn qua bộ gõ Windows. Gõ thẳng đọc phím bằng hook mức thấp, nằm dưới bộ gõ Windows, nên chỉ chạy khi "ngôn ngữ của bạn" là tiếng Việt (`Settings::direct_typing_active`); ngôn ngữ khác thấy lời giải thích và được chỉ sang thanh Ctrl+Alt+T (đã có chống gửi sớm khi đang ghép chữ IME).
 - Nút Đang chạy/Tạm dừng có biểu tượng ▶/⏸ và chú thích. Tạm dừng chỉ dừng dịch chữ copy; thanh dịch nhanh vẫn mở khi bấm phím (hành động chủ động), ghi rõ trong Hướng dẫn.
 - README có thanh ngôn ngữ và bản vi/zh-CN/zh-TW/ko; hướng dẫn chi tiết tiếng Việt cũ chuyển sang `docs/HUONG_DAN.md`.
+
+## Ô dịch khi copy nhanh, đọc câu dài (2026-12-20)
+- Lỗi cũ: mỗi lần copy mới hủy yêu cầu dịch đang chờ. Copy nhanh hơn thời gian API trả lời (~0,8–1,9 s) thì yêu cầu nào cũng bị hủy trước khi xong: 8 câu chỉ hiện 4, màn hình đứng ở câu cũ.
+- Sửa: không hủy vì có bản mới; mỗi lần copy có số thứ tự (`core::toast_track::InboundGate`), kết quả về sau chỉ hiện nếu chưa có bản mới hơn trên màn hình. Tối đa 3 yêu cầu chạy cùng lúc (`MAX_INFLIGHT`), cái cũ nhất bị hủy nếu vượt, để giữ hạn mức. Bản mới hiện ra là các bản cũ biến mất ngay (140 ms), trừ ô đã ghim.
+- Copy hai lần là thấy phản hồi ngay: ô "Đang dịch…" hoặc ba chấm trên ô đang hiện.
+- Cài đặt `toast_motion`: `anchored` (mặc định, đứng yên; đưa chuột vào thì dừng đếm giờ, hiện hết chữ, lăn chuột để cuộn; rời ra thì còn ít nhất 1,5 s) hoặc `follow` (bám theo chuột, lật phía ở mép màn hình).
+- Phím ghim `hotkey_pin_toast` (mặc định Ctrl+Alt+Space, đăng ký bằng RegisterHotKey như các phím khác): giữ ô đứng yên, không đếm giờ, không bám chuột; bấm lại để thả.
+- Ngoại lệ có ghi trong CLAUDE.md: chỉ khi con trỏ nằm trên ô thì bỏ `WS_EX_TRANSPARENT` để nhận cuộn chuột; NOACTIVATE luôn giữ. Đo thật: ex-style 0x80801B8 → 0x8080198 khi trỏ vào, trở lại 0x80801B8 khi rời; cửa sổ đang dùng không đổi.
+- Cuộn chuột vào cửa sổ không có focus cần tùy chọn Windows "Scroll inactive windows when I hover over them" (mặc định bật trên Windows 10/11).
+## Dịch vùng màn hình (2026-12-20)
+- Dành cho game không copy được chat. `Ctrl+Alt+R` (`hotkey_region`): chụp MỘT lần đúng khung đã lưu (`settings.region`, px vật lý), OCR bằng `Windows.Media.Ocr` có sẵn trong Windows (offline, không tải thêm gói nào ngoài gói ngôn ngữ của Windows), rồi đi đúng đường dịch như khi copy (bộ lọc, cache, kết nối). Lần đầu chưa có khung thì mở màn hình chọn vùng. `Ctrl+Alt+Shift+R` (`hotkey_region_pick`) và nút trong Cài đặt → Màn hình: chọn lại vùng.
+- Chụp bằng GDI `StretchBlt` trên DC màn hình (như công cụ chụp ảnh), phóng 2x nếu còn nhỏ hơn `OcrEngine::MaxImageDimension` để chữ chat nhỏ đọc tốt hơn. Ô dịch của app được loại khỏi ảnh (`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`) trong lúc chụp. Pixel chỉ nằm trong RAM và được ghi 0 khi bỏ (`Drop` của `Pixels`).
+- Chọn ngôn ngữ OCR: thử mọi ngôn ngữ OCR có cài mà người dùng đọc (trừ tiếng của mình, trừ khi chỉ có nó), giữ bản đọc có điểm cao nhất (`ocr_score`: chữ đúng hệ chữ của ngôn ngữ đó tính 2, chữ Latin tính 1). Dòng tiếng Trung/Nhật OCR hay chèn khoảng trắng giữa các chữ: `clean_ocr_line` bỏ đi.
+- Chỉ lấy các dòng mới nhất ở cuối khung vừa với giới hạn ký tự (`tail_within`). Không bỏ tiền tố "[Guild] Tên:" với vùng màn hình, vì một khung có nhiều người nói.
+- Bấm phím là người dùng chủ động hỏi, nên luôn báo kết quả: không thấy chữ, đã là tiếng của bạn, Windows thiếu gói nhận dạng (kèm cách cài), không chụp được (gợi ý Borderless). Không có kiểm tra tạm dừng / chống lặp clipboard / copy hai lần cho nguồn này.
+- Máy test chỉ có OCR en-US. Đọc tiếng Trung/Hàn cần người dùng thêm ngôn ngữ đó trong Windows (Cài đặt → Time & language → Language & region); thẻ Cài đặt liệt kê ngôn ngữ còn thiếu.
+- Chạy thật: cảnh game giả hiện toàn màn hình, bấm Ctrl+Alt+R bằng phím ảo, 5 dòng chat tiếng Anh được đọc đúng và dịch sang tiếng Việt trong ô dịch; cửa sổ đang dùng không đổi. Lưu ý thấy được khi test: nếu khung đã lưu bị cửa sổ khác che, app đọc chữ của cửa sổ đó (đúng như một ảnh chụp màn hình). Khi đó chữ vẫn qua bộ lọc nhạy cảm trước khi gửi đi dịch.
+
+## Gõ thẳng: không gửi câu ghép từng từ (2026-12-20, bước 1)
+- Lỗi: Enter gửi câu dịch nhanh dù đó chỉ là các từ đặt cạnh nhau ("tôi muốn đi rừng" → "I want go jungle", "ko dc" → "no ok"), kể cả khi có từ chưa biết (test cũ `unknown_text_is_sent_as_typed` khẳng định hành vi này).
+- `Translation::complete` (ime-core `translate.rs`). Mỗi vế câu (ngắt bởi dấu câu) phải là một trong: (1) đúng một cụm của từ điển hoặc của game, số và từ giữ nguyên bên cạnh; (2) mọi từ đều được một quy tắc ngữ pháp giải thích (`grammar::apply` giờ trả về từ nào được quy tắc nào phủ); (3) toàn từ tiếng Anh hoặc số. Có từ lạ là không trọn vẹn. Không chứng minh được thì là `○`.
+- Hai mẫu mới chỉ để đánh dấu, không đổi câu dịch: động từ + danh từ ("đi rừng", "lấy đồ") và chủ ngữ + động từ ("mn đi").
+- Phiên gõ có `Status { Ai, Local, None }` (✦ ● ○). Enter ở `○` không gửi, phiên vẫn mở, khung xem trước ghi "Enter chưa gửi". AI được hỏi khi câu là `○` (trước đây chỉ khi có từ lạ). Chờ ngừng gõ 700 ms (trước 400 ms). `Key::EnterOriginal` (gửi nguyên văn tiếng Việt) đã có trong lõi; phím Shift+Enter nối vào hook ở bước 2.
+- Văn bản gõ và câu AI được ghi 0 (`zeroize`, cùng phiên bản app đang dùng) khi Enter đóng băng câu và khi phiên kết thúc.
+- Lỗi thứ hai, tìm ra khi chạy thật: hook tự ngừng bắt phím ngay lúc nhấn Enter, trước khi phiên quyết định gửi hay không. Enter bị từ chối thì các phím sau lọt thẳng vào trang ("gom laij mid nhanh leen" hiện thô trong ô). Sửa: hook chỉ ngừng khi app thực sự gửi (`hook::stop_capturing` trong `begin_commit`). Test ngẫu nhiên 20 000 chuỗi phím chống kẹt phím giờ có thêm lúc gửi ngẫu nhiên.
+- Thanh gõ nhanh v1 (`fast_tier.rs`) không đổi hành vi: chỉ thêm trường mới.
+- Chạy thật trên Edge (`tools/e2e/run.ps1`): 21/21 ở cả 3 cách xuất chữ (câu `○` không gửi gì), 11/11 ca "fixes" gồm Enter bị từ chối; số lần nhấn và nhả Enter của trang bằng nhau, không phím nào kẹt, Enter bị từ chối không tới trang.
+- Lưu ý: "Hỏi AI khi có từ lạ" đang tắt sẵn. Khi tắt, câu `○` chỉ gửi được bằng Shift+Enter (bước 2) hoặc viết lại cho gọn.
+
+## Gõ thẳng: Shift+Enter gửi nguyên văn tiếng Việt (2026-12-20, bước 2)
+- Hook đọc Shift (`Mods::shift`); Enter khi Shift đang giữ thành `Key::EnterOriginal`, gửi đúng câu tiếng Việt đang hiện. Shift vẫn luôn đi qua tới game (bất biến 2 giữ nguyên, có test).
+- Trước khi gửi, app đợi người dùng nhả Shift (tối đa 2 s). Nếu gửi khi Shift còn giữ, phím Enter app gửi sẽ thành Shift+Enter, nhiều ô chat hiểu là xuống dòng chứ không phải gửi. Quá 2 s vẫn giữ Shift thì không gửi gì (log `shift_held`), không gửi sai phím. Nhánh quá 2 s chưa thử thật.
+- Thanh gõ nhanh v1 (Ctrl+Alt+T) không đổi: ở đó Shift+Enter vẫn là "dịch bằng AI".
+- Trang thử `poc-edge.html` giờ ghi `<S>` khi nhận Enter kèm Shift, để bắt lỗi trên.
+- Chạy thật trên Edge: 14/14 ca "fixes", gồm Shift+Enter, Shift nhả trễ 600 ms (trang nhận Enter thường) và Enter sau một lần bị từ chối; số lần nhấn và nhả Enter bằng nhau, không phím nào kẹt.
+
+## Gõ thẳng: khung xem trước có nhãn ✦ ● ○ (2026-12-20, bước 3)
+- `preview::Badge`: dấu màu trước câu lớn và màu thanh bên trái, theo token DESIGN.md: ✦ AI `#38BDF8`, ● dịch sẵn `#34D399`, ○ chưa trọn vẹn `#FBBF24`. Ở ○ câu lớn hiện màu phụ `#9CA3AF` để thấy rõ nó sẽ không được gửi.
+- Dòng nhỏ bị cắt ở mép phải, nên điều Enter sẽ làm đứng đầu và in đậm cùng màu nhãn: "Dịch sẵn · Enter: gửi", "Chưa dịch trọn vẹn · Shift+Enter: gửi tiếng Việt", sau Enter bị từ chối là "Enter chưa gửi: câu chưa dịch trọn vẹn". Sau đó mới tới chữ tiếng Việt, tên game, Esc và cách xuất chữ.
+- Hai lỗi chỉ thấy khi chụp khung thật:
+  - `DrawTextW` với chuỗi rỗng (nhãn trống lúc chưa gõ) làm tiến trình phụ chết trong hàm vẽ (mã 0xC000041D) ngay khi bắt đầu phiên. `draw` giờ bỏ qua chuỗi rỗng.
+  - Đo độ rộng bằng `DrawTextW(DT_CALCRECT)` trên khung rộng 0 cho số sai, hai đoạn chữ đè lên nhau. Đổi sang `GetTextExtentPoint32W`.
+- Đã chụp 3 trạng thái ●, ○ và Enter bị từ chối (chụp đúng cửa sổ khung xem trước bằng PrintWindow theo pid). Trạng thái ✦ cần app chạy kèm để có AI: chưa chụp.
+- Chạy lại 14/14 ca "fixes" trên Edge sau khi đổi khung, tiến trình phụ vẫn sống.
+## Gõ thẳng: trả bàn phím khi tiến trình phụ treo (2026-12-20, bước 4)
+- Hook và vòng lặp tin nhắn chạy chung một luồng. Nếu luồng đó treo trong lúc đang giữ phím, Windows chỉ bỏ qua hook sau thời gian chờ của nó, và bàn phím bị khựng. Có hai lớp chặn việc này.
+- **Hàng đợi có giới hạn** (`hook::QUEUE_MAX` = 128). Đầy nghĩa là vòng lặp không theo kịp: hook thôi giữ phím mới (phím lại tới game), vòng lặp huỷ phiên khi chạy lại (`queue_full`). Phím đã giữ vẫn được nhả đúng, nên không kẹt phím.
+- **Luồng canh** (`watchdog.rs`). Chỉ canh khi hook đang cài. Vòng lặp báo còn sống sau mỗi tin nhắn và theo nhịp 100 ms.
+  - Im 300 ms: luồng canh gỡ hook ngay từ luồng của nó (Windows cho phép, có unit test) và gửi `WM_WATCHDOG` để vòng lặp huỷ phiên nếu chạy lại.
+  - Vẫn im tới 800 ms: thoát tiến trình với mã 5. Windows gỡ mọi thứ của tiến trình chết. App hiện thông báo `direct_typing_watchdog` (5 thứ tiếng).
+  - Không bao giờ tự gửi Enter, không gửi dở câu, không ghi gì ra đĩa.
+- Thử thật trên Edge (`run.ps1 -Phase stall`): đóng băng riêng luồng chính của tiến trình phụ giữa phiên, có và không có phím đang giữ. Cả hai lần tự thoát mã 5 sau khoảng 0,8 giây. Chữ "ok " gõ sau đó vào đúng trang, chữ đã gõ trong phiên không bị gửi, không phím nào kẹt. Ca `kill` và 14/14 ca `fixes` vẫn đúng.
+- Bài học khi thử: lần đầu tưởng bàn phím không trở lại sau khi treo, nhưng do bộ gõ Telex của máy giữ "ok" (không có dấu cách) và phím số trong ô soạn, nên chữ chưa vào ô nhập. Ca thử giờ luôn kết thúc bằng dấu cách. Kiểm tra lại cách đo trước khi sửa code.
+## Gõ thẳng: nhận biết game chạy quyền admin (2026-12-20, bước 5)
+- Vấn đề: game chạy "Run as administrator" có mức toàn vẹn cao hơn tiến trình phụ. Windows (UIPI) lặng lẽ bỏ phím mình gửi tới nó.
+- Đo thật trên Windows 11 với Task Manager (tự chạy quyền admin, không hiện hộp UAC):
+  - `SendInput` vẫn trả về đủ số phím, lỗi 0. Sau khi gửi không thể biết phím đã bị bỏ, nên phải kiểm tra trước.
+  - `PostMessage(WM_NULL)` qua được, nên không dùng làm tín hiệu được.
+  - `PostMessage` một tin nhắn đăng ký tên riêng (`ZeroConflict.UipiProbe`) bị từ chối với lỗi 5 (`ERROR_ACCESS_DENIED`). Với cửa sổ thường thì qua.
+- Cách làm (`crates/win-input/src/elevation.rs`):
+  - Lúc bấm Ctrl+Shift+G, gửi đúng một tin nhắn đó tới cửa sổ đang ở trước.
+  - Bị từ chối thì không cài hook, không giữ phím nào, khung xem trước báo "Cửa sổ này chạy quyền quản trị (admin)" trong 5 giây, kèm cách khác: chạy game không cần admin, hoặc dịch bằng thanh nhập nhanh rồi tự dán.
+  - Không mở tiến trình game (không handle, không đọc token).
+  - Cửa sổ thường nhận tin nhắn này nhưng không biết tên nên chuyển cho `DefWindowProc`, và hàm này bỏ qua nó.
+  - Mọi kết quả khác (cửa sổ đã đóng, lỗi lạ) coi như không bị chặn, nên phiên chạy như trước.
+- Đây là hành vi mới với cửa sổ game (một tin nhắn vô hại cho mỗi lần bấm phím tắt). CLAUDE.md quy tắc 7 chưa nhắc tới: sẽ đưa vào bản sửa 7a ở bước 7, chờ duyệt.
+- Kiểm tra:
+  - Unit test: cửa sổ cùng mức thì không bị chặn; cửa sổ đã đóng thì không bị báo chặn.
+  - `cargo run --example uipi_check -- <pid>`: Task Manager trả `true`, Notepad trả `false`.
+  - Chạy lại trên Edge: 14/14 ca `fixes` và 21/21 ca `translate` vẫn đúng.
+- Chưa kiểm được: bấm phím tắt thật trong cửa sổ admin. Windows cũng chặn phím giả lập tới cửa sổ admin, nên script không bấm được Ctrl+Shift+G ở đó; cần bấm bằng bàn phím thật.
+## Gõ thẳng: kiểm tra đường clipboard và bảng tương thích (2026-12-20, bước 6)
+- Bảng đầy đủ: `docs/DIRECT_TYPING_COMPATIBILITY.md`. Edge 15/15 và chat thật của skribbl.io 15/15 (EN, VI bằng Shift+Enter, KO, ZH, ZH ngoài BMP × 3 cách xuất). Cột game borderless chưa thử: cần tải game, chờ bạn cho phép.
+- Kiểm tra clipboard a/b/c chạy với app đã cài đang nghe clipboard. Có ca đối chứng (copy thường thì app hiện ô dịch) để chứng minh app nghe thật.
+  - App đang ở chế độ "copy hai lần" nên ca đối chứng phải copy hai lần.
+  - Ca a0 copy hai lần nhưng có cờ của tiến trình phụ: app không dịch.
+- **Lỗi tìm ra và đã sửa (ca b):**
+  - Nếu chương trình khác ghi clipboard trong vài mili giây giữa lúc tiến trình phụ ghi câu và lúc game đọc, ô chat có thể nhận thứ khác (ví dụ mật khẩu vừa copy), mà tiến trình phụ vẫn nhấn Enter. Lần thử thật đã gửi một dòng trống.
+  - Giờ `send_clipboard` kiểm tra số thứ tự clipboard ngay trước Enter. Đổi rồi thì không nhấn Enter (`clipboard_changed_before_enter`).
+- **Báo lỗi gửi:** trước đây gửi thất bại thì im lặng. Giờ khung xem trước hiện "Chưa gửi xong" kèm lý do trong 4 giây, nhắc kiểm tra ô chat.
+- Script thử bảo vệ clipboard của bạn: đọc trước, ghi lại sau (kèm cờ để không vào lịch sử). Nếu clipboard không phải chữ thì không ghi lại được: script báo trước.- **Game borderless: DDNet 20.2.1** (tải từ ddnet.org với sự cho phép của bạn, 60,9 MB, quét Windows Defender sạch; file exe không ký số, đây là bình thường với DDNet). Chạy máy chủ riêng chỉ nghe 127.0.0.1, chat thật 15/15 qua cả 3 cách xuất.
+  - **Lỗi tìm ra và đã sửa:** chữ vào đúng ô chat nhưng Enter không gửi. Tiến trình phụ nhấn Enter (và Ctrl+V) với scan code 0, mà game SDL, raw input và DirectInput đọc scan code. Giờ `vk_input` điền scan code bằng `MapVirtualKeyW`. Chạy lại Edge: translate 21/21, fixes 14/14, matrix 15/15.
+  - Lần chạy đầu với script sai tham số dòng lệnh làm máy chủ nghe trên mọi địa chỉ, nên hiện hộp hỏi tường lửa của Windows. Mình không bấm gì trong hộp đó. Sau đó đã chuyển cấu hình vào file, và máy chủ chỉ nghe 127.0.0.1.
+## Gõ thẳng: hướng dẫn có ảnh trong README (2026-12-20, bước 7)
+- README cả 5 thứ tiếng có thêm mục "Gõ tiếng Việt, gửi tiếng Anh (tuỳ chọn)" và một dòng trong bảng phím tắt. Mục này gồm các bước bật tính năng, ý nghĩa ba dấu `●` / `✦` / `○` và Shift+Enter, cách trả bàn phím (Esc, đổi cửa sổ, 30 giây, Pause), cách xuất 1/2/3, cảnh báo anti-cheat và giới hạn với cửa sổ admin.
+- Ảnh trong `docs/assets/screenshots/direct-typing-*.png` chụp trong DDNet trên máy này: cửa sổ game và khung xem trước, mỗi cái chụp bằng `PrintWindow` theo process id rồi ghép lại, nên không lọt cửa sổ nào khác. Chat trong ảnh là của máy chủ DDNet riêng, người chơi `zc-test`.
+- Chưa có ảnh dấu `✦`: bản thử (PoC) không nối với app nên không có tầng AI, và mình không bật gõ thẳng trong app bạn đang dùng để chụp. README mô tả `✦` bằng chữ trong bảng.
+- Nhãn trên khung xem trước hiện chỉ có tiếng Việt; README các thứ tiếng khác ghi rõ điều này.
+- CLAUDE.md (mục 7a và câu chữ OCR) chưa sửa: bản nháp đang chờ bạn duyệt.
+## Kiểm chéo bằng AI và sửa lỗi (2026-12-20)
+- **Phím gõ ngay sau Enter bị nuốt (đã sửa).** Hook giữ phím cho tới khi vòng lặp xử lý Enter, và hàng đợi bị xoá khi gửi. Giờ app báo cho hook biết Enter có gửi hay không (`set_enter_sends`, cập nhật mỗi lần vẽ khung xem trước). Enter gửi và Shift+Enter thôi giữ phím ngay tại phím đó. Nếu app đoán sai (câu đổi trong hàng đợi), nó gọi `resume` hoặc `stop`.
+  - Phím đã tới game trong lúc đó được tính như phím giữ từ trước phiên: tự lặp bị giữ, nhả thì tới game. Bài thử ngẫu nhiên (20.000 chuỗi phím) tìm ra đúng lỗi kẹt phím này ở bản sửa đầu, và bản sửa thứ hai qua được.
+- **Shift+Enter mà Shift giữ quá 2 giây (đã sửa).** Trước đây câu bị bỏ mà không báo gì, và hẹn giờ còn chạy. Giờ phiên kết thúc đúng cách và khung xem trước báo "Chưa gửi".
+- **Script DDNet có thể làm kẹt Ctrl/Shift (đã sửa).** Phím bổ trợ giờ luôn được nhả trong `finally`.
+- **Câu dài:** thêm câu mẫu `;max` (433 ký tự), một hàng câu tiếng Việt gõ 113 phím, và so SHA-256 trong `run.ps1 -Phase matrix`. Edge 24/24. DDNet cắt câu quá khoảng 255 byte (giới hạn của game).
+## Kiểm chéo lần 2: Gemini và GPT (2026-12-20)
+Cả hai chưa đọc được mã, chỉ nêu các kịch bản cần kiểm tra. Mình kiểm từng kịch bản trên mã thật:
+- **Sửa: Enter đoán sai khi gõ nhanh.** Cờ "Enter sẽ gửi" chỉ đúng khi app đã xử lý hết các phím đang chờ. Nếu còn phím chờ, hook coi như Enter có thể không gửi và tiếp tục giữ phím. Trước đây, khi gõ nhanh một phím làm câu thành chưa trọn vẹn rồi Enter rồi W, phím W có thể lọt vào ô chat của game. Giờ trường hợp xấu nhất chỉ là mất một lần nhấn phím sau Enter.
+- **Sửa: trả lại clipboard cũ.** Giờ số thứ tự được kiểm tra trong lúc app đang giữ clipboard, nên không thể đè lên bản copy người dùng vừa làm.
+- **Sửa: phím Ctrl.** Nếu Windows chỉ nhận một phần chuỗi Ctrl+V, app vẫn gửi phím nhả Ctrl và V.
+- **Sửa: xoá câu khỏi RAM.** Câu đang chờ gửi, nội dung khung xem trước, byte ghi vào clipboard và clipboard cũ của người dùng đều được xoá khỏi RAM (zeroize, cùng crate với ime-core). Các chuỗi tạm khi định dạng khung xem trước được giải phóng nhưng không xoá: đây là giới hạn đã biết.
+- **Đã thử và bỏ: kiểm tra chủ sở hữu clipboard.** Lấy cửa sổ của tiến trình phụ làm chủ clipboard thì app khác phải chờ tiến trình phụ mỗi khi copy (`WM_DESTROYCLIPBOARD`), và bài thử bị mất bản copy của người dùng.
+- **Rủi ro chấp nhận: đọc số thứ tự clipboard.** Số được đọc ngay sau khi ghi; Windows đổi số khi đóng clipboard nên không đọc sớm hơn được. Một lần ghi chen vào trong vài micro-giây đó sẽ không bị phát hiện.
+- **Không phải lỗi, đã kiểm trên mã:**
+  - Watchdog gỡ hook khi W đang bị giữ: game chỉ nhận thêm một phím nhả (bất biến 1).
+  - Gỡ hook hai lần: `HOOK.swap(0)` là thao tác nguyên tử.
+  - Ctrl+V gửi bằng một lần `SendInput`.
+  - Cặp surrogate không bị chia đôi (`utf16_chunks`).
+  - Hàng đợi hook được cấp phát sẵn 128 chỗ khi cài hook.
+  - Khi đang gửi thì hook đã gỡ, nên watchdog không thoát giữa chừng.
+
+## Khung chọn vùng: luôn có đường thoát (2026-12-21)
+
+Người dùng bấm Ctrl+Alt+R thì không thấy gì, bấm thêm vài lần thì cả màn hình không bấm được, phải khởi động lại máy.
+
+- **Nguyên nhân:** quyền `region` chưa được bật trong `tauri.conf.json`. Trang của khung chọn vùng không nghe được sự kiện, không gọi được lệnh nào. Cửa sổ vô hình phủ kín màn hình, giữ bàn phím, không có đường thoát.
+- **Sửa:**
+  - Bật quyền `region`. Thêm bài kiểm tra `every_capability_file_is_enabled`.
+  - Trang hỏi `region_state` khi tải xong. Cửa sổ chỉ hiện sau `region_ready`.
+  - Năm lớp thoát phía Rust: Esc toàn cục tạm thời (`RegisterHotKey`, chỉ khi khung đang hiện, không phải hook bàn phím), bấm lại phím tắt, hết 2 s chờ trang, 20 s không động chuột hoặc cửa sổ khác lên trước 1 s, mục trên menu khay.
+- **Đường thử riêng cho bản debug:** biến môi trường `ZC_E2E_CONFIG_DIR` chỉ có tác dụng trong bản debug (`cfg(debug_assertions)`). Bản phát hành luôn dùng `%AppData%`. Bài thử build với `--config '{"identifier":"app.zeroconflict.translator.e2e"}'` để không đụng bản đã cài (khoá chạy một bản).
+- **Bài thử:** `tools/e2e/region-picker.ps1` đạt 7/7. Kết quả chi tiết ở `docs/USER_TEST_ISSUES.md`.
+
+## Gõ thẳng (Ctrl+Shift+G): AI dịch cả câu (2026-12-21)
+
+Người dùng báo: Ctrl+Shift+G dịch từng chữ, không dịch cả câu. Nguyên nhân: tầng dịch nhanh ghép nghĩa từng từ trong từ điển rồi đánh dấu "●" (gửi được) khi mọi từ đều có trong từ điển. Thiết kế mới theo câu trả lời của GPT (docs/HOI_GPT_DICH_GO_THANG.md) và yêu cầu Vietnamese Chat Normalizer của người dùng:
+
+- **AI là đường chính.** "●" chỉ còn cho câu là đúng một cụm có sẵn trong từ điển (ví dụ "gom lại" → "group up", "bạn ở đâu vậy"), để vẫn dùng được khi không có mạng. Câu có từ hai cụm trở lên luôn chờ AI. Câu ghép từng chữ không bao giờ được gửi (đúng CLAUDE.md 7a).
+- **Enter chờ AI tối đa 3 s** (`session::ENTER_WAIT`). Lúc đầu đặt 1,5 s theo đề xuất của GPT; khi kiểm tra bản cài với kết nối OmniRoute của người dùng (trả lời mất khoảng 2,5 s), nhiều câu không được gửi, nên nâng lên 3 s, vì CLAUDE.md xếp ổn định trên tốc độ. nếu câu đang ở "○", Enter hỏi AI ngay và gửi câu "✦" của đúng phiên bản câu đó khi có. Sửa câu trong lúc chờ thì huỷ, không gửi câu cũ lẫn câu mới. Quá giờ, AI lỗi, hoặc không có kết nối thì không gửi gì và khung xem trước nói lý do. Shift+Enter vẫn gửi tiếng Việt như đã gõ. Hook vẫn giữ phím trong lúc chờ (cờ "Enter sẽ gửi" tắt khi trạng thái là ○).
+- **Hỏi AI sau 350 ms ngừng gõ** (trước là 400 ms), và mở sẵn kết nối HTTPS tới nhà cung cấp khi phiên bắt đầu (một yêu cầu `rev = 0` rỗng qua pipe; app chỉ gửi HEAD không khoá, không chữ). Lần đo đầu tiên với Gemini thật: câu đầu tiên sau khi bắt đầu mất hơn 1,5 s vì phải bắt tay TLS.
+- **Gõ thẳng luôn dùng AI** khi có kết nối. Mục "Hỏi AI…" trong Cài đặt giờ chỉ áp dụng cho thanh dịch nhanh (Ctrl+Alt+T), vì ở đó mỗi lần ngừng gõ tốn một lượt gọi. Không đổi mặc định và không sửa file cài đặt của người dùng.
+- **Chuẩn hoá chữ viết tắt** (`ime-core/src/normalize.rs`) trước khi gửi AI: ko/kh/hok/hong, dc/đc, mn/mng, mk/mik, j, rùi, nx, cx, ib luôn được viết đủ; k, bn, gj, r, nt chỉ khi ngữ cảnh chắc chắn (k sau số là nghìn, bn trước "người/cái" là bao nhiêu, gj đứng đầu là "good job", r sau tên kỹ năng là chiêu R, nt chỉ khi sau là "cho/với"). Không thêm dấu, không sửa chính tả, không đụng từ có chữ số. Chữ người dùng thấy trên khung xem trước và khi Shift+Enter vẫn là chữ họ gõ.
+- **Prompt:** khi nguồn là tiếng Việt, thêm 4 quy tắc (dịch cả câu như chat tự nhiên, không dịch từng chữ; giữ nghĩa, phủ định, dạng câu hỏi, chủ ngữ bị lược; đọc chữ không dấu và viết tắt theo cả câu; giữ từ tiếng Anh và thuật ngữ game). Có hồ sơ game thì gửi kèm tối đa 12 thuật ngữ khớp trong câu, lấy từ hồ sơ có sẵn trong app (không lấy từ tiến trình phụ), đã làm sạch như tên game và ghi rõ "dữ liệu, không phải lệnh".
+- **Cache** có thêm ngữ cảnh game trong khoá, để cùng một câu ở hai game khác nhau không dùng lẫn bản dịch.
+- **Không làm:** không dùng tên model GPT gợi ý (không kiểm chứng được; người dùng tự chọn model). Không giới hạn số lượt gọi mỗi phút: hàng đợi chỉ giữ câu mới nhất và mỗi kết nối đã có hạn mức theo ngày.
+- **Kiểm tra:** 30 câu mẫu (`tests/data/chat_vi_en.json`, kèm bản dịch chuẩn) trong `tests/chat_reference.rs`; `tools/e2e/direct-typing-ai.ps1` 7/7 trên app thật với Mock; Gemini thật trên bản đã cài: xem docs/TESTING.md.
+
+## Pha T: đối chiếu báo cáo vấn đề mở (2026-12-21)
+
+Mỗi mục trong `docs/BAO_CAO_GUI_GPT_2026-12-21.md` được xếp vào một trong ba nhóm: đã sửa, hoãn có lý do, hoặc không còn phù hợp. Mỗi mục kèm bằng chứng, xem `docs/PHA_T_DANH_GIA.md`. Pha T có thêm hai bản sửa:
+
+- **Mỗi lần copy bị dịch hai lần.** Một số chương trình ghi clipboard hai lượt cho mỗi lần copy (OleSetClipboard rồi OleFlushClipboard). Trong lúc app chờ clipboard hết bận để đọc, lượt ghi thứ hai đã nằm trong hàng đợi. Nó được xử lý trễ, nên trông như một lần copy mới.
+  - Hậu quả: ở chế độ copy một lần, mỗi lần copy tốn hai lượt gọi API. Ở chế độ copy hai lần, một lần Ctrl+C có thể bị coi là copy hai lần.
+  - Cách sửa: sau khi đọc được chữ, bộ nghe ghi nhận số thứ tự clipboard hiện tại. Nếu đọc thất bại thì không ghi nhận, để notification sau vẫn được xử lý. Chế độ copy một lần cũng gộp các lượt ghi cách nhau dưới 40 ms.
+  - Đo bằng `soak.ps1`: 30 lần copy, trước khi sửa 60 lượt gọi, sau khi sửa 30.
+- **Enter chờ AI tối đa 3 s** (trước là 1,5 s), xem mục gõ thẳng ở trên.
+
+- **OCR chọn nhầm ngôn ngữ khi có nhiều gói:** gói tiếng Trung đọc chữ Hàn thành chuỗi nét rời (丿 卜 丨 匚), và chuỗi này từng có điểm cao hơn bản đọc đúng của gói tiếng Hàn. `core/region.rs::ocr_score` nay không tính điểm cho các nét rời. Đã thử thêm cách trừ điểm và cách tăng trọng số cho chữ riêng của ngôn ngữ; trên bộ câu thứ hai không cách nào tốt hơn, nên chọn cách đơn giản nhất.
+
+## Thêm 10 ngôn ngữ (2026-12-22)
+
+Người dùng yêu cầu "thêm 10 ngôn ngữ phổ biến" và "sửa luôn khỏi đợi GPT".
+
+- **Danh sách:** Nhật, Thái, Indonesia, Nga, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức, Thổ Nhĩ Kỳ, Ý. Chọn theo cộng đồng chat và game đông người. Chưa thêm tiếng Ả Rập: chữ viết từ phải sang trái cần sửa bố cục popup và bộ lọc ký tự BiDi.
+- **Tắt sẵn:** `Lang::DEFAULT_ENABLED` vẫn là 5 ngôn ngữ cũ, để Tab trong thanh nhập nhanh không phải bấm qua 14 ngôn ngữ. File cài đặt cũ giữ nguyên lựa chọn. Chiều đọc (copy) thì dịch được cả 15 ngôn ngữ mà không cần bật.
+- **Giao diện:** lúc đầu vẫn 5 thứ tiếng; cùng ngày đã thêm đủ 15 (xem mục dưới).
+- **Nhận diện chữ Latin** (`core/latin.rs`): danh sách từ ngắn thường gặp cộng chữ cái riêng. Không thêm thư viện (đã xem `whatlang` và `lingua`), vì chỉ cần trả lời "có phải tiếng của người dùng không", nhãn ngôn ngữ, và trả lời bằng tiếng nào. Bản dịch luôn để dịch vụ tự nhận ngôn ngữ nguồn.
+- **Lỗi cũ lộ ra và đã sửa:** dấu dùng chung (à é ô ã) từng đủ để coi là tiếng Việt, nên câu tiếng Pháp, Bồ, Tây Ban Nha bị bỏ qua, không dịch.
+- **OCR:** `pick_reading` chọn hệ chữ theo điểm như cũ, rồi chọn gói đúng ngôn ngữ trong hệ chữ đó (phồn thể hay giản thể theo chữ riêng, Nhật theo kana, Latin theo từ). Gói của 10 ngôn ngữ mới chỉ được dùng khi người dùng bật ngôn ngữ đó, nên mỗi lần chụp không chậm đi vì những gói không cần.
+- **Clipboard:** số thứ tự được lấy khi clipboard còn mở (`read_text_seq`).
+- **Mã DeepL** lấy từ `openapi.yaml` chính thức của DeepL (đọc 2026-12-22): đích tiếng Bồ là `PT-BR`, nguồn là `PT`.
+- **Dependency:** không thêm gói nào.
+
+## Giao diện 15 ngôn ngữ (2026-12-22)
+
+Người dùng hỏi "còn ngôn ngữ hiển thị thì sao, sao ko thêm vô?", rồi "thêm 10 ngôn ngữ".
+
+- **Một bộ từ điển** `src/i18n/*.json` cho cả giao diện và Rust (khay, lỗi). `UiLang` có 15 giá trị; máy Windows tiếng Nhật, Pháp… mở lần đầu sẽ thấy giao diện tiếng đó.
+- **Bản dịch do máy viết** từ `en.json`, chưa có người bản ngữ đọc lại. Tên phím giữ `Ctrl`, `Shift`, `Alt` như nhãn trong app (kể cả tiếng Đức). Tên tính năng của Windows (Ngôn ngữ và vùng, OCR) dịch theo nghĩa, có thể khác đôi chút với chữ trên Windows tiếng đó.
+- **Nạp khi cần:** 5 từ điển đầu nằm sẵn trong mọi cửa sổ. 10 từ điển sau là file riêng (`import.meta.glob`), chỉ cửa sổ nào dùng mới nạp; trong lúc nạp (vài ms) chữ hiện tiếng Anh. Nhờ vậy gói JS chung chỉ tăng ~2,8 KB thay vì ~320 KB, popup mở nhanh như cũ. Hook `useT` thay cho `makeT` ở 4 cửa sổ; ở bộ chọn vùng, hook được gọi trước lệnh `return` sớm.
+- **Test mới:** `dictionaries_are_translated` (Rust) báo lỗi nếu một từ điển còn trên 6% chuỗi giống hệt tiếng Anh (bắt bản chép chưa dịch); vitest nạp đủ 15 từ điển rồi kiểm tên ngôn ngữ và gợi ý gõ, và kiểm việc nạp khi cần.
+- **Kiểm tra trên app thật:** bản debug mở Cài đặt bằng tiếng Nhật, Thái, Nga, Đức; chữ hiện đủ, phông Nhật/Thái không vỡ.
+- **Dependency:** không thêm gói nào.

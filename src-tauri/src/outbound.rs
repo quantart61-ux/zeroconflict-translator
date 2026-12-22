@@ -13,6 +13,7 @@ use crate::core::pipeline::{Prepared, prepare_outbound};
 use crate::core::router::{BarMode, Direction, bar_mode, reply_lang, route_inbound, target_cycle};
 use crate::core::settings::Settings;
 use crate::platform::clipboard;
+use crate::translate::GameContext;
 use crate::{toast, translate, tray};
 use serde::Serialize;
 use std::time::Instant;
@@ -77,16 +78,30 @@ async fn cached_translate(
     source: Option<Lang>,
     target: Lang,
 ) -> Result<(String, Option<Lang>), OutboundError> {
+    cached_translate_in(app, text, source, target, &GameContext::default()).await
+}
+
+/// The cache key includes the game context: the same words can be different
+/// terms in another game.
+async fn cached_translate_in(
+    app: &AppHandle,
+    text: &str,
+    source: Option<Lang>,
+    target: Lang,
+    ctx: &GameContext,
+) -> Result<(String, Option<Lang>), OutboundError> {
     let state = app.state::<AppState>();
-    let hit = state.cache.guard().get(text, target).map(|h| (h.translated.clone(), h.detected_source));
+    let context = cache_context(ctx);
+    let hit = state.cache.guard().get_in(text, target, &context).map(|h| (h.translated.clone(), h.detected_source));
     if let Some((t, d)) = hit {
         return Ok((t, d.or(source)));
     }
-    let resp = translate::translate(app, text, source, target).await.map_err(|e| to_error(&e))?;
+    let resp = translate::translate_in(app, text, source, target, ctx).await.map_err(|e| to_error(&e))?;
     let detected = resp.detected_source.or(source);
-    state.cache.guard().put(
+    state.cache.guard().put_in(
         text,
         target,
+        &context,
         CachedTranslation {
             translated: resp.translated_text.clone(),
             detected_source: detected,
@@ -100,18 +115,34 @@ async fn cached_translate(
 /// they pause. Same preparation and RAM cache as `submit`, so pressing Enter on
 /// the same text afterwards costs nothing. Nothing is copied or kept in history.
 /// `native` is the language typed (direct typing is always Vietnamese).
+/// The bar asks only when "Ask the AI" is on (it costs a call per pause).
 pub async fn refine(app: &AppHandle, text: &str, native: Lang, target: Lang) -> Result<String, OutboundError> {
-    let s = app.state::<AppState>().settings_snapshot();
-    if !s.ai_refine {
+    if !app.state::<AppState>().settings_snapshot().ai_refine {
         return Err(OutboundError::new("refine_off"));
     }
+    refine_in(app, text, native, target, &GameContext::default()).await
+}
+
+/// Direct typing: the AI is how whole sentences are translated (2026-12-21
+/// review), so it is always asked while direct typing is on, with the game
+/// the user types into. The user turned direct typing on themselves.
+pub async fn refine_in(app: &AppHandle, text: &str, native: Lang, target: Lang, ctx: &GameContext) -> Result<String, OutboundError> {
     let prepared = prepare_outbound(text, native, target).map_err(|e| match e {
         SkipReason::Empty | SkipReason::TooShort => OutboundError::new("empty"),
         SkipReason::TooLong => OutboundError::new("text_too_long"),
         SkipReason::Sensitive(_) => OutboundError::new("sensitive_blocked"),
         _ => OutboundError::new("unknown"),
     })?;
-    Ok(cached_translate(app, &prepared.text, prepared.route.source, target).await?.0)
+    Ok(cached_translate_in(app, &prepared.text, prepared.route.source, target, ctx).await?.0)
+}
+
+/// Cache key part for a game context (empty without one).
+fn cache_context(ctx: &GameContext) -> String {
+    if ctx.name.is_empty() && ctx.glossary.is_empty() {
+        return String::new();
+    }
+    let terms: Vec<String> = ctx.glossary.iter().map(|(vi, en)| format!("{vi}={en}")).collect();
+    format!("{}|{}", ctx.name, terms.join(";"))
 }
 
 /// `text` is borrowed: the caller owns (and wipes) the only copy of the raw input.

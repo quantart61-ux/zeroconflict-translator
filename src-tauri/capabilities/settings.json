@@ -17,6 +17,8 @@
     "allow-set-paused",
     "allow-clear-ram-data",
     "allow-open-key-page",
-    "allow-copy-diagnostics"
+    "allow-copy-diagnostics",
+    "allow-open-region-picker",
+    "allow-ocr-languages"
   ]
 }

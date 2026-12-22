@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { ArrowRight, Check, CircleExclamationPoint } from "lucide-react";
 import { Keycap, Spinner } from "../../components/Pill";
-import { errorMessage, makeT } from "../../i18n";
+import { errorMessage, useT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import { asCmdError, LANG_BADGE } from "../../lib/types";
 import type { FastView, Lang, QuickInputState } from "../../lib/types";
@@ -50,7 +50,7 @@ export function QuickInputApp() {
   const reqRef = useRef(0);
   const finishTimer = useRef<number | undefined>(undefined);
   const ime = useImeGuard();
-  const t = useMemo(() => makeT(info.uiLang), [info.uiLang]);
+  const t = useT(info.uiLang);
   const valueRef = useRef(value);
   valueRef.current = value;
   const statusRef = useRef(status);

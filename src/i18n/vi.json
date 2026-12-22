@@ -23,7 +23,17 @@
     "en": "English",
     "zh-CN": "简体中文",
     "zh-TW": "繁體中文",
-    "ko": "한국어"
+    "ko": "한국어",
+    "ja": "日本語",
+    "th": "ไทย",
+    "id": "Bahasa Indonesia",
+    "ru": "Русский",
+    "es": "Español",
+    "pt": "Português (Brasil)",
+    "fr": "Français",
+    "de": "Deutsch",
+    "tr": "Türkçe",
+    "it": "Italiano"
   },
   "tray": {
     "target": "Ngôn ngữ đích",
@@ -34,6 +44,7 @@
     "historyEmpty": "(Trống)",
     "settings": "Mở Cài đặt",
     "quit": "Thoát",
+    "closeRegion": "Đóng khung chọn vùng",
     "leftToday": "Còn {left}/{limit} lượt hôm nay"
   },
   "errors": {
@@ -41,6 +52,7 @@
     "direct_typing_already_running": "Gõ thẳng vào game không bật được: bản thử bộ gõ đang chạy. Tắt nó rồi bật lại trong Cài đặt.",
     "direct_typing_hotkey_taken": "Gõ thẳng vào game không bật được: Ctrl+Shift+G đang bị app khác dùng. Tắt app đó rồi bật lại trong Cài đặt.",
     "direct_typing_start_failed": "Không khởi động được gõ thẳng vào game. Tắt rồi bật lại trong Cài đặt.",
+    "direct_typing_watchdog": "Gõ thẳng vào game bị treo nên đã tự tắt để trả bàn phím, không gửi gì. Tắt rồi bật lại trong Cài đặt.",
     "direct_typing_stopped": "Gõ thẳng vào game đã dừng bất ngờ, bàn phím đã được trả lại. Tắt rồi bật lại trong Cài đặt.",
     "missing_api_key": "Chưa có key dịch. Mở Cài đặt → Dịch & API → Lấy key miễn phí.",
     "invalid_api_key": "Key không hợp lệ hoặc đã bị xóa/thu hồi. Tạo key mới rồi dán lại trong Cài đặt → Dịch & API.",
@@ -64,6 +76,13 @@
     "forbidden": "Thao tác không được phép từ cửa sổ này.",
     "stale": "Yêu cầu cũ đã bị bỏ qua.",
     "unknown": "Đã xảy ra lỗi. Thử lại.",
+    "ocr_no_text": "Không thấy chữ trong vùng. Chọn lại khung chat (Ctrl+Alt+Shift+R), hoặc kiểm tra Windows đã cài nhận dạng chữ cho ngôn ngữ đó chưa (Cài đặt → Dịch vùng màn hình).",
+    "ocr_already_native": "Vùng này đã là tiếng của bạn, không cần dịch.",
+    "ocr_unavailable": "Windows chưa có nhận dạng chữ cho các ngôn ngữ bạn đọc. Thêm trong Cài đặt Windows → Time & language → Language & region (xem Cài đặt → Dịch vùng màn hình).",
+    "ocr_failed": "Windows không đọc được vùng này. Thử lại.",
+    "capture_failed": "Không chụp được vùng. Nếu game chạy Exclusive Fullscreen, hãy chuyển sang Borderless Windowed.",
+    "invalid_region": "Khung quá nhỏ. Hãy kéo khung quanh đoạn chat.",
+    "region_not_ready": "Không mở được màn hình chọn vùng nên app đã đóng nó để không chặn màn hình. Bấm phím tắt lần nữa.",
     "config": {
       "endpoint_not_https": "Endpoint phải dùng https:// (riêng cổng chạy trên chính máy này được dùng http://localhost).",
       "endpoint_invalid": "Endpoint không hợp lệ (không được chứa ?, # hoặc ký tự lạ).",
@@ -106,7 +125,15 @@
     "previewBadge": "XEM THỬ",
     "error": "Lỗi",
     "copied": "Đã chép",
-    "backTitle": "Nghĩa của câu bạn sắp gửi"
+    "backTitle": "Nghĩa của câu bạn sắp gửi",
+    "translating": "Đang dịch…",
+    "pinned": "Đã ghim"
+  },
+  "region": {
+    "hint": "Kéo khung quanh đoạn chat bạn muốn đọc",
+    "keys": "Enter: giữ vùng hiện tại · Esc: hủy",
+    "keysFirst": "App sẽ nhớ vùng này: lần sau chỉ cần bấm một phím · Esc: hủy",
+    "current": "Vùng hiện tại"
   },
   "quickInput": {
     "placeholder": "Gõ câu để gửi · dán tin để đọc nghĩa",
@@ -171,7 +198,9 @@
         "en": "Tiếng Anh không cần bộ gõ, cứ gõ như thường.",
         "zh-CN": "Bạn gõ tiếng Trung giản thể bằng bộ gõ của Windows (Microsoft Pinyin, Wubi…). Thanh dịch nhanh chờ bạn chọn xong chữ trong danh sách gợi ý, nên Enter không bao giờ gửi một từ gõ dở.",
         "zh-TW": "Bạn gõ tiếng Trung phồn thể bằng bộ gõ của Windows (Chú âm/Zhuyin, Thương Hiệt/Cangjie, Pinyin…). Thanh dịch nhanh chờ bạn chọn xong chữ trong danh sách gợi ý, nên Enter không bao giờ gửi một từ gõ dở.",
-        "ko": "Bạn gõ tiếng Hàn bằng bộ gõ tiếng Hàn của Windows (Dubeolsik). Thanh dịch nhanh chờ bạn gõ xong từng âm tiết, nên Enter không bao giờ gửi một chữ gõ dở."
+        "ko": "Bạn gõ tiếng Hàn bằng bộ gõ tiếng Hàn của Windows (Dubeolsik). Thanh dịch nhanh chờ bạn gõ xong từng âm tiết, nên Enter không bao giờ gửi một chữ gõ dở.",
+        "ja": "Bạn gõ tiếng Nhật bằng bộ gõ của Windows (Microsoft IME). Thanh dịch nhanh chờ bạn chọn xong chữ Hán, nên Enter không bao giờ gửi một từ gõ dở.",
+        "plain": "Bạn gõ ngôn ngữ này bằng bàn phím của nó trong Windows, không cần bộ gõ riêng."
       },
       "directOnlyVi": "Chế độ gõ thẳng hiện chỉ dành cho tiếng Việt. Nó đọc phím trước khi bộ gõ của Windows biến phím thành chữ, nên không thấy được Pinyin, Chú âm hay Hangul. Hãy dùng thanh dịch nhanh ({hotkey}): nó chạy cùng bộ gõ của bạn trong mọi ứng dụng.",
       "directWarn": "Rủi ro anti-cheat: app không đụng vào game, nhưng một số anti-cheat (Vanguard, EAC, BattlEye…) có thể coi hook bàn phím và phím giả lập là đáng ngờ. Lệnh cấm có thể theo cả máy, nên dùng tài khoản phụ không bảo vệ được tài khoản chính. Với game có anti-cheat nặng, hãy dùng thanh gõ nhanh thay thế.",
@@ -185,13 +214,24 @@
       "replyFollowsHint": "Vừa đọc tin tiếng Hàn thì câu bạn gõ tiếp theo tự dịch sang tiếng Hàn.",
       "fastTranslate": "Dịch nhanh khi đang gõ (Việt → Anh)",
       "fastTranslateHint": "Câu tiếng Anh hiện ngay theo từng phím, từ từ điển chat có sẵn trong máy. Nếu hiểu hết mọi từ thì Enter gửi luôn, không tốn lượt API và không cần mạng. Shift+Enter để dịch bằng AI.",
-      "aiRefine": "Hỏi AI khi có từ lạ",
-      "aiRefineHint": "Khi câu dịch nhanh còn từ chưa có trong từ điển, app hỏi AI ngay lúc bạn ngừng gõ (0,4 giây), để Enter gửi luôn câu AI mà không phải đợi. Dùng kết nối API của bạn, cả khi gõ thẳng.",
+      "aiRefine": "Hỏi AI khi đang gõ ở thanh dịch nhanh",
+      "aiRefineHint": "Ở thanh dịch nhanh (Ctrl+Alt+T), app hỏi AI ngay lúc bạn ngừng gõ (0,4 giây), để Enter gửi luôn câu AI mà không phải đợi. Mỗi lần ngừng gõ tốn một lượt API. Gõ thẳng (Ctrl+Shift+G) luôn dịch cả câu bằng AI, không phụ thuộc mục này.",
       "backTranslate": "Dịch ngược để kiểm tra",
       "backTranslateHint": "Sau khi chép câu đã dịch, popup hiện thêm nghĩa của câu đó bằng ngôn ngữ của bạn, để chắc chắn trước khi gửi. Tốn thêm 1 lượt mỗi câu."
     },
     "overlay": {
       "sectionToast": "Toast dịch",
+      "motion": "Cách ô dịch di chuyển",
+      "motions": {
+        "anchored": "Đứng yên, cuộn để đọc",
+        "follow": "Bám theo chuột"
+      },
+      "motionHint": {
+        "anchored": "Ô dịch đứng ở vị trí chọn bên dưới. Đưa chuột vào ô: ô ngừng đếm giờ, hiện hết chữ và lăn chuột để cuộn. Đưa chuột ra thì ô tắt sau một lát.",
+        "follow": "Ô dịch nằm ngay cạnh con trỏ và di chuyển theo, gần mép màn hình thì tự lật sang phía kia. Bấm phím ghim để giữ ô đứng yên, rồi đưa chuột vào để cuộn."
+      },
+      "pin": "Ghim ô dịch",
+      "pinHint": "Bấm để giữ bản dịch đang hiện trên màn hình (ngừng đếm giờ, ngừng bám chuột). Bấm lần nữa để ô tự tắt.",
       "corner": "Vị trí",
       "corners": {
         "top-left": "Trên trái",
@@ -209,6 +249,23 @@
       "fullscreenNote": "Overlay không can thiệp game nên chỉ hiện trên game chạy Borderless Windowed hoặc Windowed, không hiện trên Exclusive Fullscreen.",
       "spot": "Vị trí popup",
       "spotHint": "Bấm hoặc kéo tới chỗ khung chat của game trên màn hình, rồi bấm Xem thử để kiểm tra."
+    },
+    "region": {
+      "section": "Dịch vùng màn hình",
+      "desc": "Dành cho game không copy được chat. Chọn khung chat một lần; sau đó bấm một phím là Windows tự đọc chữ (OCR có sẵn) và hiện bản dịch. Màn hình chỉ được đọc khi bạn bấm phím, không bao giờ liên tục, và ảnh bị xóa ngay sau đó.",
+      "area": "Vùng",
+      "areaSet": "Đã lưu một vùng. Chọn lại nếu bạn dời khung chat hoặc đổi độ phân giải.",
+      "areaNone": "Chưa có vùng. Lần đầu bấm phím cũng sẽ mở màn hình chọn vùng.",
+      "pick": "Chọn vùng",
+      "repick": "Chọn lại",
+      "hotkey": "Đọc vùng",
+      "hotkeyHint": "Đọc các dòng mới nhất ở cuối vùng.",
+      "hotkeyPick": "Chọn vùng mới",
+      "ocr": "Ngôn ngữ nhận dạng chữ của Windows",
+      "ocrHint": "Windows đọc chữ bằng các gói ngôn ngữ đã cài trên máy.",
+      "ocrMissing": "Còn thiếu: {langs}. Để đọc được, mở Cài đặt Windows → Time & language → Language & region, thêm ngôn ngữ đó và đảm bảo tính năng \"Optical character recognition\" của nó đã được cài.",
+      "ocrNoPack": "Windows không có gói đọc chữ {langs} từ màn hình. Copy để dịch thì vẫn được.",
+      "ocrNone": "Chưa cài ngôn ngữ nào"
     },
     "provider": {
       "sectionProvider": "Nhà cung cấp dịch",

@@ -23,7 +23,17 @@
     "en": "English",
     "zh-CN": "简体中文",
     "zh-TW": "繁體中文",
-    "ko": "한국어"
+    "ko": "한국어",
+    "ja": "日本語",
+    "th": "ไทย",
+    "id": "Bahasa Indonesia",
+    "ru": "Русский",
+    "es": "Español",
+    "pt": "Português (Brasil)",
+    "fr": "Français",
+    "de": "Deutsch",
+    "tr": "Türkçe",
+    "it": "Italiano"
   },
   "tray": {
     "target": "目標語言",
@@ -34,6 +44,7 @@
     "historyEmpty": "（空）",
     "settings": "開啟設定",
     "quit": "結束",
+    "closeRegion": "關閉區域選擇",
     "leftToday": "今天還剩 {left}/{limit} 次請求"
   },
   "errors": {
@@ -41,6 +52,7 @@
     "direct_typing_already_running": "直接輸入無法啟動：輸入測試工具正在執行。請先關閉它，再到設定中重新開啟直接輸入。",
     "direct_typing_hotkey_taken": "直接輸入無法啟動：另一個應用程式佔用了 Ctrl+Shift+G。請關閉該應用程式，再到設定中重新開啟直接輸入。",
     "direct_typing_start_failed": "直接輸入無法啟動。請在設定中關閉後再開啟。",
+    "direct_typing_watchdog": "直接輸入無回應，已自動結束以恢復鍵盤，未傳送任何內容。請在設定中關閉後再開啟。",
     "direct_typing_stopped": "直接輸入意外停止，鍵盤已恢復正常。請在設定中關閉後再開啟。",
     "missing_api_key": "還沒有翻譯金鑰。請開啟 設定 → 翻譯與 API → 取得免費金鑰。",
     "invalid_api_key": "金鑰無效、已刪除或已被撤銷。請建立新金鑰，並貼到 設定 → 翻譯與 API。",
@@ -64,6 +76,13 @@
     "forbidden": "此視窗不允許執行這個動作。",
     "stale": "已忽略一個過時的請求。",
     "unknown": "發生問題，請重試。",
+    "ocr_no_text": "區域中沒有找到文字。請重新選擇聊天框（Ctrl+Alt+Shift+R），或確認 Windows 已安裝該語言的文字辨識（設定 → 螢幕區域）。",
+    "ocr_already_native": "該區域已經是你的語言，不需要翻譯。",
+    "ocr_unavailable": "Windows 沒有你所閱讀語言的文字辨識。請在 Windows 設定 → 時間與語言 → 語言與地區中新增（詳見 設定 → 螢幕區域）。",
+    "ocr_failed": "Windows 無法讀取該區域，請再試一次。",
+    "capture_failed": "無法擷取該區域。如果遊戲為獨佔全螢幕，請切換為無邊框視窗。",
+    "invalid_region": "框太小了。請框選聊天區域。",
+    "region_not_ready": "區域選擇畫面未能載入，已自動關閉以免擋住螢幕。請再按一次快捷鍵。",
     "config": {
       "endpoint_not_https": "端點位址必須使用 https://（只有本機上的閘道可以使用 http://localhost）。",
       "endpoint_invalid": "端點位址無效（不能包含 ?、# 或特殊字元）。",
@@ -106,7 +125,15 @@
     "previewBadge": "預覽",
     "error": "錯誤",
     "copied": "已複製",
-    "backTitle": "你的訊息的意思"
+    "backTitle": "你的訊息的意思",
+    "translating": "正在翻譯…",
+    "pinned": "已釘選"
+  },
+  "region": {
+    "hint": "拖曳框選你要閱讀的聊天區域",
+    "keys": "Enter：保留目前區域 · Esc：取消",
+    "keysFirst": "應用程式會記住它：下次按一個鍵即可讀取 · Esc：取消",
+    "current": "目前區域"
   },
   "quickInput": {
     "placeholder": "輸入要送出的內容 · 貼上訊息即可閱讀",
@@ -170,7 +197,9 @@
         "en": "英語不需要輸入法，照常輸入即可。",
         "zh-CN": "簡體中文用 Windows 輸入法輸入（微軟拼音、五筆…）。快速列會等你從候選清單中選好字，所以按 Enter 不會送出打了一半的詞。",
         "zh-TW": "繁體中文用 Windows 輸入法輸入（注音、倉頡、拼音…）。快速列會等你從候選清單中選好字，所以按 Enter 不會送出打了一半的詞。",
-        "ko": "韓語用 Windows 韓語輸入法（兩套式）輸入。快速列會等每個音節打完，所以按 Enter 不會送出打了一半的字。"
+        "ko": "韓語用 Windows 韓語輸入法（兩套式）輸入。快速列會等每個音節打完，所以按 Enter 不會送出打了一半的字。",
+        "ja": "日語用 Windows 輸入法輸入（Microsoft IME）。快速列會等你完成漢字轉換，所以按 Enter 不會送出打了一半的詞。",
+        "plain": "這種語言用 Windows 中對應的鍵盤配置輸入，不需要輸入法。"
       },
       "directOnlyVi": "直接輸入目前只支援越南語。它在 Windows 輸入法把按鍵變成文字之前讀取按鍵，所以看不到拼音、注音或韓文的輸入過程。請使用快速列（{hotkey}）：它在任何應用程式中都能配合你的輸入法。",
       "directWarn": "反作弊風險：本應用程式從不接觸遊戲，但部分反作弊系統（Vanguard、EAC、BattlEye…）可能會把鍵盤掛鉤和模擬按鍵視為可疑。封鎖可能針對整台電腦，所以分身帳號也保護不了你的主帳號。反作弊嚴格的遊戲請改用快速輸入列。",
@@ -185,13 +214,24 @@
       "replyFollowsHint": "讀完一則韓語訊息後，你的下一則訊息會翻譯成韓語。",
       "fastTranslate": "邊打字邊翻譯（越南語 → 英語）",
       "fastTranslateHint": "英文句子隨著你打字立即出現，來自儲存在你電腦上的聊天詞庫。如果每個詞都認得，按 Enter 立即送出，不用 API、不用連網。Shift+Enter 用 AI 翻譯。",
-      "aiRefine": "遇到生詞時詢問 AI",
-      "aiRefineHint": "當即時翻譯中有詞庫不認得的詞時，你一停止打字（0.4 秒），應用程式就會詢問 AI，這樣按 Enter 時不用等待就能送出 AI 的句子。會使用你的 API 連線，直接輸入時也是如此。",
+      "aiRefine": "在快速輸入列打字時詢問 AI",
+      "aiRefineHint": "在快速輸入列（Ctrl+Alt+T）中，你一停止打字（0.4 秒）應用程式就會詢問 AI，按 Enter 時不用等待就能送出 AI 的句子。每次停頓會使用一次 API 呼叫。直接輸入（Ctrl+Shift+G）不論此項如何設定，一律用 AI 翻譯整句。",
       "backTranslate": "回譯檢查",
       "backTranslateHint": "複製譯文後，彈窗還會顯示它用你的語言是什麼意思，方便送出前檢查。每則訊息多用 1 次請求。"
     },
     "overlay": {
       "sectionToast": "翻譯彈窗",
+      "motion": "彈出視窗移動方式",
+      "motions": {
+        "anchored": "固定位置，捲動閱讀",
+        "follow": "跟隨滑鼠"
+      },
+      "motionHint": {
+        "anchored": "彈出視窗停在下方選擇的位置。把滑鼠移到視窗上：停止倒數，顯示全部文字，可用滾輪捲動。移開後稍等片刻關閉。",
+        "follow": "彈出視窗緊貼滑鼠指標並隨之移動，靠近螢幕邊緣時自動換到另一側。按釘選鍵讓它停住，然後可以移上去捲動。"
+      },
+      "pin": "釘選彈出視窗",
+      "pinHint": "按下後目前譯文一直留在螢幕上（停止倒數，不再跟隨滑鼠）。再按一次讓它關閉。",
       "corner": "位置",
       "corners": {
         "top-left": "左上",
@@ -209,6 +249,23 @@
       "fullscreenNote": "彈窗從不接觸遊戲，因此只能顯示在無邊框視窗或視窗模式的遊戲上方，不能顯示在獨佔全螢幕的遊戲上方。",
       "spot": "彈窗位置",
       "spotHint": "點擊或拖曳到螢幕上遊戲聊天框所在的位置，然後按「預覽彈窗」檢查。"
+    },
+    "region": {
+      "section": "翻譯螢幕區域",
+      "desc": "用於無法複製聊天的遊戲。只需選擇一次聊天框；之後按一個鍵，Windows 內建的文字辨識（OCR）就會讀取並顯示譯文。只有按鍵時才讀取螢幕，從不持續讀取，影像隨即刪除。",
+      "area": "區域",
+      "areaSet": "已儲存區域。若移動了聊天框或變更了解析度，請重新選擇。",
+      "areaNone": "尚未選擇區域。第一次按鍵也會開啟選擇畫面。",
+      "pick": "選擇區域",
+      "repick": "重新選擇",
+      "hotkey": "讀取區域",
+      "hotkeyHint": "讀取區域底部最新的幾行。",
+      "hotkeyPick": "選擇新區域",
+      "ocr": "Windows 文字辨識語言",
+      "ocrHint": "Windows 使用本機已安裝的語言套件辨識文字。",
+      "ocrMissing": "缺少：{langs}。要辨識這些語言，請開啟 Windows 設定 → 時間與語言 → 語言與地區，新增該語言，並確認已安裝其選用功能「光學字元辨識」。",
+      "ocrNoPack": "Windows 沒有可從螢幕辨識{langs}的語言套件。複製文字仍可翻譯。",
+      "ocrNone": "未安裝"
     },
     "provider": {
       "sectionProvider": "翻譯服務",

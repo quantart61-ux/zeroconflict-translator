@@ -12,12 +12,24 @@ use serde::{Deserialize, Serialize};
 /// Longest line either side accepts (the session buffer is capped far below).
 pub const MAX_LINE: usize = 4096;
 
+/// `rev` of a warm-up request: sent with empty text when a session starts,
+/// so the app opens its HTTPS connection to the AI provider before the first
+/// sentence (a bare request without key or text; found by the 2026-12-21 run:
+/// the first sentence after start took over 1.5 s). A real request always has
+/// typed text, so its revision is at least 1. The app answers with an empty
+/// reply that the helper ignores.
+pub const WARM_UP: u64 = 0;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
     pub session: u64,
     pub rev: u64,
     /// The sentence as the preview shows it in Vietnamese.
     pub text: String,
+    /// The game profile of the window typed into (`games::by_id`), so the
+    /// app can send that game's terms to the AI. Absent from older helpers.
+    #[serde(default)]
+    pub game: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +65,7 @@ mod tests {
 
     #[test]
     fn round_trip_on_one_line() {
-        let req = Request { session: 3, rev: 7, text: "địch\nở \"bụi\"".into() };
+        let req = Request { session: 3, rev: 7, text: "địch\nở \"bụi\"".into(), game: Some("lol".into()) };
         let line = encode(&req);
         assert_eq!(line.matches('\n').count(), 1, "exactly one line");
         assert_eq!(decode::<Request>(&line), Some(req));
@@ -62,10 +74,16 @@ mod tests {
     }
 
     #[test]
+    fn a_request_without_game_from_an_older_helper_still_reads() {
+        let r: Request = decode("{\"session\":1,\"rev\":2,\"text\":\"x\"}").unwrap();
+        assert_eq!(r.game, None);
+    }
+
+    #[test]
     fn rejects_garbage_and_oversized_lines() {
         assert_eq!(decode::<Request>("not json"), None);
         assert_eq!(decode::<Request>("{\"session\":1}"), None);
-        let huge = encode(&Request { session: 1, rev: 1, text: "a".repeat(MAX_LINE) });
+        let huge = encode(&Request { session: 1, rev: 1, text: "a".repeat(MAX_LINE), game: None });
         assert_eq!(decode::<Request>(&huge), None);
     }
 }

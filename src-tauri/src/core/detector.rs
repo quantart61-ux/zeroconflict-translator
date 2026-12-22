@@ -1,8 +1,10 @@
 //! Unicode-first language detector (no network, no model files).
 //!
-//! Order of precedence: Hangul -> Han -> Vietnamese diacritics -> Latin.
+//! Order of precedence: Hangul -> kana -> Han -> Thai -> Cyrillic -> letters
+//! only Vietnamese has -> word lists for Latin letters (`latin.rs`).
 
 use super::lang::Lang;
+use super::latin;
 
 /// Result of script-based detection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -11,10 +13,15 @@ pub enum Detected {
     /// Chinese; the variant is a best-effort hint only.
     Zh(Lang),
     Vi,
+    /// Japanese, Thai or Russian: a script of its own.
+    Script(Lang),
+    /// Spanish, French, Indonesian...: recognized by its words, less certain.
+    Latin(Lang),
     En,
-    /// Latin text that looks like unaccented Vietnamese shorthand.
+    /// Latin text that looks like unaccented Vietnamese shorthand, or accented
+    /// text no word list settles.
     UnknownLatin,
-    /// No letters from a Phase-1 script (or an unsupported script).
+    /// No letters, or an unsupported script.
     Unknown,
 }
 
@@ -25,6 +32,7 @@ impl Detected {
             Detected::Ko => Some(Lang::Ko),
             Detected::Zh(l) => Some(l),
             Detected::Vi => Some(Lang::Vi),
+            Detected::Script(l) | Detected::Latin(l) => Some(l),
             Detected::En => Some(Lang::En),
             Detected::UnknownLatin | Detected::Unknown => None,
         }
@@ -36,6 +44,7 @@ impl Detected {
             Detected::Ko => "KO",
             Detected::Zh(_) => "ZH",
             Detected::Vi => "VI",
+            Detected::Script(l) | Detected::Latin(l) => l.badge(),
             Detected::En => "EN",
             Detected::UnknownLatin | Detected::Unknown => "AUTO",
         }
@@ -66,6 +75,17 @@ fn is_vi_letter(c: char) -> bool {
     c.to_lowercase().any(|l| VI_LETTERS.contains(l))
 }
 
+fn is_thai(c: char) -> bool {
+    matches!(c as u32, 0x0E01..=0x0E5B)
+}
+
+fn is_cyrillic(c: char) -> bool {
+    matches!(c as u32, 0x0400..=0x04FF)
+}
+
+/// Cyrillic letters Russian does not have (Ukrainian, Belarusian, Serbian...).
+const NOT_RUSSIAN: &str = "іїєґўјљњћђџ";
+
 /// Distinctive unaccented Vietnamese chat tokens (lowercase).
 const VI_SHORTHAND: &[&str] = &[
     "khong", "ko", "hok", "k0", "duoc", "dc", "roi", "chua", "nhe", "nha", "vay", "zay", "oi",
@@ -74,10 +94,13 @@ const VI_SHORTHAND: &[&str] = &[
     "muon", "dau", "ve", "len", "xuong", "di", "an", "ban", "cho", "dung", "duoi", "trong",
 ];
 
-const TRAD_ONLY: &str = "這們個來說會對時麼後點過還頭見覺學開關問題實發體經樣應該為爲與讓總從給錢氣電話機車東書買賣歡嗎們隊殺贏輸裝戰圖";
-const SIMP_ONLY: &str = "这们个来说会对时么后点过还头见觉学开关问题实发体经样应该为与让总从给钱气电话机车东书买卖欢吗队杀赢输装战图";
+// Common characters written differently in the two scripts.
+const TRAD_ONLY: &str = "這們個來說會對時麼後點過還頭見覺學開關問題實發體經樣應該為與讓總從給錢氣電話機車東書買賣歡嗎隊殺贏輸裝戰圖請謝裡沒幫師補藥場廣馬龍魚鳥門間長張難離邊進遠運連選換組級線紅綠藍黃單雙剛則動務區華衛壓厲號聽員園圍國塊壞聲處備復夠獎媽孫寶寵審將歲島幣帶庫棄彈強歸錄當憶懷態戀惡願戲護報擔擁擇掛揮損據擺擊斷無舊顯暫術條極槍標樹橋夢檢樓歐殘毀漢湯溝淚淺測濟濃漲溫滿滅燈靈爐熱愛牽狀獨獵豬現環療鹽監蓋盤禮種積稱穩窮筆簡糧緊約紀純練終紹結絕統繼續維編縮網羅聯聰職腦脫節蘇榮獲慮雖蠻觀規視認討訓記許論設訪證評識訴詞試誠語誤讀課誰調談負財責敗貨質貪貴費貼資賞賺賽趕躍蹤轉輪軟輕較輔輛輩達遷遲適遞邏遺郵釋針鐘鋼鑽鐵銅銀鎖錯鍵鎮鏡閃閉闖閒鬧陣階際陸險隨隱霧靜頁頂項順須顧預領頻顏風飛飯飲館驅驗騎騙鮮雞麥齊齒";
+const SIMP_ONLY: &str = "这们个来说会对时么点过还头见觉学开关问题实发体经样应该为与让总从给钱气电话机车东书买卖欢吗队杀赢输装战图请谢没帮师补药场广马龙鱼鸟门间长张难离边进远运连选换组级线红绿蓝黄单双刚则动务区华卫压厉号听员园围国块坏声处备复够奖妈孙宝宠审将岁岛币带库弃弹强归录当忆怀态恋恶愿戏护报担拥择挂挥损据摆击断无旧显暂术条极枪标树桥梦检楼欧残毁汉汤沟泪浅测济浓涨温满灭灯灵炉热爱牵状独猎猪现环疗盐监盖盘礼种积称稳穷笔简粮紧约纪纯练终绍结绝统继续维编缩网罗联聪职脑脱节苏荣获虑虽蛮观规视认讨训记许论设访证评识诉词试诚语误读课谁调谈负财责败货质贪贵费贴资赏赚赛赶跃踪转轮软轻较辅辆辈达迁迟适递逻遗邮释针钟钢钻铁铜银锁错键镇镜闪闭闯闲闹阵阶际陆险随隐雾静页顶项顺须顾预领频颜风飞饭饮馆驱验骑骗鲜鸡麦齐齿";
 
-fn chinese_variant(text: &str) -> Lang {
+/// The Chinese script `text` is written in, from characters only one of the
+/// two uses; `None` when it has none, or as many of each.
+pub fn chinese_script(text: &str) -> Option<Lang> {
     let mut trad = 0usize;
     let mut simp = 0usize;
     for c in text.chars() {
@@ -88,7 +111,11 @@ fn chinese_variant(text: &str) -> Lang {
             simp += 1;
         }
     }
-    if trad > simp { Lang::ZhTw } else { Lang::ZhCn }
+    match trad.cmp(&simp) {
+        std::cmp::Ordering::Greater => Some(Lang::ZhTw),
+        std::cmp::Ordering::Less => Some(Lang::ZhCn),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 fn latin_tokens(text: &str) -> Vec<String> {
@@ -112,12 +139,38 @@ fn looks_like_unaccented_vi(text: &str) -> bool {
     markers >= 2 && markers * 2 >= tokens.len()
 }
 
-/// Detect the dominant Phase-1 language of `text`.
+/// Text in Latin letters. `accented`: it has letters outside a-z.
+fn detect_latin(text: &str, accented: bool) -> Detected {
+    // A combining mark (decomposed input) is only expected from Vietnamese.
+    if latin::has_vi_only_letter(text) || text.chars().any(is_vi_combining) {
+        return Detected::Vi;
+    }
+    let guess = latin::guess(text);
+    let points = guess.map_or(0, |g| g.points);
+    if looks_like_unaccented_vi(text) && points <= vi_shorthand_markers(text) * 2 {
+        return Detected::UnknownLatin;
+    }
+    match guess {
+        Some(g) if g.points > g.second => match g.lang {
+            Lang::Vi => Detected::Vi,
+            Lang::En => Detected::En,
+            l => Detected::Latin(l),
+        },
+        // Two other languages tie (Spanish and Portuguese share many words):
+        // not English, so an English reader still gets it translated.
+        Some(g) if g.lang != Lang::En => Detected::UnknownLatin,
+        _ if accented => Detected::UnknownLatin,
+        // Plain letters no list knows ("go mid 123"): treated as English chat.
+        _ => Detected::En,
+    }
+}
+
+/// Detect the dominant language of `text`.
 pub fn detect(text: &str) -> Detected {
     let mut hangul = 0usize;
     let mut han = 0usize;
     let mut kana = 0usize;
-    let mut vi = 0usize;
+    let (mut thai, mut cyrillic, mut vi) = (0usize, 0usize, 0usize);
     let mut latin = 0usize;
     let mut other_letters = 0usize;
     let mut prev_latin = false;
@@ -129,6 +182,10 @@ pub fn detect(text: &str) -> Detected {
             han += 1;
         } else if is_kana(c) {
             kana += 1;
+        } else if is_thai(c) {
+            thai += 1;
+        } else if is_cyrillic(c) {
+            cyrillic += 1;
         } else if is_vi_combining(c) && prev_latin {
             vi += 1;
         } else if c.is_ascii_alphabetic() {
@@ -146,24 +203,22 @@ pub fn detect(text: &str) -> Detected {
     if hangul > 0 && hangul >= han {
         return Detected::Ko;
     }
-    if han > 0 {
-        // Han + kana is Japanese: not a Phase-1 language, let the provider decide.
-        if kana > 0 {
-            return Detected::Unknown;
-        }
-        return Detected::Zh(chinese_variant(text));
-    }
+    // Chinese never has kana; Japanese nearly always does.
     if kana > 0 {
-        return Detected::Unknown;
+        return Detected::Script(Lang::Ja);
     }
-    if vi > 0 {
-        return Detected::Vi;
+    if han > 0 {
+        return Detected::Zh(chinese_script(text).unwrap_or(Lang::ZhCn));
     }
-    if latin > 0 && latin >= other_letters {
-        if looks_like_unaccented_vi(text) {
-            return Detected::UnknownLatin;
-        }
-        return Detected::En;
+    if thai > 0 {
+        return Detected::Script(Lang::Th);
+    }
+    if cyrillic > 0 && cyrillic >= latin {
+        let other = text.chars().flat_map(char::to_lowercase).any(|c| NOT_RUSSIAN.contains(c));
+        return if other { Detected::Unknown } else { Detected::Script(Lang::Ru) };
+    }
+    if vi + latin + other_letters > 0 && latin + vi >= other_letters {
+        return detect_latin(text, vi + other_letters > 0);
     }
     Detected::Unknown
 }
@@ -216,7 +271,29 @@ mod tests {
     #[test]
     fn unsupported_or_empty() {
         assert_eq!(detect("123 !!! 🎮"), Detected::Unknown);
-        assert_eq!(detect("こんにちは"), Detected::Unknown);
-        assert_eq!(detect("日本語です"), Detected::Unknown);
+        assert_eq!(detect("Привіт, як справи? Її"), Detected::Unknown); // Ukrainian
+        assert_eq!(detect("مرحبا"), Detected::Unknown);
+    }
+
+    #[test]
+    fn languages_added_in_2026_12() {
+        assert_eq!(detect("こんにちは"), Detected::Script(Lang::Ja));
+        assert_eq!(detect("日本語です"), Detected::Script(Lang::Ja));
+        assert_eq!(detect("ช่วยด้วย"), Detected::Script(Lang::Th));
+        assert_eq!(detect("где ты? go mid"), Detected::Script(Lang::Ru));
+        assert_eq!(detect("¿Dónde estás?"), Detected::Latin(Lang::Es));
+        assert_eq!(detect("tolong saya, ada musuh"), Detected::Latin(Lang::Id));
+    }
+
+    /// Marks French, Spanish or Portuguese also use are not Vietnamese by
+    /// themselves: these messages used to be skipped as "already Vietnamese".
+    #[test]
+    fn shared_accents_are_not_vietnamese() {
+        for t in ["où es-tu ?", "ça va être chaud", "está aqui", "não sei", "perché no", "é meu"] {
+            assert_ne!(detect(t), Detected::Vi, "{t}");
+        }
+        for t in ["có ai không", "tôi là ai", "không", "nhà mình", "à", "chào anh em"] {
+            assert_eq!(detect(t), Detected::Vi, "{t}");
+        }
     }
 }

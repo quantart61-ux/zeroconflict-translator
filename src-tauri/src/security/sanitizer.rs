@@ -90,7 +90,14 @@ static SOURCE_TAG: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Remove every delimiter variant (used on model output).
 pub fn strip_source_tags(text: &str) -> String {
-    SOURCE_TAG.replace_all(text, "").into_owned()
+    // Removing one tag can join its neighbours into a new one
+    // ("＜<source_text>SOURCE_TEXT" -> "＜SOURCE_TEXT"), so repeat until none is
+    // left. Each pass removes at least one character, so this ends.
+    let mut s = SOURCE_TAG.replace_all(text, "").into_owned();
+    while SOURCE_TAG.is_match(&s) {
+        s = SOURCE_TAG.replace_all(&s, "").into_owned();
+    }
+    s
 }
 
 /// Neutralize any literal `<source_text>` / `</source_text>` (incl. spacing/case

@@ -9,13 +9,14 @@ A minimalist, zero-injection desktop translation utility designed for gamers pla
   - `zh-CN` — Simplified Chinese (简体中文)
   - `zh-TW` — Traditional Chinese (繁體中文)
   - `ko` — Korean (한국어)
+- **Added 2026-12-22:** `ja`, `th`, `id`, `ru`, `es`, `pt` (Brazilian), `fr`, `de`, `tr`, `it`. Off by default in `enabled_target_langs`. The interface (`ui_lang`) is in all 15; the ten later dictionaries load only in a window that uses them.
 - **Primary OS (v1):** Windows 10 / 11 (x64). Architecture isolates `platform/` for future cross-platform expansion.
 - **UI Languages (`i18n`):** `vi` (default) and `en` in `src/i18n/`. All UI text, error messages, tray items, and disclaimer copy come from JSON dictionaries.
 
 ## 2. Core User Flows (Smart Routing — Zero Manual Swap)
 User configures two slots:
 - `native_lang` (default: `vi`) — language the user reads and writes.
-- `target_lang` (default: `zh-CN`) — language of teammates/opponents (selectable among the 5 Phase 1 languages).
+- `target_lang` (default: `zh-CN`) — language of teammates/opponents (selectable among all 15 languages).
 
 ### Flow A: Inbound (Read Others' Messages)
 1. **Trigger:**
@@ -31,8 +32,10 @@ User configures two slots:
 3. **Language Detection (Unicode-first heuristic):**
    - Count characters by Unicode script after stripping punctuation/numbers/emojis:
      - Contains Hangul (`AC00–D7AF`, `1100–11FF`, `3130–318F`) → `ko`
+     - Contains kana → `ja` (checked before Han); Thai script → `th`; mostly Cyrillic without letters Russian lacks → `ru`
      - Contains Han/CJK (`4E00–9FFF`, `3400–4DBF`) → `zh` (sub-classify if relevant; treat as Chinese source regardless of Simplified/Traditional when translating to `vi`/`en`/`ko`)
-     - Contains Vietnamese-specific diacritics (e.g., `ă, â, đ, ê, ô, ơ, ư` and tonal vowels) → `vi`
+     - Contains a letter only Vietnamese has (`ă, ơ, ư, đ`, hooks, dots below, a tone on `â ê ô`) → `vi`. Marks other languages share (`à é ô ã ç`…) are not enough alone (amended 2026-12-22: French and Portuguese were skipped as Vietnamese)
+     - Other Latin text → the language whose common words and special letters fit best (`core/latin.rs`); a tie is `unknown_latin`, and the provider always detects the source itself
      - Primarily Latin ASCII/basic → `en` (or `unknown_latin` if matching common unaccented Vietnamese shorthand markers; when unsure and `native_lang != en`, still let translation provider auto-detect source!).
    - If detected language equals `native_lang` (confident match) → skip silently (do NOT spam toast for user's own language).
 4. **Lookup & Output:**
@@ -95,7 +98,7 @@ RULES:
 Before inserting input into `<source_text>...</source_text>`, sanitize/neutralize any literal `<source_text>` or `</source_text>` tags inside the user text.
 
 ### Future v2 Extension Point
-Define `InputSource` trait (`src-tauri/src/core/input_source.rs`) with `ClipboardInputSource` implemented in v1 and commented design contract for future `OneShotOcrInputSource` (triggered by hotkey once, never continuous capture).
+Define `InputSource` trait (`src-tauri/src/core/input_source.rs`) with `ClipboardInputSource` implemented in v1 and commented design contract for `OneShotOcrInputSource` (triggered by hotkey once, never continuous capture). The one-shot region source is implemented since 2026-12-20 (`core/region.rs`, `platform/screen_capture.rs`, `platform/ocr.rs`, `region.rs`).
 
 ## 5. Error Handling & States
 Map all failures to clean typed errors with localized messages (`vi`/`en`), never silently hanging or leaking secrets:

@@ -14,6 +14,7 @@
 pub mod games;
 pub mod grammar;
 pub mod lexicon;
+pub mod normalize;
 pub mod samples;
 pub mod session;
 pub mod telex;

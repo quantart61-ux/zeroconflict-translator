@@ -78,7 +78,12 @@ fn connect(name: &str, helper_pid: u32) -> Option<File> {
 }
 
 fn answer(app: &AppHandle, req: &Request) -> Reply {
-    let result = tauri::async_runtime::block_on(crate::outbound::refine(app, &req.text, Lang::Vi, Lang::En));
+    if req.rev == ime_core::wire::WARM_UP && req.text.is_empty() {
+        crate::windows::warm_up_provider(app);
+        return Reply { session: req.session, rev: req.rev, text: None, error: None };
+    }
+    let ctx = game_context(req);
+    let result = tauri::async_runtime::block_on(crate::outbound::refine_in(app, &req.text, Lang::Vi, Lang::En, &ctx));
     let (text, error) = match result {
         Ok(text) => (Some(text), None),
         Err(e) if e.code == "refine_off" => (None, None),
@@ -93,8 +98,31 @@ fn answer(app: &AppHandle, req: &Request) -> Reply {
     Reply { session: req.session, rev: req.rev, text, error }
 }
 
+/// Most game terms sent with one sentence (a short sentence rarely has more).
+const MAX_TERMS: usize = 12;
+
+/// The game the helper is typing into, and that game's terms found in the
+/// sentence, from the built-in game profiles (an unknown id gives nothing).
+fn game_context(req: &Request) -> crate::translate::GameContext {
+    let Some(game) = req.game.as_deref().and_then(ime_core::games::by_id) else {
+        return crate::translate::GameContext::default();
+    };
+    crate::translate::GameContext { name: game.name.clone(), glossary: game.glossary(&req.text, MAX_TERMS) }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn game_context_comes_from_the_built_in_profile_only() {
+        let req = |game: Option<&str>| ime_core::wire::Request { session: 1, rev: 1, text: "đợi tốc biến rồi phá trụ".into(), game: game.map(String::from) };
+        let ctx = super::game_context(&req(Some("lol")));
+        assert_eq!(ctx.name, "League of Legends");
+        assert!(ctx.glossary.iter().any(|(vi, en)| vi == "phá trụ" && en == "take turret"));
+        assert_eq!(super::game_context(&req(Some("no-such-game"))), Default::default());
+        assert_eq!(super::game_context(&req(None)), Default::default());
+    }
+
+
     #[test]
     fn pipe_names_are_accepted_by_the_helper_and_differ() {
         let a = super::pipe_name();

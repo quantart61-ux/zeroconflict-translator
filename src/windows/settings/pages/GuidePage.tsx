@@ -4,7 +4,7 @@ import { Button } from "../../../components/Button";
 import { Banner, Card, Field } from "../../../components/Card";
 import { Select } from "../../../components/Select";
 import { ipc } from "../../../lib/ipc";
-import { ALL_LANGS, LANG_BADGE, directTypingSupported } from "../../../lib/types";
+import { ALL_LANGS, LANG_BADGE, directTypingSupported, inputHintKey } from "../../../lib/types";
 import type { PageId } from "../Sidebar";
 import type { PageProps } from "./types";
 import { UiLangSelect } from "./UiLangSelect";
@@ -57,7 +57,7 @@ export function GuidePage({ t, view, update, onGo }: PageProps & { onGo: (p: Pag
         <Field label={t("settings.lang.uiLang")}>
           <UiLangSelect t={t} view={view} update={update} />
         </Field>
-        <Field label={t("settings.lang.native")} hint={t(`settings.lang.input.${s.native_lang}`)}>
+        <Field label={t("settings.lang.native")} hint={t(inputHintKey(s.native_lang))}>
           <Select label={t("settings.lang.native")} value={s.native_lang} options={langOpts}
             onChange={(v) => void update({ native_lang: v })} />
         </Field>

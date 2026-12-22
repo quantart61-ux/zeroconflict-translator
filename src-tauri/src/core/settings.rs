@@ -21,9 +21,47 @@ pub enum UiLang {
     ZhTw,
     #[serde(rename = "ko")]
     Ko,
+    #[serde(rename = "ja")]
+    Ja,
+    #[serde(rename = "th")]
+    Th,
+    #[serde(rename = "id")]
+    Id,
+    #[serde(rename = "ru")]
+    Ru,
+    #[serde(rename = "es")]
+    Es,
+    #[serde(rename = "pt")]
+    Pt,
+    #[serde(rename = "fr")]
+    Fr,
+    #[serde(rename = "de")]
+    De,
+    #[serde(rename = "tr")]
+    Tr,
+    #[serde(rename = "it")]
+    It,
 }
 
 impl UiLang {
+    pub const ALL: [UiLang; 15] = [
+        UiLang::Vi,
+        UiLang::En,
+        UiLang::ZhCn,
+        UiLang::ZhTw,
+        UiLang::Ko,
+        UiLang::Ja,
+        UiLang::Th,
+        UiLang::Id,
+        UiLang::Ru,
+        UiLang::Es,
+        UiLang::Pt,
+        UiLang::Fr,
+        UiLang::De,
+        UiLang::Tr,
+        UiLang::It,
+    ];
+
     pub fn from_lang(l: Lang) -> UiLang {
         match l {
             Lang::Vi => UiLang::Vi,
@@ -31,6 +69,16 @@ impl UiLang {
             Lang::ZhCn => UiLang::ZhCn,
             Lang::ZhTw => UiLang::ZhTw,
             Lang::Ko => UiLang::Ko,
+            Lang::Ja => UiLang::Ja,
+            Lang::Th => UiLang::Th,
+            Lang::Id => UiLang::Id,
+            Lang::Ru => UiLang::Ru,
+            Lang::Es => UiLang::Es,
+            Lang::Pt => UiLang::Pt,
+            Lang::Fr => UiLang::Fr,
+            Lang::De => UiLang::De,
+            Lang::Tr => UiLang::Tr,
+            Lang::It => UiLang::It,
         }
     }
 }
@@ -66,6 +114,16 @@ pub fn lang_from_langid(langid: u16) -> Option<Lang> {
         0x2a => Some(Lang::Vi),
         0x09 => Some(Lang::En),
         0x12 => Some(Lang::Ko),
+        0x11 => Some(Lang::Ja),
+        0x1e => Some(Lang::Th),
+        0x21 => Some(Lang::Id),
+        0x19 => Some(Lang::Ru),
+        0x0a => Some(Lang::Es),
+        0x16 => Some(Lang::Pt),
+        0x0c => Some(Lang::Fr),
+        0x07 => Some(Lang::De),
+        0x1f => Some(Lang::Tr),
+        0x10 => Some(Lang::It),
         0x04 => Some(if matches!(langid, 0x0404 | 0x0c04 | 0x1404 | 0x7c04) { Lang::ZhTw } else { Lang::ZhCn }),
         _ => None,
     }
@@ -78,6 +136,17 @@ pub enum TypingMethod {
     #[default]
     Telex,
     Vni,
+}
+
+/// How the read popup moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ToastMotion {
+    /// Stays in its corner / spot. Cursor over a card: it stops and scrolls.
+    #[default]
+    Anchored,
+    /// Sits next to the cursor and moves with it.
+    Follow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -274,6 +343,16 @@ pub struct Settings {
     pub hotkey_quick_input: String,
     /// Empty string = unassigned.
     pub hotkey_toggle_pause: String,
+    /// Keep the read popup on screen until pressed again. Empty = unassigned.
+    pub hotkey_pin_toast: String,
+    /// Read popup: stay in its corner (hover to stop and scroll) or follow the cursor.
+    pub toast_motion: ToastMotion,
+    /// Capture the saved screen region once and translate it. Empty = unassigned.
+    pub hotkey_region: String,
+    /// Choose a new screen region (then translate it). Empty = unassigned.
+    pub hotkey_region_pick: String,
+    /// The screen region to read (a game's chat box), physical px. `None` = not chosen yet.
+    pub region: Option<crate::core::region::ScreenRegion>,
     pub toast_corner: ToastCorner,
     /// Where the user placed the toast (e.g. next to the game's chat box).
     /// `None` = use `toast_corner`.
@@ -321,11 +400,16 @@ impl Default for Settings {
             ui_lang: UiLang::Vi,
             native_lang: Lang::Vi,
             target_lang: Lang::ZhCn,
-            enabled_target_langs: Lang::ALL.to_vec(),
+            enabled_target_langs: Lang::DEFAULT_ENABLED.to_vec(),
             trigger_mode: TriggerMode::DoubleCopy,
             double_copy_window_ms: 500,
             hotkey_quick_input: "Ctrl+Alt+T".into(),
             hotkey_toggle_pause: "Ctrl+Alt+P".into(),
+            hotkey_pin_toast: "Ctrl+Alt+Space".into(),
+            toast_motion: ToastMotion::Anchored,
+            hotkey_region: "Ctrl+Alt+R".into(),
+            hotkey_region_pick: "Ctrl+Alt+Shift+R".into(),
+            region: None,
             toast_corner: ToastCorner::TopRight,
             toast_custom: None,
             toast_opacity: 0.88,
@@ -411,7 +495,7 @@ impl Settings {
         let mut enabled: Vec<Lang> =
             Lang::ALL.into_iter().filter(|l| self.enabled_target_langs.contains(l)).collect();
         if !enabled.iter().any(|l| *l != self.native_lang) {
-            enabled = Lang::ALL.to_vec();
+            enabled = Lang::DEFAULT_ENABLED.to_vec();
         }
         self.enabled_target_langs = enabled;
         if self.target_lang == self.native_lang || !self.enabled_target_langs.contains(&self.target_lang) {
@@ -429,6 +513,33 @@ impl Settings {
         if self.hotkey_toggle_pause == self.hotkey_quick_input {
             self.hotkey_toggle_pause.clear();
         }
+        self.hotkey_pin_toast = if self.hotkey_pin_toast.trim().is_empty() {
+            String::new()
+        } else {
+            Hotkey::parse(&self.hotkey_pin_toast).map(|h| h.to_display()).unwrap_or_default()
+        };
+        if self.hotkey_pin_toast == self.hotkey_quick_input || self.hotkey_pin_toast == self.hotkey_toggle_pause {
+            self.hotkey_pin_toast.clear();
+        }
+        // Optional hotkeys: invalid ones are dropped, and one already used by an
+        // earlier action is unassigned (the earlier action keeps it).
+        let mut taken = vec![
+            self.hotkey_quick_input.clone(),
+            self.hotkey_toggle_pause.clone(),
+            self.hotkey_pin_toast.clone(),
+        ];
+        for key in [&mut self.hotkey_region, &mut self.hotkey_region_pick] {
+            *key = if key.trim().is_empty() {
+                String::new()
+            } else {
+                Hotkey::parse(key).map(|h| h.to_display()).unwrap_or_default()
+            };
+            if !key.is_empty() && taken.contains(key) {
+                key.clear();
+            }
+            taken.push(key.clone());
+        }
+        self.region = self.region.and_then(crate::core::region::ScreenRegion::normalized);
         self
     }
 
@@ -540,7 +651,12 @@ mod tests {
         assert_eq!(lang_from_langid(0x1004), Some(Lang::ZhCn)); // Singapore
         assert_eq!(lang_from_langid(0x0404), Some(Lang::ZhTw));
         assert_eq!(lang_from_langid(0x0c04), Some(Lang::ZhTw)); // Hong Kong
-        assert_eq!(lang_from_langid(0x040c), None); // French
+        assert_eq!(lang_from_langid(0x040c), Some(Lang::Fr));
+        assert_eq!(lang_from_langid(0x0416), Some(Lang::Pt)); // Brazil
+        assert_eq!(lang_from_langid(0x0411), Some(Lang::Ja));
+        assert_eq!(lang_from_langid(0x0401), None); // Arabic
+        let ja = Settings::default().first_run(Some(Lang::Ja));
+        assert_eq!((ja.ui_lang, ja.native_lang, ja.target_lang), (UiLang::Ja, Lang::Ja, Lang::En));
         let ko = Settings::default().first_run(Some(Lang::Ko));
         assert_eq!((ko.ui_lang, ko.native_lang, ko.target_lang), (UiLang::Ko, Lang::Ko, Lang::En));
         let en = Settings::default().first_run(Some(Lang::En));
@@ -687,5 +803,13 @@ mod tests {
         c.endpoint = "https://openrouter.ai/api/v1".into();
         let s = Settings { connections: vec![c], ..Default::default() }.normalized();
         assert_eq!(s.connections[0].endpoint, "https://openrouter.ai/api/v1");
+    }
+
+    /// A file from before the ten languages were added keeps its own choice.
+    #[test]
+    fn older_settings_do_not_gain_languages() {
+        let s: Settings = serde_json::from_str(r#"{"native_lang":"vi","target_lang":"en","enabled_target_langs":["zh-CN","ko","en"]}"#).unwrap();
+        assert_eq!(s.normalized().enabled_target_langs, vec![Lang::ZhCn, Lang::Ko, Lang::En]);
+        assert_eq!(Settings::default().normalized().enabled_target_langs.len(), 5);
     }
 }

@@ -32,7 +32,7 @@
   animation: toast-in 120ms ease-out both;
 }
 .toast--leaving {
-  animation: toast-out 180ms ease-in both;
+  animation: toast-out 140ms ease-in both;
 }
 .toast--error {
   border-left: 2px solid var(--danger);
@@ -90,6 +90,58 @@
   -webkit-line-clamp: 4;
   overflow: hidden;
 }
+/* Cursor over the popup, or pinned: whole text, scrolls with the wheel. */
+.toast--open {
+  pointer-events: auto;
+}
+.toast--open .toast__text {
+  display: block;
+  max-height: 13.5em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
+  padding-right: 4px;
+}
+/* Held: the bar stops where it is. */
+.toast--open .toast__progress {
+  animation-play-state: paused;
+}
+.toast--pinned {
+  border-color: var(--accent);
+}
+.toast__text--pending {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+/* "A newer copy is being translated": three soft dots. */
+.toast__busy {
+  width: 18px;
+  height: 4px;
+  background: radial-gradient(circle, var(--accent) 1.5px, transparent 2px) 0 50% / 6px 4px repeat-x;
+  animation: toast-busy 900ms ease-in-out infinite;
+}
+.toast--pending .toast__text::after {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+  background: radial-gradient(circle, var(--accent) 1.5px, transparent 2px) 0 50% / 6px 4px repeat-x;
+  animation: toast-busy 900ms ease-in-out infinite;
+}
+@keyframes toast-busy {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast__busy,
+  .toast--pending .toast__text::after {
+    animation: none;
+  }
+}
 
 .toast__progress {
   position: absolute;
@@ -130,7 +182,7 @@
 }
 @keyframes toast-progress {
   from {
-    transform: scaleX(1);
+    transform: scaleX(var(--from, 1));
   }
   to {
     transform: scaleX(0);

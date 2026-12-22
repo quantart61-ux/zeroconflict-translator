@@ -7,12 +7,16 @@
 //! - `hook`: the `WH_KEYBOARD_LL` shell around `keylogic`, installed only
 //!   while a typing session runs.
 //! - `foreground`, `preview`, `output`: focus watch, preview box, sending.
+//! - `elevation`: refuses to start when Windows would drop our keys (a game
+//!   run as administrator), without opening the game's process.
 //! - `app`: the message loop that ties them together.
 
 pub mod keylogic;
 
 #[cfg(windows)]
 mod app;
+#[cfg(windows)]
+pub mod elevation;
 #[cfg(windows)]
 mod foreground;
 #[cfg(windows)]
@@ -23,6 +27,7 @@ mod output;
 mod preview;
 #[cfg(windows)]
 mod refine;
+mod watchdog;
 
 #[cfg(windows)]
 pub use app::{Options, exit, run};

@@ -48,6 +48,21 @@ impl DoubleCopyDetector {
         }
     }
 
+    /// Single-copy mode: `true` when this update should be translated.
+    /// The second update of a burst (an app publishing its formats twice
+    /// within a few ms, e.g. `OleFlushClipboard`) is the same copy: without
+    /// this it was translated twice, a second API call for every copy.
+    pub fn on_single(&mut self, hash: TextHash, now: Instant) -> bool {
+        if let Some((prev_hash, prev_at)) = self.last
+            && prev_hash == hash
+            && now.saturating_duration_since(prev_at) < MIN_HUMAN_GAP
+        {
+            return false;
+        }
+        self.last = Some((hash, now));
+        true
+    }
+
     pub fn reset(&mut self) {
         self.last = None;
     }
@@ -63,6 +78,17 @@ impl Default for DoubleCopyDetector {
 mod tests {
     use super::*;
     use crate::core::anti_loop::hash_text;
+
+    #[test]
+    fn single_copy_counts_a_burst_once_but_a_real_second_copy_again() {
+        let mut d = DoubleCopyDetector::default();
+        let t0 = Instant::now();
+        let h = hash_text("Where are you?");
+        assert!(d.on_single(h, t0));
+        assert!(!d.on_single(h, t0 + Duration::from_millis(3)), "second update of the same copy");
+        assert!(d.on_single(h, t0 + Duration::from_millis(600)), "the user copied it again");
+        assert!(d.on_single(hash_text("other"), t0 + Duration::from_millis(601)), "new text at once");
+    }
 
     #[test]
     fn two_updates_within_window_trigger() {

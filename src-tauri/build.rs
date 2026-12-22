@@ -4,6 +4,13 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
             "toast_idle",
+            "toast_layout",
+            "region_pick",
+            "region_cancel",
+            "region_state",
+            "region_ready",
+            "open_region_picker",
+            "ocr_languages",
             "quick_input_state",
             "quick_input_submit",
             "quick_input_fast",

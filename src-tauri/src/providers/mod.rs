@@ -11,6 +11,9 @@ pub mod parse;
 pub mod prompt;
 pub mod proxy;
 
+#[cfg(test)]
+mod contract_tests;
+
 use crate::core::filters::MAX_TEXT_CHARS;
 use crate::core::lang::Lang;
 use crate::security::sanitizer::sanitize_text;
@@ -33,6 +36,9 @@ pub struct TranslationRequest {
     pub game_tone: bool,
     /// Game being played (user setting, cleaned), or empty.
     pub game: String,
+    /// Terms of that game found in the text: (Vietnamese, English). LLM
+    /// providers get them as terminology data; others ignore them.
+    pub glossary: Vec<(String, String)>,
     pub timeout_ms: u64,
 }
 
@@ -216,6 +222,7 @@ mod tests {
             target_lang: Lang::Vi,
             game_tone: true,
             game: String::new(),
+            glossary: Vec::new(),
             timeout_ms,
         }
     }

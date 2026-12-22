@@ -1,18 +1,109 @@
-# Test and build the Windows installer on every push / pull request.
-# Only official GitHub actions are used; the installer is attached as a build artifact.
+# Tests on every push (any branch) and pull request; the installer is built on main.
+# Only official GitHub actions are used. The end-to-end suite (tools/e2e/run-all.ps1)
+# drives real windows, keys and the clipboard as a normal user, so it runs on a
+# desktop PC, not here (hosted runners are administrators; see docs/TESTING.md).
 name: build
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  windows:
+  rust:
+    name: Rust tests + lint (app and crates)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Rust toolchain
+        run: rustup update stable && rustup default stable && rustup component add clippy
+
+      # tauri-build embeds the built frontend, so the app crate needs dist/.
+      - name: Build frontend
+        run: npm ci && npm run build
+
+      - name: Test app (unit, property, HTTP contract, policy)
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Test typing engine (ime-core)
+        working-directory: crates/ime-core
+        run: cargo test --locked
+
+      - name: Test direct-typing helper (win-input)
+        working-directory: crates/win-input
+        run: cargo test --locked
+
+      - name: Test window identity
+        working-directory: crates/window-identity
+        run: cargo test --locked
+
+      - name: Clippy (deny warnings)
+        shell: bash
+        run: |
+          for d in src-tauri crates/ime-core crates/win-input crates/window-identity; do
+            (cd "$d" && cargo clippy --locked --all-targets -- -D warnings) || exit 1
+          done
+
+  frontend:
+    name: Frontend typecheck + tests + audit
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Typecheck + build
+        run: npm run build
+
+      - name: Unit tests (vitest)
+        run: npm test
+
+      - name: npm audit (fail on high or critical)
+        run: npm audit --audit-level=high
+
+  audit:
+    name: cargo audit
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Audit app and crates
+        shell: bash
+        run: |
+          for d in src-tauri crates/ime-core crates/win-input crates/window-identity; do
+            echo "== $d"; (cd "$d" && cargo audit) || exit 1
+          done
+
+  installer:
+    name: Windows installer
+    needs: [rust, frontend]
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -28,17 +119,6 @@ jobs:
 
       - name: Install npm packages
         run: npm ci
-
-      - name: Typecheck + frontend build
-        run: npm run build
-
-      - name: Rust tests
-        working-directory: src-tauri
-        run: cargo test --locked
-
-      - name: Clippy
-        working-directory: src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Build installer
         run: npx tauri build

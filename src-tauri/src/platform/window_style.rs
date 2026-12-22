@@ -1,13 +1,14 @@
 //! Win32 extended-style flags for the two overlay windows.
 //!
 //! - Toast: TOPMOST | NOACTIVATE | TRANSPARENT | TOOLWINDOW | LAYERED
-//!   (click-through, never focused, hidden from Alt+Tab).
+//!   (click-through, never focused, hidden from Alt+Tab). TRANSPARENT is lifted
+//!   only while the cursor is over a card, so the wheel can scroll it.
 //! - Quick-Input: TOPMOST | TOOLWINDOW (focusable while open).
 
 use windows::Win32::Foundation::{COLORREF, HWND};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, LWA_ALPHA, SW_HIDE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
     ShowWindow, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     WS_EX_TRANSPARENT,
 };
@@ -86,5 +87,22 @@ pub fn place_topmost(raw: isize, x: i32, y: i32, w: i32, h: i32) {
 pub fn hide(raw: isize) {
     unsafe {
         let _ = ShowWindow(hwnd(raw), SW_HIDE);
+    }
+}
+
+/// Read popup: click-through (normal) or able to take the mouse wheel while the
+/// cursor is over a card. NOACTIVATE stays either way: never takes keyboard focus.
+pub fn set_click_through(raw: isize, on: bool) {
+    if on {
+        set_ex_style(raw, WS_EX_TRANSPARENT.0, 0);
+    } else {
+        set_ex_style(raw, 0, WS_EX_TRANSPARENT.0);
+    }
+}
+
+/// Move without resizing, re-ordering or activating (follow-the-cursor popup).
+pub fn move_no_activate(raw: isize, x: i32, y: i32) {
+    unsafe {
+        let _ = SetWindowPos(hwnd(raw), None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }

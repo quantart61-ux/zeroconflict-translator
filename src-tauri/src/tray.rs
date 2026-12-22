@@ -125,6 +125,12 @@ fn build_menu(app: &AppHandle, health: &HealthStatus) -> tauri::Result<Menu<Wry>
     let history_menu = Submenu::with_id_and_items(app, "history", t(ui, "tray.history"), true, &history_refs)?;
 
     let settings = MenuItem::with_id(app, "open_settings", t(ui, "tray.settings"), true, None::<&str>)?;
+    // A way out of the region picker that never depends on its page.
+    let close_region = if crate::region::is_open() {
+        Some(MenuItem::with_id(app, "close_region", t(ui, "tray.closeRegion"), true, None::<&str>)?)
+    } else {
+        None
+    };
     let quit = MenuItem::with_id(app, "quit", t(ui, "tray.quit"), true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
@@ -141,6 +147,9 @@ fn build_menu(app: &AppHandle, health: &HealthStatus) -> tauri::Result<Menu<Wry>
     if let Some((item, sep)) = &problem {
         items.push(item);
         items.push(sep);
+    }
+    if let Some(item) = &close_region {
+        items.push(item);
     }
     items.extend([
         &target_menu as &dyn tauri::menu::IsMenuItem<Wry>,
@@ -238,6 +247,7 @@ fn handle_menu(app: &AppHandle, ev: MenuEvent) {
             crate::commands::notify_settings_changed(app);
         }
         "open_settings" | "health" => open_settings(app),
+        "close_region" => crate::region::request_close(app),
         "quit" => app.exit(0),
         other => {
             if let Some(code) = other.strip_prefix("target:") {

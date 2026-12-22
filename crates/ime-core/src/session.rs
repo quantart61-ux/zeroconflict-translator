@@ -5,16 +5,21 @@
 //! know when the user starts typing.
 
 use crate::games::Game;
+use crate::normalize;
 use crate::samples;
 use crate::telex;
 use crate::translate::{self, Translation};
 use std::time::{Duration, Instant};
+use zeroize::Zeroize;
 
 /// A session with no key for this long is cancelled. Independent of any
 /// AI debounce (there is none in the PoC).
 pub const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Hard cap on the typed buffer.
 pub const MAX_CHARS: usize = 200;
+/// Enter on a sentence with no AI answer yet waits this long for it, then
+/// sends nothing.
+pub const ENTER_WAIT: Duration = Duration::from_millis(3000);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -30,6 +35,8 @@ pub enum Key {
     /// Ctrl+Backspace: delete the last word.
     DeleteWord,
     Enter,
+    /// Shift+Enter: send the Vietnamese sentence as shown, untranslated.
+    EnterOriginal,
     Escape,
     /// A key that types nothing here (arrows, Delete, a dead key...). It is
     /// held back from the game and the preview says so.
@@ -46,6 +53,18 @@ pub enum Effect {
     Commit(String),
     /// Session ended without sending.
     Cancel,
+}
+
+/// What the preview shows, and what Enter does with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// ✦ The AI sentence for exactly this text: Enter sends it.
+    Ai,
+    /// ● A verified local translation (`Translation::complete`): Enter sends it.
+    Local,
+    /// ○ No complete translation yet: Enter sends nothing, Shift+Enter sends
+    /// the Vietnamese sentence.
+    None,
 }
 
 /// The AI tier for the sentence as it is now (see `Session::ai`).
@@ -77,6 +96,8 @@ pub struct Session {
     last_key: Option<Instant>,
     /// The last key was one that does nothing in a session.
     notice: bool,
+    /// The last key was Enter while there was no complete translation.
+    blocked: bool,
     /// The game profile of the window the session types into.
     game: Option<&'static Game>,
     /// AI tier state and the revision it belongs to. Any key press makes it
@@ -84,6 +105,26 @@ pub struct Session {
     ai: Option<(u64, AiSlot)>,
     /// Telex or VNI: how the typed keys are read.
     method: telex::Method,
+    /// The AI can be asked (the app is connected and has AI turned on).
+    ai_available: bool,
+    /// Enter was pressed on this revision before its AI answer came: send the
+    /// answer when it comes, if before the deadline and nothing was edited.
+    enter_wait: Option<(u64, Instant)>,
+    /// Why the last Enter did not send (shown until the next key).
+    refusal: Option<Refusal>,
+}
+
+/// Why Enter did not send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// No AI to ask (no connection, or AI turned off) and no local phrase.
+    NoAi,
+    /// The AI did not answer within `ENTER_WAIT`.
+    TimedOut,
+    /// The AI answered with an error (see `Session::ai`).
+    Failed,
+    /// The sentence was edited while Enter waited: press Enter again.
+    Edited,
 }
 
 impl Default for Session {
@@ -94,7 +135,21 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        Self { state: State::Off, id: 0, revision: 0, buffer: String::new(), last_key: None, notice: false, game: None, ai: None, method: telex::Method::Telex }
+        Self {
+            state: State::Off,
+            id: 0,
+            revision: 0,
+            buffer: String::new(),
+            last_key: None,
+            notice: false,
+            blocked: false,
+            game: None,
+            ai: None,
+            method: telex::Method::Telex,
+            ai_available: false,
+            enter_wait: None,
+            refusal: None,
+        }
     }
 
     pub fn state(&self) -> State {
@@ -110,8 +165,35 @@ impl Session {
         self.notice
     }
 
+    /// True right after Enter was refused because there is no complete
+    /// translation (`Status::None`).
+    pub fn blocked(&self) -> bool {
+        self.blocked
+    }
+
     pub fn game(&self) -> Option<&'static Game> {
         self.game
+    }
+
+    /// Whether the AI can be asked; set by the helper before keys are handled.
+    pub fn set_ai_available(&mut self, on: bool) {
+        self.ai_available = on;
+    }
+
+    /// Enter is waiting for the AI answer of the current sentence.
+    pub fn waiting_enter(&self) -> bool {
+        self.enter_wait.is_some_and(|(rev, _)| rev == self.revision)
+    }
+
+    /// When the wait of the pending Enter ends.
+    pub fn enter_deadline(&self) -> Option<Instant> {
+        self.enter_wait.filter(|(rev, _)| *rev == self.revision).map(|(_, t)| t)
+    }
+
+    /// Why the last Enter sent nothing: until the next key, or for
+    /// `Refusal::Edited` until the next Enter.
+    pub fn refusal(&self) -> Option<Refusal> {
+        self.refusal
     }
 
     pub fn method(&self) -> telex::Method {
@@ -139,6 +221,9 @@ impl Session {
         }
         self.game = game;
         self.ai = None;
+        self.blocked = false;
+        self.enter_wait = None;
+        self.refusal = None;
         self.state = State::Composing;
         self.id += 1;
         self.revision = 0;
@@ -163,11 +248,12 @@ impl Session {
                 source: self.buffer.clone(),
                 text: samples::lookup(key).unwrap_or(key).to_owned(),
                 unknown: Vec::new(),
+                complete: true,
             },
             None => {
                 let fast = translate::translate_with(&self.buffer, self.game, self.method);
                 match self.slot() {
-                    Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new() },
+                    Some(AiSlot::Ready(text)) => Translation { source: fast.source, text: text.clone(), unknown: Vec::new(), complete: true },
                     _ => fast,
                 }
             }
@@ -176,6 +262,17 @@ impl Session {
 
     fn slot(&self) -> Option<&AiSlot> {
         self.ai.as_ref().filter(|(rev, _)| *rev == self.revision).map(|(_, slot)| slot)
+    }
+
+    /// ✦ / ● / ○ for the sentence as it is now.
+    pub fn status(&self) -> Status {
+        if matches!(self.slot(), Some(AiSlot::Ready(_))) {
+            Status::Ai
+        } else if self.view().complete {
+            Status::Local
+        } else {
+            Status::None
+        }
     }
 
     /// The AI tier for the sentence as it is now.
@@ -189,14 +286,15 @@ impl Session {
     }
 
     /// What to ask the AI about, once the user pauses: `(revision, Vietnamese
-    /// sentence)`. Only while composing, only when the word list misses a
-    /// word, and only once per revision.
+    /// sentence)`. Only while composing, only when there is no complete local
+    /// translation (`Status::None`), and only once per revision.
     pub fn refine_request(&self) -> Option<(u64, String)> {
         if self.state != State::Composing || self.buffer.starts_with(';') || self.slot().is_some() {
             return None;
         }
         let fast = translate::translate_with(&self.buffer, self.game, self.method);
-        (!fast.unknown.is_empty() && !fast.source.trim().is_empty()).then_some((self.revision, fast.source))
+        // The AI gets the sentence with chat abbreviations spelled out.
+        (!fast.complete && !fast.source.trim().is_empty()).then(|| (self.revision, normalize::normalize(&fast.source)))
     }
 
     /// The request for `rev` went out.
@@ -233,6 +331,12 @@ impl Session {
         }
         self.last_key = Some(now);
         self.notice = false;
+        self.blocked = false;
+        let waited = self.enter_wait.take();
+        // "Edited, press Enter again" stays while the user keeps typing.
+        if self.refusal != Some(Refusal::Edited) || matches!(key, Key::Enter | Key::EnterOriginal) {
+            self.refusal = None;
+        }
         match key {
             Key::Char(c) => {
                 if c.is_control() || self.buffer.chars().count() >= MAX_CHARS {
@@ -240,6 +344,7 @@ impl Session {
                 }
                 self.buffer.push(c);
                 self.revision += 1;
+                self.dropped_wait(waited);
                 Effect::Render
             }
             Key::Backspace => {
@@ -257,6 +362,7 @@ impl Session {
                     self.buffer.push_str(&kept);
                 }
                 self.revision += 1;
+                self.dropped_wait(waited);
                 Effect::Render
             }
             Key::DeleteWord => {
@@ -267,9 +373,12 @@ impl Session {
                 let start = self.buffer[..trimmed].rfind(' ').map_or(0, |i| i + 1);
                 self.buffer.truncate(start);
                 self.revision += 1;
+                self.dropped_wait(waited);
                 Effect::Render
             }
             Key::Unsupported => {
+                // Changes nothing typed: a pending Enter keeps waiting.
+                self.enter_wait = waited;
                 self.notice = true;
                 Effect::Render
             }
@@ -283,12 +392,91 @@ impl Session {
                     self.end();
                     return Effect::Cancel;
                 }
-                // Freeze: from here nothing can change what gets sent.
-                self.state = State::Committing;
-                self.buffer.clear();
-                Effect::Commit(snapshot)
+                match self.status() {
+                    Status::Ai | Status::Local => self.freeze(snapshot),
+                    // Never send words put side by side as a translation.
+                    // Wait (at most ENTER_WAIT) for the AI sentence instead.
+                    Status::None if waited.is_some_and(|(rev, _)| rev == self.revision) => {
+                        self.enter_wait = waited;
+                        Effect::None
+                    }
+                    Status::None if matches!(self.slot(), Some(AiSlot::Failed(_))) => self.refuse(Refusal::Failed),
+                    Status::None if self.ai_available => {
+                        self.enter_wait = Some((self.revision, now + ENTER_WAIT));
+                        Effect::Render
+                    }
+                    Status::None => self.refuse(Refusal::NoAi),
+                }
+            }
+            Key::EnterOriginal => {
+                let original = self.view().source;
+                if original.trim().is_empty() {
+                    self.end();
+                    return Effect::Cancel;
+                }
+                self.freeze(original)
             }
         }
+    }
+
+    /// The answer (or the deadline) for a pending Enter: send the AI
+    /// sentence, or say why nothing was sent. Call after `refine_done` and
+    /// when the wait timer fires; `Effect::None` when nothing is pending.
+    pub fn resolve_enter(&mut self, now: Instant) -> Effect {
+        let Some((rev, deadline)) = self.enter_wait else { return Effect::None };
+        if self.state != State::Composing || rev != self.revision {
+            self.enter_wait = None;
+            return Effect::None;
+        }
+        match self.slot() {
+            Some(AiSlot::Ready(_)) => {
+                self.enter_wait = None;
+                let text = self.output();
+                self.freeze(text)
+            }
+            Some(AiSlot::Failed(_)) => {
+                self.enter_wait = None;
+                self.refuse(Refusal::Failed)
+            }
+            // AI turned off in the app while Enter waited.
+            None if !self.ai_available => {
+                self.enter_wait = None;
+                self.refuse(Refusal::NoAi)
+            }
+            _ if now >= deadline => {
+                self.enter_wait = None;
+                self.refuse(Refusal::TimedOut)
+            }
+            _ => Effect::None,
+        }
+    }
+
+    fn refuse(&mut self, why: Refusal) -> Effect {
+        self.blocked = true;
+        self.refusal = Some(why);
+        Effect::Render
+    }
+
+    /// A key changed the sentence while Enter waited: never send the old one.
+    fn dropped_wait(&mut self, waited: Option<(u64, Instant)>) {
+        if waited.is_some() {
+            self.refusal = Some(Refusal::Edited);
+        }
+    }
+
+    /// Freeze: from here nothing can change what gets sent.
+    fn freeze(&mut self, text: String) -> Effect {
+        self.state = State::Committing;
+        self.buffer.zeroize();
+        self.wipe_ai();
+        Effect::Commit(text)
+    }
+
+    fn wipe_ai(&mut self) {
+        if let Some((_, AiSlot::Ready(t) | AiSlot::Failed(t))) = self.ai.as_mut() {
+            t.zeroize();
+        }
+        self.ai = None;
     }
 
     /// Cancel for an outside reason (focus change, idle, panic, error).
@@ -313,8 +501,13 @@ impl Session {
 
     fn end(&mut self) {
         self.state = State::Off;
-        self.ai = None;
-        self.buffer.clear();
+        self.enter_wait = None;
+        self.refusal = None;
+        self.wipe_ai();
+        // Wipe the typed text, not only forget it (CLAUDE.md: RAM only).
+        self.buffer.zeroize();
+        self.notice = false;
+        self.blocked = false;
         self.last_key = None;
     }
 }
@@ -371,21 +564,194 @@ mod tests {
         let now = Instant::now();
         let mut s = Session::new();
         s.start(now);
-        typed(&mut s, "ddi", now);
-        assert_eq!(s.view().text, "go");
-        typed(&mut s, " rwngf", now);
-        assert_eq!(s.view().source, "đi rừng");
-        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("go jungle".into()));
+        typed(&mut s, "gom", now);
+        typed(&mut s, " laij", now);
+        assert_eq!(s.view().source, "gom lại");
+        assert_eq!(s.status(), Status::Local, "one lexicon phrase");
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("group up".into()));
     }
 
     #[test]
-    fn unknown_text_is_sent_as_typed() {
+    fn enter_sends_nothing_without_a_complete_translation() {
         let now = Instant::now();
         let mut s = Session::new();
         s.start(now);
         typed(&mut s, "xyzw", now);
-        assert_eq!(s.view().unknown.len(), 1);
-        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("xyzw".into()));
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "refused, preview explains");
+        assert!(s.blocked());
+        assert_eq!(s.state(), State::Composing, "the text is kept");
+        assert_eq!(s.source(), "xyzw");
+        typed(&mut s, " ", now);
+        assert!(!s.blocked(), "the hint goes with the next key");
+    }
+
+    #[test]
+    fn word_by_word_sentence_is_not_sent() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render);
+        let (rev, text) = s.refine_request().expect("no complete translation: ask the AI");
+        assert_eq!(text, "tôi muốn đi rừng");
+        s.refine_sent(rev);
+        s.refine_done(rev, Some(Ok("I want to go jungle".into())));
+        assert_eq!(s.status(), Status::Ai);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("I want to go jungle".into()));
+    }
+
+    #[test]
+    fn shift_enter_sends_the_vietnamese_as_shown() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.on_key(Key::EnterOriginal, now), Effect::Commit("tôi muốn đi rừng".into()));
+        assert_eq!(s.state(), State::Committing);
+        assert_eq!(s.source(), "", "wiped once frozen");
+        s.finish_commit();
+        s.start(now);
+        assert_eq!(s.on_key(Key::EnterOriginal, now), Effect::Cancel, "nothing typed: nothing sent");
+    }
+
+    #[test]
+    fn a_complete_local_translation_is_sent_at_once() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddowij tooi nhes", now);
+        assert_eq!(s.status(), Status::Local);
+        assert!(s.refine_request().is_none(), "no AI needed");
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("wait for me".into()));
+    }
+
+    fn waiting(s: &mut Session, typed_text: &str, now: Instant) -> u64 {
+        s.start(now);
+        s.set_ai_available(true);
+        typed(s, typed_text, now);
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "Enter waits for the AI");
+        assert!(s.waiting_enter());
+        let (rev, text) = s.refine_request().expect("ask the AI at once");
+        assert_eq!(text, "tôi muốn đi rừng");
+        s.refine_sent(rev);
+        rev
+    }
+
+    #[test]
+    fn the_ai_gets_abbreviations_spelled_out() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "mn ddi mid ddi, ko cos flash", now);
+        let (_, text) = s.refine_request().unwrap();
+        assert_eq!(text, "mọi người đi mid đi, không có flash");
+        assert_eq!(s.view().source, "mn đi mid đi, ko có flash", "the preview shows what was typed");
+    }
+
+    #[test]
+    fn enter_waits_for_the_ai_and_sends_its_sentence() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::None, "a second Enter keeps waiting");
+        assert_eq!(s.on_key(Key::Unsupported, now), Effect::Render);
+        assert!(s.waiting_enter(), "a key that types nothing keeps the wait");
+        assert_eq!(s.resolve_enter(now + Duration::from_millis(500)), Effect::None, "still waiting");
+        s.refine_done(rev, Some(Ok("I want to play jungle.".into())));
+        assert_eq!(s.resolve_enter(now + Duration::from_millis(900)), Effect::Commit("I want to play jungle.".into()));
+        assert_eq!(s.state(), State::Committing);
+    }
+
+    #[test]
+    fn enter_wait_times_out_and_sends_nothing() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.resolve_enter(now + ENTER_WAIT), Effect::Render);
+        assert_eq!(s.refusal(), Some(Refusal::TimedOut));
+        assert!(!s.waiting_enter());
+        assert_eq!(s.state(), State::Composing, "the sentence is kept");
+        // A late answer is shown, but sends only on a new Enter.
+        assert!(s.refine_done(rev, Some(Ok("I want to play jungle.".into()))));
+        assert_eq!(s.resolve_enter(now + ENTER_WAIT * 2), Effect::None);
+        assert_eq!(s.status(), Status::Ai);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Commit("I want to play jungle.".into()));
+    }
+
+    #[test]
+    fn editing_while_enter_waits_never_sends_the_old_or_new_sentence() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        typed(&mut s, " nhes", now);
+        assert!(!s.waiting_enter());
+        assert_eq!(s.refusal(), Some(Refusal::Edited));
+        assert!(!s.refine_done(rev, Some(Ok("old".into()))), "answer for the old sentence dropped");
+        let (rev2, _) = s.refine_request().unwrap();
+        s.refine_sent(rev2);
+        s.refine_done(rev2, Some(Ok("I want to play jungle, ok?".into())));
+        assert_eq!(s.resolve_enter(now), Effect::None, "no Enter pending: nothing is sent by itself");
+        assert_eq!(s.state(), State::Composing);
+    }
+
+    #[test]
+    fn ai_error_while_enter_waits_refuses() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        s.refine_done(rev, Some(Err("Hết lượt".into())));
+        assert_eq!(s.resolve_enter(now), Effect::Render);
+        assert_eq!(s.refusal(), Some(Refusal::Failed));
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "Enter again: still the failed answer, refused at once");
+        assert_eq!(s.refusal(), Some(Refusal::Failed));
+    }
+
+    #[test]
+    fn ai_turned_off_while_enter_waits_refuses() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        let rev = waiting(&mut s, "tooi muoons ddi rwngf", now);
+        s.set_ai_available(false);
+        s.refine_done(rev, None);
+        assert_eq!(s.resolve_enter(now), Effect::Render);
+        assert_eq!(s.refusal(), Some(Refusal::NoAi));
+    }
+
+    #[test]
+    fn without_ai_enter_refuses_at_once_and_shift_enter_still_sends_vietnamese() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render);
+        assert!(!s.waiting_enter());
+        assert_eq!(s.refusal(), Some(Refusal::NoAi));
+        assert_eq!(s.on_key(Key::EnterOriginal, now), Effect::Commit("tôi muốn đi rừng".into()));
+    }
+
+    #[test]
+    fn shift_enter_while_waiting_sends_the_vietnamese() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        waiting(&mut s, "tooi muoons ddi rwngf", now);
+        assert_eq!(s.on_key(Key::EnterOriginal, now), Effect::Commit("tôi muốn đi rừng".into()));
+        assert_eq!(s.resolve_enter(now), Effect::None);
+    }
+
+    #[test]
+    fn ai_failure_keeps_enter_blocked() {
+        let now = Instant::now();
+        let mut s = Session::new();
+        s.start(now);
+        typed(&mut s, "ddi xyzw", now);
+        let (rev, _) = s.refine_request().unwrap();
+        s.refine_sent(rev);
+        s.refine_done(rev, Some(Err("timeout".into())));
+        assert_eq!(s.status(), Status::None);
+        assert_eq!(s.on_key(Key::Enter, now), Effect::Render, "never the half-translated sentence");
     }
 
     #[test]
@@ -464,14 +830,14 @@ mod tests {
         let now = Instant::now();
         let mut s = Session::new();
         s.start(now);
-        typed(&mut s, "ddi rwngf", now);
-        assert!(s.refine_request().is_none());
+        typed(&mut s, "gom laij", now);
+        assert!(s.refine_request().is_none(), "one lexicon phrase: no AI needed");
         typed(&mut s, " xyzw", now);
         let (rev, _) = s.refine_request().unwrap();
         s.refine_sent(rev);
         s.refine_done(rev, Some(Err("timeout".into())));
         assert_eq!(s.ai(), Ai::Failed("timeout".into()));
-        assert_eq!(s.view().text, "go jungle xyzw");
+        assert_eq!(s.view().text, "group up xyzw");
         s.refine_done(rev, None);
         assert_eq!(s.ai(), Ai::None, "AI turned off: nothing shown");
     }

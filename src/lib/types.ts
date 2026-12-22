@@ -1,12 +1,23 @@
 // Mirrors of the Rust IPC types (serde names).
 
-export type Lang = "vi" | "en" | "zh-CN" | "zh-TW" | "ko";
-export const ALL_LANGS: Lang[] = ["zh-CN", "zh-TW", "ko", "en", "vi"];
-
-/** Language of the app's own words; same codes as `Lang` (mirrors Rust `UiLang`). */
+/** Languages translated between (mirrors Rust `Lang`). */
+export type Lang =
+  | "vi" | "en" | "zh-CN" | "zh-TW" | "ko" | "ja" | "th" | "id" | "ru" | "es" | "pt" | "fr" | "de" | "tr" | "it";
+/** Language of the app's own words (mirrors Rust `UiLang`): the same fifteen. */
 export type UiLang = Lang;
+/** Interface languages in the order the picker lists them. */
+export const UI_LANGS: UiLang[] = [
+  "vi", "en", "zh-CN", "zh-TW", "ko", "ja", "th", "id", "ru", "es", "pt", "fr", "de", "tr", "it",
+];
+export const ALL_LANGS: Lang[] = [
+  "zh-CN", "zh-TW", "ko", "en", "vi", "ja", "th", "id", "ru", "es", "pt", "fr", "de", "tr", "it",
+];
+
 /** BCP 47 locale for dates and times in each interface language. */
-export const LOCALE: Record<UiLang, string> = { vi: "vi-VN", en: "en-US", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR" };
+export const LOCALE: Record<UiLang, string> = {
+  vi: "vi-VN", en: "en-US", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR", ja: "ja-JP", th: "th-TH",
+  id: "id-ID", ru: "ru-RU", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE", tr: "tr-TR", it: "it-IT",
+};
 
 /** How people type each language (mirrors Rust `Lang::input`). Direct typing
  * reads raw keys below any Windows input method, so it only works where the
@@ -18,7 +29,20 @@ export const LANG_INPUT: Record<Lang, LangInput> = {
   "zh-CN": "windows_ime",
   "zh-TW": "windows_ime",
   ko: "windows_ime",
+  ja: "windows_ime",
+  th: "plain_keys",
+  id: "plain_keys",
+  ru: "plain_keys",
+  es: "plain_keys",
+  pt: "plain_keys",
+  fr: "plain_keys",
+  de: "plain_keys",
+  tr: "plain_keys",
+  it: "plain_keys",
 };
+/** i18n key of "how you type this language". */
+export const inputHintKey = (l: Lang): string =>
+  `settings.lang.input.${LANG_INPUT[l] === "plain_keys" && l !== "en" ? "plain" : l}`;
 export const directTypingSupported = (l: Lang): boolean => LANG_INPUT[l] === "app_converts";
 export type TriggerMode = "double_copy" | "single_copy";
 export type TypingMethod = "telex" | "vni";
@@ -72,6 +96,14 @@ export interface Settings {
   double_copy_window_ms: number;
   hotkey_quick_input: string;
   hotkey_toggle_pause: string;
+  /** Empty = unassigned. */
+  hotkey_pin_toast: string;
+  toast_motion: ToastMotion;
+  /** Empty = unassigned. */
+  hotkey_region: string;
+  /** Empty = unassigned. */
+  hotkey_region_pick: string;
+  region: ScreenRegion | null;
   toast_corner: ToastCorner;
   /** Spot the user picked (percent of the screen); null = use `toast_corner`. */
   toast_custom: ToastPoint | null;
@@ -99,6 +131,9 @@ export interface Settings {
 export interface HotkeyReport {
   quickInput: string | null;
   togglePause: string | null;
+  pinToast: string | null;
+  region: string | null;
+  regionPick: string | null;
 }
 
 /** Service status shown in the tray and Settings (`health.*` i18n codes). */
@@ -132,7 +167,31 @@ export interface HotkeyCheck {
   warning: "system_reserved" | "editing_shortcut" | null;
 }
 
-export type ToastKind = "translation" | "sent" | "error" | "preview";
+export type ToastKind = "translation" | "sent" | "error" | "preview" | "pending";
+export type ToastMotion = "anchored" | "follow";
+
+export interface ScreenRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Region picker open data (from the region:open event or region_state). */
+export interface RegionOpen {
+  /** Echoed back in region_ready. */
+  session: number;
+  uiLang: UiLang;
+  /** Saved region on this monitor (CSS px): x, y, w, h. */
+  current: [number, number, number, number] | null;
+}
+
+export interface CardBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface ToastPayload {
   id: number;
@@ -146,9 +205,13 @@ export interface ToastPayload {
   errorCode: string | null;
   errorDetail: string | null;
   durationMs: number;
+  /** A newer copy is still being translated. */
+  busy: boolean;
   fontSize: number;
   opacity: number;
   corner: ToastCorner;
+  /** The popup follows the cursor: cards sit at the window's top-left. */
+  follow: boolean;
   uiLang: UiLang;
 }
 
@@ -197,6 +260,7 @@ export const LANG_BADGE: Record<Lang, string> = {
   "zh-CN": "ZH-CN",
   "zh-TW": "ZH-TW",
   ko: "KO",
+  ja: "JA", th: "TH", id: "ID", ru: "RU", es: "ES", pt: "PT", fr: "FR", de: "DE", tr: "TR", it: "IT",
 };
 
 export function asCmdError(e: unknown): CmdError {

@@ -1,0 +1,63 @@
+.region-root {
+  position: fixed;
+  inset: 0;
+  cursor: crosshair;
+  user-select: none;
+  font-family: var(--font-sans);
+}
+.region-root--idle {
+  cursor: default;
+}
+.region-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 11, 20, 0.45);
+}
+/* The box stays clear; everything around it is dimmed. */
+.region-box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 0 0 100vmax rgba(8, 11, 20, 0.45);
+}
+.region-current {
+  position: absolute;
+  border: 1.5px dashed rgba(56, 189, 248, 0.8);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.region-current span {
+  position: absolute;
+  left: -1px;
+  top: -24px;
+  padding: 2px 8px;
+  border-radius: 4px 4px 0 0;
+  background: rgba(56, 189, 248, 0.9);
+  color: #0f1117;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.region-hint {
+  position: absolute;
+  left: 50%;
+  top: 48px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-quick-input);
+  box-shadow: var(--shadow-float);
+  color: var(--text-primary);
+  font-size: 15px;
+  pointer-events: none;
+  text-align: center;
+}
+.region-hint span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
