@@ -28,7 +28,7 @@
 </div>
 
 > [!NOTE]
-> **Bản tải về hiện tại là v0.1.0** (phát hành 20/12/2026). **Bản 0.2 đang được thử nghiệm.** Bản này thêm dịch chat không copy được, 15 ngôn ngữ và giao diện 15 thứ tiếng. Mọi thứ đánh dấu <kbd>0.2</kbd> bên dưới chưa có trong bộ cài v0.1.0. [Xem mỗi bản có gì](#mỗi-bản-có-gì)
+> **Mới ở v0.2.0:** dịch chat không copy được, 15 ngôn ngữ và giao diện 15 thứ tiếng. Mục đánh dấu <kbd>0.2</kbd> là mới. Đang dùng 0.1.0? [Cập nhật một bước](#cập-nhật-lên-bản-mới).
 
 ---
 
@@ -68,7 +68,7 @@ Chữ được đọc bằng OCR có sẵn trong Windows, ngay trên máy bạn.
 
 Dành cho người Việt chat bằng tiếng Anh. Bấm vào khung chat của game, nhấn **Ctrl+Shift+G** và gõ tiếng Việt. Một ô nhỏ hiện câu tiếng Anh, và **Enter** gõ câu đó vào khung chat giúp bạn, không cần thanh nhập nhanh, không cần Ctrl+V.
 
-Tính năng này **tắt sẵn**. Bật trong Cài đặt → Ngôn ngữ & Phím tắt → Gõ thẳng, sau khi đọc cảnh báo anti-cheat. v0.1.0 đọc kiểu gõ Telex. <kbd>0.2</kbd> thêm VNI và ba điều nữa:
+Tính năng này **tắt sẵn**. Bật trong Cài đặt → Ngôn ngữ & Phím tắt → Gõ thẳng, sau khi đọc cảnh báo anti-cheat. Đọc được kiểu gõ Telex hoặc VNI. <kbd>0.2</kbd> thêm ba điều:
 
 - **Dịch cả câu, không ghép từng chữ.** Kết nối AI của chính bạn dịch trọn câu. Câu ghép từng chữ không bao giờ được gửi đi.
 - **Một dấu cho biết Enter sẽ làm gì:**
@@ -182,7 +182,7 @@ Chi tiết hơn: [tổng quan kỹ thuật](docs/TECHNICAL.md) · [chính sách 
 
 ## Mỗi bản có gì
 
-| | v0.1.0 *(tải được ngay)* | <kbd>0.2</kbd> *(đang thử nghiệm)* |
+| | v0.1.0 | <kbd>0.2</kbd> *(tải được ngay)* |
 |---|:---:|:---:|
 | Đọc: `Ctrl+C` hai lần | ✓ | ✓ |
 | Ô dịch: theo kịp khi copy nhanh, rê chuột để cuộn, ghim, chạy theo chuột | | ✓ |
@@ -221,12 +221,6 @@ Chưa. Tải bộ cài mới và chạy đè lên bản cũ: cài đặt và kh�
 </details>
 
 <details>
-<summary><b>Khi nào có bản 0.2?</b></summary>
-<br>
-Khi bộ test chạy ổn trên nhiều máy và nhiều game hơn. Bản mới sẽ xuất hiện ở Releases; bấm Watch → Custom → Releases để được báo.
-</details>
-
-<details>
 <summary><b>Có cho Mac hay Linux không?</b></summary>
 <br>
 Hiện chỉ có Windows.
@@ -235,7 +229,7 @@ Hiện chỉ có Windows.
 ## Lộ trình
 
 - [x] **0.1:** đọc và trả lời bằng năm thứ tiếng, năm kết nối tự chuyển khi lỗi, dịch Việt → Anh tức thì không cần mạng, gõ thẳng với Telex
-- [ ] **0.2** *(đang thử nghiệm)*: dịch vùng màn hình, 15 ngôn ngữ, giao diện 15 thứ tiếng, ô dịch tốt hơn, gõ thẳng có VNI và AI dịch cả câu
+- [x] **0.2:** dịch vùng màn hình, 15 ngôn ngữ, giao diện 15 thứ tiếng, ô dịch tốt hơn, gõ thẳng có VNI và AI dịch cả câu
 - [ ] Bộ cài được ký số và tự cập nhật
 - [ ] Gõ thẳng cho nhiều ngôn ngữ hơn
 - [ ] Gói dịch vụ có sẵn, không cần khóa riêng (tùy chọn)
