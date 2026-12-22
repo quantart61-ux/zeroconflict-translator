@@ -6,7 +6,7 @@ Gõ tiếng mình, gửi tiếng họ. App dịch tức thì trên Windows, dùn
 
 Ngôn ngữ dịch (15): Tiếng Việt, English, 简体中文, 繁體中文, 한국어, 日本語, ไทย, Bahasa Indonesia, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Italiano. Giao diện cũng có đủ 15 thứ tiếng; lần mở đầu tiên app theo ngôn ngữ của Windows.
 
-Hướng dẫn này viết cho bản **v0.2.0**. Đang dùng 0.1.0 thì tải bộ cài mới ở [Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest) và cài đè lên, cài đặt và key vẫn giữ nguyên.
+Hướng dẫn này viết cho bản **v0.2.1**. Đang dùng 0.1.0 thì tải bộ cài mới ở [Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest) và cài đè lên, cài đặt và key vẫn giữ nguyên.
 
 **An toàn cho tài khoản game:** app không chèn mã vào game, không đọc bộ nhớ game, không chụp màn hình liên tục (phím dịch vùng chỉ chụp một lần đúng khung bạn chọn, rồi xóa ngay). Ngoài ra app chỉ làm việc với clipboard (Ctrl+C / Ctrl+V) và một cửa sổ nhỏ của chính nó.
 
@@ -69,10 +69,10 @@ Chỉ có Việt → Anh. Không cần Ctrl+V:
 |---|---|---|
 | ✦ | Đã dịch bằng kết nối AI của bạn | Gửi câu này |
 | ● xanh | Cụm từ đã biết, dịch ngay trên máy | Gửi câu này |
-| ◆ (bản kế tiếp) | Dịch máy (DeepL hoặc Google Cloud), hiện sau mỗi từ | Gửi câu này. Câu AI sẽ thay vào khi có |
+| ◆ (từ 0.2.1) | Dịch máy (DeepL hoặc Google Cloud), hiện sau mỗi từ | Gửi câu này. Câu AI sẽ thay vào khi có |
 | ○ vàng | Mới có nghĩa từng từ (chữ mờ) | Chờ tối đa 3 giây để có bản dịch cả câu rồi gửi; không có thì không gửi gì. **Shift+Enter** gửi nguyên văn tiếng Việt bạn đã gõ |
 
-**Bản kế tiếp: dịch theo từng chữ, giống Google Dịch.** Khung nhỏ hiện nghĩa từng từ ngay khi gõ. Có kết nối DeepL hoặc Google Cloud thì sau mỗi từ đã có câu dịch (◆), rồi AI sửa lại theo ngữ cảnh game. Bật **Dịch AI liên tục khi gõ** (Cài đặt → Ngôn ngữ & Phím tắt) để AI được hỏi sau mỗi từ; mỗi câu sẽ tốn vài lượt API.
+**Từ 0.2.1: dịch theo từng chữ, giống Google Dịch.** Khung nhỏ hiện nghĩa từng từ ngay khi gõ. Có kết nối DeepL hoặc Google Cloud thì sau mỗi từ đã có câu dịch (◆), rồi AI sửa lại theo ngữ cảnh game. Bật **Dịch AI liên tục khi gõ** (Cài đặt → Ngôn ngữ & Phím tắt) để AI được hỏi sau mỗi từ; mỗi câu sẽ tốn vài lượt API.
 
 Câu ghép từng chữ không bao giờ được gửi. Chuyển cửa sổ, 30 giây không gõ hoặc gặp lỗi đều kết thúc câu và trả bàn phím ngay, không gửi gì. Gõ thẳng không chạy trong cửa sổ có quyền quản trị; khung nhỏ sẽ báo.
 
@@ -111,7 +111,7 @@ App không tự dịch mà gửi câu tới một dịch vụ AI. **API key** l�
 **Dịch nhanh hơn:**
 
 - Chat cần model nhanh. Gemini Flash-Lite (mặc định) trả lời dưới 1 giây. Model Pro, model "thinking", hoặc cổng API (như OmniRoute) chuyển tới các model đó có thể mất 3–5 giây mỗi câu. Dùng OmniRoute thì cho combo chạy model Flash-Lite hoặc model tương tự không suy nghĩ lâu.
-- Bản kế tiếp: nút **Kiểm tra kết nối** cho biết mỗi câu mất bao nhiêu giây, và gợi ý đổi model khi chậm hơn 1,5 giây.
+- Từ 0.2.1: nút **Kiểm tra kết nối** cho biết mỗi câu mất bao nhiêu giây, và gợi ý đổi model khi chậm hơn 1,5 giây.
 - Muốn gõ thẳng có câu dịch ngay sau mỗi từ: thêm một kết nối DeepL hoặc Google Cloud (cả hai có hạn mức miễn phí mỗi tháng).
 
 Key được mã hóa bằng Windows (DPAPI) trên máy bạn và chỉ gửi tới dịch vụ bạn chọn. Nội dung chat không được lưu ra ổ cứng.

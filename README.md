@@ -28,7 +28,7 @@ Read their messages in your language. Reply in theirs. Two hotkeys, in any Windo
 </div>
 
 > [!NOTE]
-> **New in v0.2.0:** translate chat you cannot copy, 15 languages and an interface in 15 languages. Items marked <kbd>0.2</kbd> are new. Already on 0.1.0? [Update in one step](#updating-to-a-new-version). Items marked <kbd>0.3</kbd> are in the next version, not in the download yet.
+> **New in v0.2.1:** direct typing translates as you type, like Google Translate, and the connection test tells you how fast your AI is. Items marked <kbd>0.2.1</kbd> are new. v0.2.0 added chat you cannot copy, 15 languages and an interface in 15 languages (marked <kbd>0.2</kbd>). Already on 0.1.0 or 0.2.0? [Update in one step](#updating-to-a-new-version).
 
 ---
 
@@ -77,10 +77,10 @@ It is **off by default**. Turn it on under Settings → Languages & Hotkeys → 
 |---|---|---|
 | ✦ | Translated by your AI connection | Sends this sentence |
 | ● green | A known phrase, translated on your PC | Sends this sentence |
-| <kbd>0.3</kbd> ◆ | Machine translation (DeepL or Google Cloud), shown after every word | Sends this sentence. The AI sentence replaces it when it comes |
+| <kbd>0.2.1</kbd> ◆ | Machine translation (DeepL or Google Cloud), shown after every word | Sends this sentence. The AI sentence replaces it when it comes |
 | ○ yellow | Only the meaning of each word so far (dimmed) | Waits up to 3 s for a whole-sentence translation, then sends it. Sends nothing if none comes. **Shift+Enter** sends your Vietnamese as typed |
 
-- <kbd>0.3</kbd> **Live, like Google Translate.** The small box shows the meaning of each word as you type. Add a DeepL or Google Cloud connection and a translated sentence follows every word (◆); your AI then refines it with the game's context. The AI is asked sooner, and **Live AI while typing** in Settings asks it after every word.
+- <kbd>0.2.1</kbd> **Live, like Google Translate.** The small box shows the meaning of each word as you type. Add a DeepL or Google Cloud connection and a translated sentence follows every word (◆); your AI then refines it with the game's context. The AI is asked sooner, and **Live AI while typing** in Settings asks it after every word.
 - **A safe way out.** **Esc** cancels. Switching window, 30 seconds without typing, any error, or the **Pause** key end the sentence and give the keyboard back at once, without sending anything.
 
 <table>
@@ -167,12 +167,12 @@ The app does not resell translation. You connect the service you prefer and pay 
 |---|---|
 | **Gemini** *(recommended)* | Free key from Google AI Studio, with a free daily allowance. Fast `flash-lite` model by default. |
 | **OpenRouter**, **OmniRoute** or any **OpenAI-compatible** API | One key, many models. |
-| **DeepL** | Classic machine translation. <kbd>0.3</kbd> Gives direct typing its live line. |
-| **Google Cloud Translation** | Classic machine translation. <kbd>0.3</kbd> Gives direct typing its live line. |
+| **DeepL** | Classic machine translation. <kbd>0.2.1</kbd> Gives direct typing its live line. |
+| **Google Cloud Translation** | Classic machine translation. <kbd>0.2.1</kbd> Gives direct typing its live line. |
 
 Add up to five connections. If one runs out of quota or fails, the next one takes over, and the app tells you why.
 
-**Speed.** Chat needs a fast model: Gemini Flash-Lite (the default) answers in under a second, while Pro and "thinking" models can take several seconds. <kbd>0.3</kbd> The **Test connection** button shows how long a line takes and suggests a faster model when it is slow.
+**Speed.** Chat needs a fast model: Gemini Flash-Lite (the default) answers in under a second, while Pro and "thinking" models can take several seconds. <kbd>0.2.1</kbd> The **Test connection** button shows how long a line takes and suggests a faster model when it is slow.
 
 ## Privacy
 
@@ -186,7 +186,7 @@ More detail: [technical overview](docs/TECHNICAL.md) · [security policy](SECURI
 
 ## What is in each version
 
-| | v0.1.0 | <kbd>0.2</kbd> *(download now)* | <kbd>0.3</kbd> *(next)* |
+| | v0.1.0 | <kbd>0.2</kbd> | <kbd>0.2.1</kbd> *(download now)* |
 |---|:---:|:---:|:---:|
 | Read: `Ctrl+C` twice | ✓ | ✓ | ✓ |
 | Popup: keeps up with fast copying, hover to scroll, pin, follow the mouse | | ✓ | ✓ |
@@ -228,7 +228,7 @@ Not yet. Download the new installer and run it over the old one: your settings a
 <details>
 <summary><b>Why does the AI take a few seconds?</b></summary>
 <br>
-An AI writes the whole sentence and some models "think" first, so speed depends on the model you pick. Gemini Flash-Lite answers a chat line in under a second; Pro and "thinking" models, or a gateway that routes to them, can take 3–5 seconds. Pick a Flash-Lite model, and <kbd>0.3</kbd> add a DeepL or Google Cloud connection for a translation after every word.
+An AI writes the whole sentence and some models "think" first, so speed depends on the model you pick. Gemini Flash-Lite answers a chat line in under a second; Pro and "thinking" models, or a gateway that routes to them, can take 3–5 seconds. Pick a Flash-Lite model, and <kbd>0.2.1</kbd> add a DeepL or Google Cloud connection for a translation after every word.
 </details>
 
 <details>
@@ -241,7 +241,7 @@ Windows only for now.
 
 - [x] **0.1:** read and reply in five languages, five connections with fallback, instant offline Vietnamese → English, direct typing with Telex
 - [x] **0.2:** screen-region translation, 15 languages, a 15-language interface, a better popup, direct typing with VNI and whole-sentence AI
-- [ ] **0.3:** live machine-translation line in direct typing (DeepL / Google Cloud), faster AI answers, speed check with a fast-model tip
+- [x] **0.2.1:** live machine-translation line in direct typing (DeepL / Google Cloud), faster AI answers, speed check with a fast-model tip
 - [ ] Signed installer and automatic updates
 - [ ] Direct typing for more languages
 - [ ] Optional hosted plan, so no key of your own is needed
