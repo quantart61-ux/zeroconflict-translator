@@ -2,121 +2,135 @@
 
 **English** · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
-<img src="docs/assets/hero.svg" alt="ZeroConflict Translator: type in your language, send in theirs" width="100%">
+<h1>ZeroConflict Translator</h1>
 
-<br>
+<p><b>Chat with anyone in any language, without leaving your game.</b><br>
+Read their messages in your language. Reply in theirs. Two hotkeys, in any Windows app.</p>
 
 [![Release](https://img.shields.io/github/v/release/quantart61-ux/zeroconflict-translator?style=flat-square&label=release&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/quantart61-ux/zeroconflict-translator/total?style=flat-square&label=downloads&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#download)
-[![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-38BDF8?style=flat-square&labelColor=161922)](#technology-and-design)
-[![Privacy](https://img.shields.io/badge/chat%20logs-never%20saved-34D399?style=flat-square&labelColor=161922)](#privacy-and-safety)
-[![License](https://img.shields.io/badge/license-source%20available-9CA3AF?style=flat-square&labelColor=161922)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#get-started-in-two-minutes)
+[![No injection](https://img.shields.io/badge/game%20injection-none-34D399?style=flat-square&labelColor=161922)](#safe-for-games)
+[![Privacy](https://img.shields.io/badge/chat%20logs-never%20saved-34D399?style=flat-square&labelColor=161922)](#privacy)
 
 <br>
 
-<a href="https://github.com/quantart61-ux/zeroconflict-translator/releases/latest"><img src="docs/assets/download-windows.svg" alt="Download for Windows" height="64"></a>
+<a href="https://github.com/quantart61-ux/zeroconflict-translator/releases/latest"><img src="docs/assets/download-windows.svg" alt="Download for Windows" height="60"></a>
+
+<sub>Free for personal use · 2 MB installer · no administrator rights</sub>
 
 <br><br>
 
-**[How it works](#how-it-works)** · **[Screenshots](#screenshots)** · **[Features](#features)** · **[Privacy](#privacy-and-safety)** · **[Tech & design](#technology-and-design)** · **[Roadmap](#roadmap)**
+<img src="docs/assets/screenshots/game-read-zh-en.png" alt="A Chinese guild message in a game chat, with its English translation in a popup just above the chat box" width="100%">
+
+<sub>Copy a line of guild chat twice. The translation appears above the chat box, and the game keeps the keyboard.</sub>
 
 </div>
 
+> [!NOTE]
+> **The download is v0.1.0** (released 20 December 2026). **Version 0.2 is in testing.** It adds translation of chat you cannot copy, 15 languages and an interface in 15 languages. Everything marked <kbd>0.2</kbd> below is not in the v0.1.0 installer yet. [What is in each version](#what-is-in-each-version)
+
 ---
 
-## Stop copy-pasting into a translator tab
+## The problem it solves
 
-You read a message in Korean, copy it, switch to a translator, paste, read, write your answer, translate it back, copy, switch back, paste. Every single time.
+A teammate writes in Korean. You copy the line, switch to a translator tab, paste it, read it, type your answer, translate it, copy it, switch back and paste it. By then the round is over.
 
-**ZeroConflict Translator removes that loop.** It sits quietly in the Windows tray and works on top of whatever app you are in: Discord, Zalo, Slack, your browser, an email, a PDF, or a game's chat box.
+ZeroConflict Translator cuts that down to two keys. It sits in the Windows tray and works on top of whatever you have open: a game, Discord, Steam chat, a browser, an email or a document.
 
-- **Read:** select a message and press **Ctrl+C twice**. The translation appears in a small popup that never gets in your way.
-- **Write:** press **Ctrl+Alt+T**, type in your own language, press **Enter**. The translation is on your clipboard, ready for **Ctrl+V**.
-- **Type straight in** *(experimental, for Vietnamese typists)*: press **Ctrl+Shift+G** in any text box and type Vietnamese. The English sentence builds up as you type and goes into the box when you press Enter.
+## Read any message in a second
 
-You only ever read and write your own language. The app handles the rest.
+Select a message and press **Ctrl+C twice**. The translation appears in a small popup next to your chat, usually in about a second.
 
-> **Supported languages (v0.1):** Vietnamese · English · Simplified Chinese · Traditional Chinese · Korean
+- **Never in your way.** The popup cannot take the keyboard, and clicks pass straight through it to the game.
+- **Smart about language.** Messages already in your language are left alone. Passwords, keys, card numbers, links and email addresses are never sent.
+- **Instant repeats.** A line you already translated comes back from memory, with no network.
+- <kbd>0.2</kbd> **Keeps up with you.** Copy line after line as fast as you read: the newest translation replaces the last one at once. Rest the mouse on the popup to stop its timer and scroll a long message, press **Ctrl+Alt+Space** to pin it, or let the popup follow the mouse pointer.
 
-## How it works
+## Reply in their language
 
-| | You do | You get |
+<img src="docs/assets/screenshots/game-write-en-zh.png" alt="The quick bar turns an English reply into Chinese and copies it; the Chinese text is pasted into the game chat" width="100%">
+
+Press **Ctrl+Alt+T**, type your reply in your own language and press **Enter**. The translation is on your clipboard and the game has the keyboard back: paste with **Ctrl+V** and send.
+
+- **It knows who you are talking to.** After you read a Chinese message, your reply goes out in Chinese. **Tab** switches language.
+- **Check before you send.** A small popup shows what your translated reply says in your language.
+- **Works with your input method.** Microsoft Pinyin, Zhuyin, Cangjie, the Korean IME, Unikey or EVKey: **Enter** waits until you have picked your characters, so it never sends half a word.
+- **Instant for Vietnamese → English.** A chat word list on your PC translates as you type. When it knows every word, **Enter** copies the sentence at once, with no network and no API call. **Shift+Enter** asks the AI instead.
+
+## <kbd>0.2</kbd> Chat you cannot copy
+
+Many games do not let you select chat text. Press **Ctrl+Alt+R** once and drag a box around the chat. From then on, the same key reads the newest lines in that box and shows the translation, without leaving the game.
+
+The text is read by the OCR built into Windows, on your PC. The screen is read once, only when you press the key, and the picture is deleted right after. Windows reads the languages whose text-recognition pack is installed. Settings → Overlay → **Translate a screen region** shows which ones you have and how to add the rest.
+
+## Type Vietnamese, send English (experimental)
+
+For Vietnamese players who chat in English. Click the game's chat box, press **Ctrl+Shift+G** and type Vietnamese. A small box shows the English sentence, and **Enter** types it into the chat box for you, with no quick bar and no Ctrl+V.
+
+It is **off by default**. Turn it on under Settings → Languages & Hotkeys → Direct typing, after reading the anti-cheat warning. v0.1.0 reads Telex. <kbd>0.2</kbd> adds VNI and three more things:
+
+- **Whole sentences, not word by word.** Your own AI connection translates the full sentence. A sentence assembled word by word is never sent.
+- **A mark that tells you what Enter will do:**
+
+| Mark | Meaning | Enter |
 |---|---|---|
-| 📖 **Read** | Select text, press `Ctrl+C` `Ctrl+C` | A popup with the translation, gone in a few seconds. It never takes focus or blocks clicks. |
-| ✍️ **Write** | `Ctrl+Alt+T`, type, `Enter` | The translation on your clipboard. Paste it anywhere with `Ctrl+V`. |
-| 🔁 **Reply** | Nothing extra | The bar remembers who you are talking to: after a Korean message, it answers in Korean. `Tab` switches language. |
-| ⚡ **Type straight in** | `Ctrl+Shift+G` in any text box | A live English preview while you type Vietnamese; `Enter` types it in. Off by default. |
+| ✦ | Translated by your AI connection | Sends this sentence |
+| ● green | A known phrase, translated on your PC | Sends this sentence |
+| ○ yellow | Not translated yet | Waits up to 3 s for the AI, then sends it. Sends nothing if it does not come. **Shift+Enter** sends your Vietnamese as typed |
 
-## Screenshots
+- **A safe way out.** **Esc** cancels. Switching window, 30 seconds without typing, any error, or the **Pause** key end the sentence and give the keyboard back at once, without sending anything.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/screenshots/read-toast.png" alt="Reading a Korean message: the popup shows the Vietnamese translation"><br><sub><b>Read.</b> Copy a Korean message twice, the Vietnamese meaning appears top right.</sub></td>
-<td width="50%"><img src="docs/assets/screenshots/quick-bar-copied.png" alt="Quick bar: a Vietnamese sentence becomes Korean on the clipboard"><br><sub><b>Write.</b> Type Vietnamese in the quick bar, the Korean reply is copied.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/assets/screenshots/direct-typing.png" alt="Direct typing: an English preview builds up as you type Vietnamese"><br><sub><b>Type straight in.</b> The English sentence updates on every key.</sub></td>
-<td><img src="docs/assets/screenshots/direct-typing-sent.png" alt="Both replies sent in the chat"><br><sub><b>Done.</b> Both replies sent without leaving the chat.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/assets/screenshots/settings-guide.png" alt="Settings: built-in guide"><br><sub><b>Built-in guide</b>, in five languages; the language picker comes first.</sub></td>
-<td><img src="docs/assets/screenshots/settings-connections.png" alt="Settings: API connections"><br><sub><b>Your own connections</b>, up to five, with automatic fallback.</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/direct-typing-1-ready.png" alt="The game chat box is empty; the small box below shows the English sentence, ready to send"><br><sub>The game has received nothing yet. The small box shows the English sentence, ready to send.</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/direct-typing-3-sent.png" alt="The game chat after sending"><br><sub>Tested in a real game chat (DDNet, borderless window).</sub></td>
 </tr>
 </table>
 
-## Features
+> [!WARNING]
+> Direct typing holds keys with a keyboard hook while you type one sentence. Strict anti-cheat systems may treat that as suspicious, and some ban the whole PC, so a second account does not protect your main one. In those games, use the quick bar (**Ctrl+Alt+T**) instead. Direct typing does not work in a window that runs as administrator, and the box tells you so.
 
-- **Works in every app.** It reads the clipboard and shows its own small windows, so it does not care which program you are in.
-- **Two-way.** Read foreign messages in your language and send replies in theirs.
-- **Smart reply language.** The quick bar follows the last foreign language you read. `Tab` cycles through your chosen languages.
-- **Instant offline preview.** For Vietnamese → English, a built-in chat word list shows the sentence as you type. If it knows every word, `Enter` copies at once: no network, no API call.
-- **Telex and VNI built in.** Type `tooi ddang baanj` (Telex) or `to6i d9ang ba65n` (VNI) and it reads *tôi đang bận*, even without a Vietnamese keyboard. Words it cannot translate stay as you typed them.
-- **Up to five connections, with fallback.** When one key runs out of quota or fails, the next one takes over, and the app tells you why.
-- **Clear errors.** Timeouts, a bad key, an empty quota or no network are shown in plain words, never as silent failures.
-- **Tiny and quiet.** Native Rust core, a tray icon, a 2 MB installer. Nothing runs in the background except a clipboard listener.
-- **Works with your input method.** Microsoft Pinyin, Zhuyin, Cangjie, the Korean IME, Unikey or EVKey: the quick bar waits until you have picked your characters, so `Enter` never sends half a word.
-- **Interface in five languages.** Vietnamese, English, Simplified Chinese, Traditional Chinese and Korean. The first launch follows your Windows language, and the language picker is the first thing in the built-in guide.
+## Safe for games
 
-## Privacy and safety
-
-Translation tools see everything you type, so the rules here are strict and built into the code.
+ZeroConflict never touches the game process. It reads the clipboard and draws its own small windows, nothing else.
 
 | | |
 |---|---|
-| 🔒 **No chat logs on disk** | Translations, history and cache live in memory only and disappear when you quit. Error logs record a time, an error code and a provider name, never text. |
-| 🔑 **Your keys stay yours** | API keys are encrypted with Windows DPAPI for your Windows account and stored apart from settings. No key is built into the app. |
-| 🙈 **Respects private copies** | Text that password managers mark as private is skipped. Keys, tokens, card numbers, emails and links are never sent for translation. |
-| 🛡️ **Safe against hostile text** | A message that says "ignore your instructions" is translated, not obeyed. All text is shown as plain text, never as HTML. |
-| 🎮 **Zero game interference** | No code injection, no reading game memory, no screen capture, no overlay hooks. Popups are ordinary Windows windows that never take focus. |
-| 🌐 **HTTPS only** | Every request uses TLS with certificate checks, a 500-character cap and a 5-second timeout. |
-| ⌨️ **Simulated keys are opt-in** | Auto-paste and direct typing are off by default and each comes with a clear warning. |
+| **No injection, no hooks** | No DLLs, no DirectX or Vulkan overlay hooks, no reading game memory, no continuous screen capture. |
+| **Never steals focus** | The popup cannot take the keyboard. The quick bar gives the keyboard back to your game the moment you press Enter or Esc. |
+| **Light** | A 2 MB installer, a native Rust core and a tray icon. In the background it only listens for clipboard changes. |
+| **Borderless or windowed** | It shows over games in Borderless Windowed or Windowed mode. Exclusive Fullscreen hides it, because the app never hooks a game's graphics. |
 
-> **Found a security problem?** Please report it privately, as described in [`SECURITY.md`](SECURITY.md).
+## Languages
 
-> **About games with strict anti-cheat.** The read popup and the quick bar touch nothing but the clipboard. *Direct typing* uses a short-lived keyboard hook while you type one sentence, which some anti-cheat systems may flag. Use the quick bar for those games.
+| | v0.1.0 | <kbd>0.2</kbd> |
+|---|---|---|
+| **Translate between** | Vietnamese, English, Simplified Chinese, Traditional Chinese, Korean | the same five, plus Japanese, Thai, Indonesian, Russian, Spanish, Portuguese (Brazil), French, German, Turkish, Italian |
+| **Interface** | English, Vietnamese | all 15. The first launch follows your Windows language |
 
-## Bring your own key
+Any pair works, in both directions. You choose which languages **Tab** cycles through.
 
-The app does not resell translation. You connect the service you prefer, and you pay that service directly (many have a free tier).
+<details>
+<summary><b>Notes on 0.2 languages</b></summary>
+<br>
 
-| Connection | Notes |
-|---|---|
-| **Gemini** *(recommended)* | Free key from Google AI Studio. Fast `flash-lite` model by default. |
-| **OpenRouter** · **OmniRoute** · any **OpenAI-compatible** API | One key, many models. |
-| **DeepL** | Classic machine translation. |
-| **Google Cloud Translation** | Classic machine translation. |
-| **Mock** | Demo mode, no key, no network. |
+- The ten newer interface languages were translated by machine and have not been reviewed by native speakers yet. Corrections are welcome.
+- Reading a screen region needs a Windows text-recognition pack for that language. Windows has none for Thai or Indonesian: Indonesian is read with the English pack, and Thai can only be translated by copying.
+- Direct typing is Vietnamese → English only, because it reads keys before the Windows input method turns them into characters.
 
-## Download
+</details>
 
-1. Download the installer from **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)**.
-2. Run it. It installs for your user only and never asks for administrator rights.
-3. Windows SmartScreen may warn about a new publisher, because the v0.1 installer is not code-signed yet. Click **More info → Run anyway**.
-4. The settings window opens on first launch, in your Windows language (change it in the first card of the **Guide**). Add a connection under **Translation & API**, and you are ready.
-5. The app lives in the tray, near the clock. The **Active / Paused** button under the app name in Settings turns translation of copied text on and off; closing the window does not quit the app (right-click the tray icon → **Quit**).
+<p align="center"><img src="docs/assets/screenshots/settings-ja.png" alt="The settings window in Japanese" width="80%"><br><sub><kbd>0.2</kbd> The settings window in Japanese.</sub></p>
 
-**Requirements:** Windows 10 or 11 (x64) with Microsoft Edge WebView2, which Windows already includes.
+## Get started in two minutes
+
+1. Download the installer from **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)** and run it. It installs for your Windows user only and never asks for administrator rights.
+2. Windows SmartScreen may warn about an unknown publisher, because the installer is not code-signed yet. Choose **More info → Run anyway**.
+3. The settings window opens with a short notice; read it and continue. Under **Translation & API**, click **Get a free key**, sign in with Google, copy the key, paste it and click **Save key**. The app tests it for you.
+4. Close the window. The app keeps running in the tray next to the clock. To quit, right-click the tray icon → **Quit**.
+
+**You need:** Windows 10 or 11 (64-bit) with Microsoft Edge WebView2, which Windows already includes.
 
 ### Hotkeys
 
@@ -124,143 +138,110 @@ The app does not resell translation. You connect the service you prefer, and you
 |---|---|
 | Translate what you copied | `Ctrl+C` twice, quickly |
 | Open the quick bar | `Ctrl+Alt+T` |
-| Translate with AI even if the word list knows the sentence | `Shift+Enter` in the quick bar |
-| Switch target language | `Tab` in the quick bar |
-| Type straight into an app *(when turned on)* | `Ctrl+Shift+G` |
-| Pause / resume translating what you copy | `Ctrl+Alt+P`, or click **Active / Paused** in Settings |
-| Cancel | `Esc` |
+| Switch reply language | `Tab` in the quick bar |
+| Translate with AI instead of the word list | `Shift+Enter` in the quick bar |
+| Pause / resume translating copies | `Ctrl+Alt+P` |
+| Direct typing *(when turned on)* | `Ctrl+Shift+G`, type, `Enter` |
+| <kbd>0.2</kbd> Pin the popup | `Ctrl+Alt+Space` |
+| <kbd>0.2</kbd> Read the chat region | `Ctrl+Alt+R` |
+| <kbd>0.2</kbd> Choose a new region | `Ctrl+Alt+Shift+R` |
 
-## Technology and design
+You can change every hotkey in Settings.
 
-<details open>
-<summary><b>Architecture</b></summary>
+### Updating to a new version
 
-<br>
+The app does not update itself yet. When a new version comes out:
 
-```mermaid
-flowchart TB
-    subgraph OS["Windows"]
-        CB["Clipboard<br/>(event listener)"]
-        HK["Global hotkeys"]
-    end
-    subgraph APP["ZeroConflict Translator (one process, user level)"]
-        CORE["core/<br/>language detection · filters<br/>anti-loop guard · RAM cache"]
-        SEC["security/<br/>DPAPI · sanitizer<br/>secret filter"]
-        PROV["providers/<br/>Gemini · OpenAI-compatible<br/>DeepL · Google Cloud"]
-        UI["windows/<br/>popup · quick bar · settings"]
-    end
-    HELPER["Direct-typing helper<br/>(separate process, opt-in)"]
-    CB --> CORE
-    HK --> UI
-    UI --> CORE
-    CORE --> SEC --> PROV -->|HTTPS| API[("Your translation API")]
-    PROV --> UI
-    HELPER <-->|"local named pipe<br/>(process-checked)"| CORE
-```
+1. Download the new installer from **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)**.
+2. Run it over the old one. You do not need to uninstall first. Your settings and keys stay where they are.
 
-- **`core/`** is pure logic with no Windows calls: script detection, routing, chat-prefix cleaning, sensitive-text filters, the clipboard anti-loop guard, and the in-memory cache and history. It has thorough unit tests.
-- **`providers/`** puts every service behind one `TranslationProvider` trait. LLM prompts wrap the text in `<source_text>` tags so it is treated as data, never as instructions.
-- **`platform/`** holds the Windows parts: the clipboard listener with privacy-format checks, hotkeys, window styles (click-through, never-focus popup), and multi-monitor placement.
-- **`crates/ime-core`** is the instant offline engine: Telex decoding, a Vietnamese syllable checker, a chat word list and small grammar rules. It answers in microseconds.
-- **`crates/win-input`** runs only in its own helper process when direct typing is on. Its keyboard hook exists only while you type one sentence and is removed on Enter, Esc, a focus change, 30 s idle or any error.
-</details>
+To hear about new versions, click **Watch → Custom → Releases** at the top of this page.
 
-<details>
-<summary><b>Stack and dependencies</b></summary>
+## Bring your own key
 
-<br>
+The app does not resell translation. You connect the service you prefer and pay it directly, and many have a free tier.
 
-| Layer | Choice | Why |
-|---|---|---|
-| Shell | **Tauri 2** | Native window control, small binaries, strict permissions per window |
-| Core | **Rust 2024** | Memory safety and speed for clipboard and keyboard paths |
-| Windows API | **`windows`** crate (Microsoft) | Official bindings, no third-party wrappers |
-| UI | **React 19 · TypeScript · Vite** | Typed, fast, plain-text rendering only |
-| Networking | **reqwest** (Windows TLS) | HTTPS with the system certificate checks |
-| Secrets | **DPAPI + zeroize** | Keys encrypted at rest and wiped from memory after use |
+| Service | Notes |
+|---|---|
+| **Gemini** *(recommended)* | Free key from Google AI Studio, with a free daily allowance. Fast `flash-lite` model by default. |
+| **OpenRouter**, **OmniRoute** or any **OpenAI-compatible** API | One key, many models. |
+| **DeepL** | Classic machine translation. |
+| **Google Cloud Translation** | Classic machine translation. |
 
-Only well-known, widely audited packages are used. `cargo audit` and `npm audit` run before every release. Each dependency is justified in [`IMPLEMENTATION_NOTES.md`](IMPLEMENTATION_NOTES.md).
-</details>
+Add up to five connections. If one runs out of quota or fails, the next one takes over, and the app tells you why.
 
-<details>
-<summary><b>Security hardening</b></summary>
+## Privacy
 
-<br>
+- **Nothing is saved.** Messages, translations and history stay in memory and vanish when you quit. Error logs hold a time, an error code and a service name, never text.
+- **Your keys are encrypted** with Windows DPAPI, so only your Windows account can read them. No key is built into the app.
+- **Private copies are skipped.** Text that password managers mark as private is ignored. Passwords, tokens, card numbers, emails and links are never sent for translation.
+- **Text stays text.** A chat message that says "ignore your instructions" is translated, not obeyed. Everything is shown as plain text.
+- **Your text goes only where you send it:** to the service you connected, over HTTPS, when you ask for a translation.
 
-- Strict Content Security Policy: no inline scripts, no `eval`, no remote code.
-- Least-privilege capabilities: each window may call only the commands it needs.
-- Single instance, user-level install, no elevation.
-- Invisible and bidirectional-override characters are stripped from all text.
-- The helper and the app talk over a named pipe that rejects remote clients, and each side checks the other's process id.
+More detail: [technical overview](docs/TECHNICAL.md) · [security policy](SECURITY.md)
 
-A full layer-by-layer review is in [`docs/AUDIT_2026-12-20.md`](docs/AUDIT_2026-12-20.md).
-</details>
+## What is in each version
 
-<details>
-<summary><b>Design system: Dark Glass</b></summary>
-
-<br>
-
-A calm dark interface that stays readable over any app, without heavy blur or neon.
-
-| Token | Value | |
-|---|---|---|
-| Background | `#0F1117` | ![](https://img.shields.io/badge/-%20%20%20%20%20-0F1117?style=flat-square) |
-| Surface | `#161922` | ![](https://img.shields.io/badge/-%20%20%20%20%20-161922?style=flat-square) |
-| Raised surface | `#1D212D` | ![](https://img.shields.io/badge/-%20%20%20%20%20-1D212D?style=flat-square) |
-| Accent (sky) | `#38BDF8` | ![](https://img.shields.io/badge/-%20%20%20%20%20-38BDF8?style=flat-square) |
-| Success | `#34D399` | ![](https://img.shields.io/badge/-%20%20%20%20%20-34D399?style=flat-square) |
-| Warning | `#FBBF24` | ![](https://img.shields.io/badge/-%20%20%20%20%20-FBBF24?style=flat-square) |
-| Danger | `#F87171` | ![](https://img.shields.io/badge/-%20%20%20%20%20-F87171?style=flat-square) |
-| Text | `#F3F4F6` / `#9CA3AF` | |
-
-**Type:** Segoe UI Variable, with fallbacks that cover Vietnamese diacritics, Chinese and Korean (Inter, Microsoft YaHei UI, Microsoft JhengHei, Malgun Gothic). Code and hotkeys use Cascadia Code.
-
-The full specification is in [`DESIGN.md`](DESIGN.md).
-</details>
-
-## Roadmap
-
-- [x] **v0.1** Read and write in five languages, interface in five languages, instant offline Vietnamese → English, five connections with fallback, direct typing (experimental) with Telex or VNI
-- [ ] Direct typing for more languages (it reads keys below the Windows input method, so Chinese and Korean need their own engine first)
-- [ ] More languages for the offline engine
-- [ ] One-shot screen region translation, for apps that do not let you select text (always triggered by you, never continuous)
-- [ ] Signed installer and automatic updates
-- [ ] Optional hosted plan, so you do not need your own key
+| | v0.1.0 *(download now)* | <kbd>0.2</kbd> *(in testing)* |
+|---|:---:|:---:|
+| Read: `Ctrl+C` twice | ✓ | ✓ |
+| Popup: keeps up with fast copying, hover to scroll, pin, follow the mouse | | ✓ |
+| Reply: quick bar, reply in the sender's language, check in your language | ✓ | ✓ |
+| Instant offline Vietnamese → English | ✓ | ✓ |
+| Translate a screen region (chat you cannot copy) | | ✓ |
+| Languages | 5 | 15 |
+| Interface languages | 2 | 15 |
+| Direct typing, Vietnamese → English (experimental) | Telex | Telex and VNI, whole sentences by AI, status mark |
+| Up to five connections with automatic fallback | ✓ | ✓ |
 
 ## FAQ
 
 <details>
+<summary><b>Can it get me banned?</b></summary>
+<br>
+Reading and replying use only the clipboard and the app's own windows, the same as copying a message into a browser tab. Nothing is injected into the game, and no game memory is read. Region reading (0.2) takes one picture of the box you chose, like a screenshot tool. Direct typing is different: it uses a short-lived keyboard hook that strict anti-cheat may flag. It is off by default, so keep it off in those games.
+</details>
+
+<details>
+<summary><b>Why don't I see the popup over my game?</b></summary>
+<br>
+The app never hooks a game's graphics, so it cannot draw over Exclusive Fullscreen. Switch the game to Borderless Windowed.
+</details>
+
+<details>
 <summary><b>Is it free?</b></summary>
 <br>
-Version 0.x is a free trial for personal use. Later versions may be paid. You always pay your translation service directly for your own key.
+Version 0.x is a free trial for personal use. You pay your translation service directly for your own key, and Gemini's free key is enough for most players.
 </details>
 
 <details>
-<summary><b>Can it get me banned in a game?</b></summary>
+<summary><b>Does it update itself?</b></summary>
 <br>
-The read popup and the quick bar only use the clipboard and their own windows, the same as copying text into any other app. Direct typing installs a short-lived keyboard hook, which strict anti-cheat systems may dislike, so it is off by default. Whether to use it in a game is your call.
+Not yet. Download the new installer and run it over the old one: your settings and keys are kept. Automatic updates come with the signed installer.
 </details>
 
 <details>
-<summary><b>Does my text go anywhere?</b></summary>
+<summary><b>When does 0.2 come out?</b></summary>
 <br>
-Only to the translation service you connected, over HTTPS, and only when you ask for a translation. Nothing is stored on disk. The offline preview does not use the network at all.
+When its tests pass on more PCs and games. It will appear under Releases; click Watch → Custom → Releases to be told.
 </details>
 
 <details>
-<summary><b>Why does the popup not show over my fullscreen game?</b></summary>
+<summary><b>Mac or Linux?</b></summary>
 <br>
-The app never hooks into a game's graphics, so it cannot draw over Exclusive Fullscreen. Switch the game to Borderless Windowed.
+Windows only for now.
 </details>
+
+## Roadmap
+
+- [x] **0.1:** read and reply in five languages, five connections with fallback, instant offline Vietnamese → English, direct typing with Telex
+- [ ] **0.2** *(in testing)*: screen-region translation, 15 languages, a 15-language interface, a better popup, direct typing with VNI and whole-sentence AI
+- [ ] Signed installer and automatic updates
+- [ ] Direct typing for more languages
+- [ ] Optional hosted plan, so no key of your own is needed
 
 ## License
 
 Copyright © 2026 quantart61-ux. All rights reserved.
 
 This is **source-available, proprietary software**, not open source. You may use the official installers for personal use and read the code, but you may not copy, modify, redistribute, resell or reverse engineer it. See [`LICENSE`](LICENSE) for the full terms.
-
-<div align="center">
-<br>
-<sub>Made for everyone who talks across languages every day.</sub>
-</div>

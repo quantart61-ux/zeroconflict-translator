@@ -2,178 +2,246 @@
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
-<img src="docs/assets/hero.svg" alt="ZeroConflict Translator: gõ tiếng mình, gửi tiếng họ" width="100%">
+<h1>ZeroConflict Translator</h1>
 
-<br>
+<p><b>Chat với bất kỳ ai, bằng bất kỳ ngôn ngữ nào, mà không rời khỏi game.</b><br>
+Đọc tin nhắn của họ bằng tiếng của bạn. Trả lời bằng tiếng của họ. Hai phím tắt, dùng được trong mọi ứng dụng Windows.</p>
 
 [![Release](https://img.shields.io/github/v/release/quantart61-ux/zeroconflict-translator?style=flat-square&label=release&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/quantart61-ux/zeroconflict-translator/total?style=flat-square&label=downloads&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#tải-về)
-[![License](https://img.shields.io/badge/license-source%20available-9CA3AF?style=flat-square&labelColor=161922)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#bắt-đầu-trong-hai-phút)
+[![No injection](https://img.shields.io/badge/game%20injection-none-34D399?style=flat-square&labelColor=161922)](#an-toàn-cho-game)
+[![Privacy](https://img.shields.io/badge/chat%20logs-never%20saved-34D399?style=flat-square&labelColor=161922)](#quyền-riêng-tư)
 
 <br>
 
-<a href="https://github.com/quantart61-ux/zeroconflict-translator/releases/latest"><img src="docs/assets/download-windows.svg" alt="Tải cho Windows" height="64"></a>
+<a href="https://github.com/quantart61-ux/zeroconflict-translator/releases/latest"><img src="docs/assets/download-windows.svg" alt="Tải cho Windows" height="60"></a>
+
+<sub>Miễn phí cho cá nhân · bộ cài 2 MB · không cần quyền quản trị</sub>
 
 <br><br>
 
-**[Cách dùng](#cách-dùng)** · **[Ảnh chụp](#ảnh-chụp)** · **[Tính năng](#tính-năng)** · **[Riêng tư](#riêng-tư-và-an-toàn)** · **[Tải về](#tải-về)** · **[Hướng dẫn chi tiết](docs/HUONG_DAN.md)**
+<img src="docs/assets/screenshots/game-read-zh-en.png" alt="Tin nhắn tiếng Trung trong chat bang hội, bản dịch tiếng Anh hiện ngay phía trên khung chat" width="100%">
+
+<sub>Copy một dòng chat bang hội hai lần. Bản dịch hiện phía trên khung chat, game vẫn giữ bàn phím.</sub>
 
 </div>
 
+> [!NOTE]
+> **Bản tải về hiện tại là v0.1.0** (phát hành 20/12/2026). **Bản 0.2 đang được thử nghiệm.** Bản này thêm dịch chat không copy được, 15 ngôn ngữ và giao diện 15 thứ tiếng. Mọi thứ đánh dấu <kbd>0.2</kbd> bên dưới chưa có trong bộ cài v0.1.0. [Xem mỗi bản có gì](#mỗi-bản-có-gì)
+
 ---
 
-## Hết cảnh copy qua lại tab dịch
+## Vấn đề app giải quyết
 
-Bạn đọc một tin nhắn tiếng Hàn, copy, chuyển sang trang dịch, dán, đọc, viết câu trả lời, dịch ngược, copy, quay lại, dán. Lần nào cũng vậy.
+Đồng đội nhắn bằng tiếng Hàn. Bạn copy dòng đó, chuyển sang tab dịch, dán vào, đọc, gõ câu trả lời, dịch, copy, chuyển lại game rồi dán. Xong thì ván đấu cũng hết.
 
-**ZeroConflict Translator bỏ hết vòng lặp đó.** App nằm yên ở khay hệ thống Windows và chạy trên bất kỳ ứng dụng nào bạn đang dùng: Discord, Zalo, Slack, trình duyệt, email, PDF hay khung chat trong game.
+ZeroConflict Translator rút gọn tất cả còn hai phím. App nằm ở khay hệ thống và chạy trên bất cứ thứ gì bạn đang mở: game, Discord, Steam chat, trình duyệt, email hay tài liệu.
 
-- **Đọc:** bôi đen tin nhắn rồi bấm **Ctrl+C hai lần**. Bản dịch hiện trong một ô nhỏ, không bao giờ cản đường bạn.
-- **Viết:** bấm **Ctrl+Alt+T**, gõ bằng tiếng của bạn, bấm **Enter**. Bản dịch đã nằm sẵn trong clipboard, chỉ cần **Ctrl+V**.
-- **Gõ thẳng** *(thử nghiệm, dành cho người gõ tiếng Việt)*: bấm **Ctrl+Shift+G** trong bất kỳ ô nhập chữ nào rồi gõ tiếng Việt. Câu tiếng Anh hiện dần theo từng phím và được gõ vào ô khi bạn bấm Enter.
+## Đọc mọi tin nhắn trong một giây
 
-Bạn chỉ cần đọc và viết tiếng của mình. Phần còn lại app lo.
+Bôi đen tin nhắn và nhấn **Ctrl+C hai lần**. Bản dịch hiện trong một ô nhỏ cạnh khung chat, thường chỉ khoảng một giây.
 
-> **Ngôn ngữ hỗ trợ (v0.1):** Tiếng Việt · English · 简体中文 · 繁體中文 · 한국어
+- **Không bao giờ cản đường.** Ô dịch không lấy bàn phím, và chuột bấm xuyên qua nó vào game.
+- **Hiểu ngôn ngữ.** Tin nhắn đã là tiếng của bạn thì để yên. Mật khẩu, khóa, số thẻ, đường link và email không bao giờ bị gửi đi.
+- **Lặp lại là có ngay.** Câu đã dịch rồi được lấy lại từ bộ nhớ, không cần mạng.
+- <kbd>0.2</kbd> **Theo kịp tốc độ của bạn.** Copy liên tục từng dòng cũng được: bản dịch mới nhất thay bản cũ ngay lập tức. Để chuột lên ô dịch để dừng đếm ngược và cuộn đọc tin dài, nhấn **Ctrl+Alt+Space** để ghim, hoặc cho ô dịch chạy theo con trỏ chuột.
 
-## Cách dùng
+## Trả lời bằng tiếng của họ
 
-| | Bạn làm | Bạn nhận |
+<img src="docs/assets/screenshots/game-write-en-zh.png" alt="Thanh nhập nhanh dịch câu trả lời tiếng Anh sang tiếng Trung và copy sẵn; câu tiếng Trung được dán vào chat game" width="100%">
+
+Nhấn **Ctrl+Alt+T**, gõ câu trả lời bằng tiếng của bạn rồi nhấn **Enter**. Bản dịch đã nằm trong clipboard và game đã nhận lại bàn phím: dán bằng **Ctrl+V** rồi gửi.
+
+- **Biết bạn đang nói chuyện với ai.** Vừa đọc tin tiếng Trung thì câu trả lời đi bằng tiếng Trung. **Tab** để đổi ngôn ngữ.
+- **Kiểm tra trước khi gửi.** Một ô nhỏ cho biết câu đã dịch nghĩa là gì trong tiếng của bạn.
+- **Chạy cùng bộ gõ của bạn.** Microsoft Pinyin, Zhuyin, Cangjie, bộ gõ tiếng Hàn, Unikey hay EVKey: **Enter** chờ bạn chọn xong chữ, nên không bao giờ gửi nửa chữ.
+- **Tức thì cho Việt → Anh.** Một danh sách từ chat có sẵn trong máy dịch ngay khi bạn gõ. Nếu biết hết các từ, **Enter** copy câu ngay, không cần mạng, không gọi API. **Shift+Enter** thì hỏi AI.
+
+## <kbd>0.2</kbd> Chat không copy được
+
+Nhiều game không cho bôi đen chữ trong chat. Nhấn **Ctrl+Alt+R** một lần và kéo một khung quanh khung chat. Từ đó trở đi, cùng phím đó đọc những dòng mới nhất trong khung và hiện bản dịch, không cần rời game.
+
+Chữ được đọc bằng OCR có sẵn trong Windows, ngay trên máy bạn. Màn hình chỉ được đọc một lần, đúng lúc bạn nhấn phím, và ảnh bị xóa ngay sau đó. Windows đọc được những ngôn ngữ đã cài gói nhận dạng chữ. Mục Cài đặt → Overlay → **Dịch vùng màn hình** cho biết bạn đã có gói nào và cách cài thêm.
+
+## Gõ tiếng Việt, gửi tiếng Anh (thử nghiệm)
+
+Dành cho người Việt chat bằng tiếng Anh. Bấm vào khung chat của game, nhấn **Ctrl+Shift+G** và gõ tiếng Việt. Một ô nhỏ hiện câu tiếng Anh, và **Enter** gõ câu đó vào khung chat giúp bạn, không cần thanh nhập nhanh, không cần Ctrl+V.
+
+Tính năng này **tắt sẵn**. Bật trong Cài đặt → Ngôn ngữ & Phím tắt → Gõ thẳng, sau khi đọc cảnh báo anti-cheat. v0.1.0 đọc kiểu gõ Telex. <kbd>0.2</kbd> thêm VNI và ba điều nữa:
+
+- **Dịch cả câu, không ghép từng chữ.** Kết nối AI của chính bạn dịch trọn câu. Câu ghép từng chữ không bao giờ được gửi đi.
+- **Một dấu cho biết Enter sẽ làm gì:**
+
+| Dấu | Nghĩa | Enter |
 |---|---|---|
-| 📖 **Đọc** | Bôi đen chữ, bấm `Ctrl+C` `Ctrl+C` | Ô bản dịch, tự tắt sau vài giây. Không giành bàn phím, không chặn chuột. |
-| ✍️ **Viết** | `Ctrl+Alt+T`, gõ, `Enter` | Bản dịch trong clipboard. Dán vào đâu cũng được bằng `Ctrl+V`. |
-| 🔁 **Trả lời** | Không cần làm gì thêm | Thanh dịch nhớ bạn đang nói chuyện với ai: vừa đọc tin tiếng Hàn thì trả lời bằng tiếng Hàn. `Tab` để đổi ngôn ngữ. |
-| ⚡ **Gõ thẳng** | `Ctrl+Shift+G` trong ô nhập chữ | Câu tiếng Anh xem trước ngay khi bạn gõ tiếng Việt; `Enter` để gõ vào. Mặc định tắt. |
+| ✦ | Đã dịch bằng kết nối AI của bạn | Gửi câu này |
+| ● xanh | Cụm từ đã biết, dịch ngay trên máy | Gửi câu này |
+| ○ vàng | Chưa dịch xong | Chờ AI tối đa 3 giây rồi gửi. Nếu AI không trả lời thì không gửi gì. **Shift+Enter** gửi nguyên văn tiếng Việt bạn đã gõ |
 
-## Ảnh chụp
+- **Luôn có đường thoát.** **Esc** để hủy. Chuyển cửa sổ, 30 giây không gõ, gặp lỗi, hoặc nhấn phím **Pause** đều kết thúc câu và trả bàn phím ngay, không gửi gì.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/screenshots/read-toast.png" alt="Đọc tin nhắn tiếng Hàn: ô nhỏ hiện bản dịch tiếng Việt"><br><sub><b>Đọc.</b> Copy tin nhắn tiếng Hàn hai lần, nghĩa tiếng Việt hiện ở góc trên bên phải.</sub></td>
-<td width="50%"><img src="docs/assets/screenshots/quick-bar-copied.png" alt="Thanh dịch nhanh: câu tiếng Việt thành tiếng Hàn trong clipboard"><br><sub><b>Viết.</b> Gõ tiếng Việt trong thanh dịch nhanh, câu trả lời tiếng Hàn đã được copy.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/assets/screenshots/direct-typing.png" alt="Gõ thẳng: câu tiếng Anh hiện dần khi gõ tiếng Việt"><br><sub><b>Gõ thẳng.</b> Câu tiếng Anh cập nhật theo từng phím.</sub></td>
-<td><img src="docs/assets/screenshots/direct-typing-sent.png" alt="Hai câu trả lời đã gửi trong khung chat"><br><sub><b>Xong.</b> Cả hai câu trả lời đã gửi mà không rời khung chat.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/assets/screenshots/settings-guide.png" alt="Cài đặt: hướng dẫn có sẵn"><br><sub><b>Hướng dẫn có sẵn</b> bằng 5 thứ tiếng; mục chọn ngôn ngữ nằm đầu tiên.</sub></td>
-<td><img src="docs/assets/screenshots/settings-connections.png" alt="Cài đặt: các kết nối API"><br><sub><b>Kết nối của riêng bạn</b>, tối đa 5, tự chuyển sang kết nối dự phòng.</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/direct-typing-1-ready.png" alt="Khung chat game còn trống; ô nhỏ bên dưới hiện câu tiếng Anh, sẵn sàng gửi"><br><sub>Game chưa nhận được gì. Ô nhỏ hiện câu tiếng Anh, sẵn sàng gửi.</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/direct-typing-3-sent.png" alt="Chat game sau khi gửi"><br><sub>Đã thử trong chat của một game thật (DDNet, cửa sổ không viền).</sub></td>
 </tr>
 </table>
 
-## Tính năng
+> [!WARNING]
+> Gõ thẳng giữ phím bằng keyboard hook trong lúc bạn gõ một câu. Anti-cheat chặt có thể coi đó là đáng ngờ, và có loại khóa cả máy, nên tài khoản phụ không bảo vệ được tài khoản chính. Với những game đó, hãy dùng thanh nhập nhanh (**Ctrl+Alt+T**). Gõ thẳng không chạy trong cửa sổ có quyền quản trị, và ô nhỏ sẽ báo cho bạn.
 
-- **Chạy trong mọi ứng dụng.** App đọc clipboard và hiện cửa sổ nhỏ của riêng nó, nên không phụ thuộc bạn đang dùng chương trình nào.
-- **Hai chiều.** Đọc tin nhắn nước ngoài bằng tiếng của bạn, trả lời bằng tiếng của họ.
-- **Tự chọn ngôn ngữ trả lời.** Thanh dịch nhanh theo ngôn ngữ nước ngoài bạn vừa đọc. `Tab` để xoay vòng các ngôn ngữ bạn chọn.
-- **Xem trước ngay, không cần mạng.** Với Việt → Anh, bộ từ chat có sẵn trong máy hiện câu dịch ngay khi bạn gõ. Nếu biết hết các từ, `Enter` copy liền: không mạng, không gọi API.
-- **Có sẵn Telex và VNI.** Gõ `tooi ddang baanj` (Telex) hoặc `to6i d9ang ba65n` (VNI), app đọc ra *tôi đang bận*, kể cả khi không bật bộ gõ tiếng Việt. Từ nào chưa dịch được thì giữ nguyên như bạn gõ.
-- **Chạy cùng bộ gõ của bạn.** Microsoft Pinyin, Chú âm, Thương Hiệt, bộ gõ tiếng Hàn, Unikey hay EVKey: thanh dịch nhanh chờ bạn chọn xong chữ, nên `Enter` không bao giờ gửi một từ gõ dở.
-- **Giao diện 5 thứ tiếng.** Lần đầu mở, app theo ngôn ngữ của Windows; mục chọn ngôn ngữ là thứ đầu tiên trong phần Hướng dẫn.
-- **Tối đa 5 kết nối, có dự phòng.** Khi một key hết lượt hoặc lỗi, kết nối tiếp theo tự thay, và app nói rõ lý do.
-- **Báo lỗi rõ ràng.** Quá thời gian, key sai, hết lượt hay mất mạng đều được nói bằng lời dễ hiểu, không bao giờ im lặng.
-- **Nhẹ và yên lặng.** Lõi Rust, một biểu tượng ở khay, bộ cài 2 MB. Ngoài việc nghe clipboard, không có gì chạy nền.
+## An toàn cho game
 
-## Riêng tư và an toàn
+ZeroConflict không bao giờ chạm vào tiến trình game. App chỉ đọc clipboard và vẽ các cửa sổ nhỏ của riêng nó.
 
 | | |
 |---|---|
-| 🔒 **Không lưu đoạn chat ra ổ cứng** | Bản dịch, lịch sử và bộ nhớ đệm chỉ nằm trong RAM và mất khi thoát app. Log lỗi chỉ ghi thời gian, mã lỗi và tên dịch vụ, không bao giờ ghi chữ. |
-| 🔑 **Key là của bạn** | API key được mã hóa bằng Windows DPAPI cho tài khoản Windows của bạn và lưu riêng khỏi phần cài đặt. App không chứa sẵn key nào. |
-| 🙈 **Tôn trọng nội dung riêng tư** | Chữ mà trình quản lý mật khẩu đánh dấu riêng tư sẽ bị bỏ qua. Key, token, số thẻ, email và đường link không bao giờ bị gửi đi dịch. |
-| 🛡️ **Không bị chữ độc điều khiển** | Một tin nhắn ghi "bỏ qua mọi hướng dẫn" sẽ được dịch, không bị làm theo. Mọi chữ chỉ hiện dạng chữ thường, không bao giờ dạng HTML. |
-| 🎮 **Không đụng vào game** | Không chèn code, không đọc bộ nhớ game, không chụp màn hình, không hook đồ họa. Ô dịch là cửa sổ Windows bình thường, không bao giờ giành bàn phím. |
-| 🌐 **Chỉ HTTPS** | Mọi yêu cầu đều dùng TLS có kiểm tra chứng chỉ, giới hạn 500 ký tự và tối đa 5 giây. |
-| ⌨️ **Phím giả lập phải tự bật** | Tự dán và gõ thẳng mặc định tắt, và mỗi thứ đều kèm cảnh báo rõ ràng. |
+| **Không inject, không hook** | Không DLL, không hook overlay DirectX hay Vulkan, không đọc bộ nhớ game, không chụp màn hình liên tục. |
+| **Không giành bàn phím** | Ô dịch không lấy được bàn phím. Thanh nhập nhanh trả bàn phím về game ngay khi bạn nhấn Enter hoặc Esc. |
+| **Nhẹ** | Bộ cài 2 MB, lõi Rust và một biểu tượng ở khay. Chạy nền chỉ để nghe clipboard thay đổi. |
+| **Cửa sổ không viền hoặc cửa sổ** | Hiện trên game ở chế độ Borderless Windowed hoặc Windowed. Chế độ toàn màn hình độc quyền (Exclusive Fullscreen) sẽ che app, vì app không bao giờ hook đồ họa của game. |
 
-> **Phát hiện lỗi bảo mật?** Vui lòng báo riêng theo hướng dẫn trong [`SECURITY.md`](SECURITY.md).
+## Ngôn ngữ
 
-> **Với game có anti-cheat nghiêm ngặt.** Ô đọc và thanh dịch nhanh chỉ dùng clipboard. *Gõ thẳng* dùng một hook bàn phím ngắn hạn trong lúc bạn gõ một câu, một số anti-cheat có thể coi là đáng ngờ. Với những game đó, hãy dùng thanh dịch nhanh.
+| | v0.1.0 | <kbd>0.2</kbd> |
+|---|---|---|
+| **Dịch qua lại** | Việt, Anh, Trung giản thể, Trung phồn thể, Hàn | năm thứ tiếng đó, thêm Nhật, Thái, Indonesia, Nga, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức, Thổ Nhĩ Kỳ, Ý |
+| **Giao diện** | Anh, Việt | cả 15 thứ tiếng. Lần mở đầu tiên theo ngôn ngữ Windows |
 
-## Dùng key của chính bạn
+Cặp nào cũng được, cả hai chiều. Bạn chọn những ngôn ngữ mà **Tab** xoay vòng qua.
 
-App không bán lại dịch vụ dịch. Bạn kết nối dịch vụ bạn thích và trả tiền trực tiếp cho dịch vụ đó (nhiều nơi có gói miễn phí).
+<details>
+<summary><b>Lưu ý về ngôn ngữ ở bản 0.2</b></summary>
+<br>
 
-| Kết nối | Ghi chú |
-|---|---|
-| **Gemini** *(khuyên dùng)* | Key miễn phí từ Google AI Studio. Mặc định dùng model `flash-lite` nhanh. |
-| **OpenRouter** · **OmniRoute** · mọi API **tương thích OpenAI** | Một key, nhiều model. |
-| **DeepL** | Dịch máy truyền thống. |
-| **Google Cloud Translation** | Dịch máy truyền thống. |
-| **Mock** | Chế độ demo, không key, không mạng. |
+- Mười ngôn ngữ giao diện mới do máy dịch, chưa có người bản ngữ đọc lại. Rất mong được góp ý sửa.
+- Đọc vùng màn hình cần gói nhận dạng chữ của Windows cho ngôn ngữ đó. Windows không có gói cho tiếng Thái và tiếng Indonesia: tiếng Indonesia được đọc bằng gói tiếng Anh, còn tiếng Thái chỉ dịch được bằng cách copy.
+- Gõ thẳng chỉ có Việt → Anh, vì nó đọc phím trước khi bộ gõ của Windows biến phím thành chữ.
 
-## Tải về
+</details>
 
-1. Tải bộ cài ở **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)**.
-2. Chạy file. App chỉ cài cho tài khoản của bạn và không bao giờ đòi quyền quản trị.
-3. Windows SmartScreen có thể cảnh báo nhà phát hành mới, vì bộ cài v0.1 chưa được ký số. Bấm **More info → Run anyway**.
-4. Lần đầu mở, cửa sổ cài đặt hiện bằng ngôn ngữ của Windows (đổi ở thẻ đầu tiên của trang **Hướng dẫn**). Thêm một kết nối ở **Dịch & API** là dùng được.
-5. App nằm ở khay hệ thống, cạnh đồng hồ. Nút **Đang chạy / Tạm dừng** dưới tên app trong Cài đặt bật hoặc tắt việc dịch chữ bạn copy; đóng cửa sổ không thoát app (bấm chuột phải vào biểu tượng ở khay → **Thoát**).
+<p align="center"><img src="docs/assets/screenshots/settings-ja.png" alt="Cửa sổ cài đặt bằng tiếng Nhật" width="80%"><br><sub><kbd>0.2</kbd> Cửa sổ cài đặt bằng tiếng Nhật.</sub></p>
 
-**Yêu cầu:** Windows 10 hoặc 11 (x64) có Microsoft Edge WebView2, thứ Windows đã có sẵn.
+## Bắt đầu trong hai phút
+
+1. Tải bộ cài ở **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)** và chạy. App chỉ cài cho tài khoản Windows của bạn và không bao giờ xin quyền quản trị.
+2. Windows SmartScreen có thể cảnh báo nhà phát hành lạ, vì bộ cài chưa được ký số. Chọn **More info → Run anyway**.
+3. Cửa sổ cài đặt mở ra cùng một thông báo ngắn; đọc rồi bấm tiếp. Trong **Dịch & API**, bấm **Lấy key miễn phí**, đăng nhập Google, copy key, dán vào rồi bấm **Lưu key**. App tự kiểm tra khóa cho bạn.
+4. Đóng cửa sổ. App vẫn chạy ở khay hệ thống cạnh đồng hồ. Muốn thoát hẳn thì bấm chuột phải vào biểu tượng → **Thoát**.
+
+**Cần có:** Windows 10 hoặc 11 (64-bit) và Microsoft Edge WebView2, vốn có sẵn trong Windows.
 
 ### Phím tắt
 
 | Việc | Mặc định |
 |---|---|
-| Dịch chữ vừa copy | `Ctrl+C` hai lần, thật nhanh |
-| Mở thanh dịch nhanh | `Ctrl+Alt+T` |
-| Dịch bằng AI dù bộ từ đã biết cả câu | `Shift+Enter` trong thanh dịch nhanh |
-| Đổi ngôn ngữ đích | `Tab` trong thanh dịch nhanh |
-| Gõ thẳng vào ứng dụng *(khi đã bật)* | `Ctrl+Shift+G` |
-| Tạm dừng / chạy lại việc dịch chữ copy | `Ctrl+Alt+P`, hoặc bấm **Đang chạy / Tạm dừng** trong Cài đặt |
-| Hủy | `Esc` |
+| Dịch chữ vừa copy | `Ctrl+C` hai lần thật nhanh |
+| Mở thanh nhập nhanh | `Ctrl+Alt+T` |
+| Đổi ngôn ngữ trả lời | `Tab` trong thanh nhập nhanh |
+| Dịch bằng AI thay vì danh sách từ | `Shift+Enter` trong thanh nhập nhanh |
+| Tạm dừng / chạy lại việc dịch khi copy | `Ctrl+Alt+P` |
+| Gõ thẳng *(khi đã bật)* | `Ctrl+Shift+G`, gõ, `Enter` |
+| <kbd>0.2</kbd> Ghim ô dịch | `Ctrl+Alt+Space` |
+| <kbd>0.2</kbd> Đọc vùng chat | `Ctrl+Alt+R` |
+| <kbd>0.2</kbd> Chọn vùng mới | `Ctrl+Alt+Shift+R` |
 
-## Công nghệ và thiết kế
+Mọi phím tắt đều đổi được trong Cài đặt.
 
-Tauri 2 + Rust cho lõi, React 19 + TypeScript cho giao diện, bộ API Windows chính chủ của Microsoft. Lõi xử lý (`core/`) không gọi Windows và có kiểm thử kỹ; mọi dịch vụ dịch nằm sau một giao diện chung; chế độ gõ thẳng chạy trong một tiến trình riêng, chỉ khi bạn bật. Giao diện theo phong cách **Dark Glass**: nền tối dịu, không neon, không làm mờ nặng, có font cho dấu tiếng Việt, chữ Trung và chữ Hàn.
+### Cập nhật lên bản mới
 
-Chi tiết kiến trúc, thư viện, các lớp bảo mật và bảng màu: xem [bản tiếng Anh](README.md#technology-and-design).
+App chưa tự cập nhật. Khi có bản mới:
 
-## Lộ trình
+1. Tải bộ cài mới ở **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)**.
+2. Chạy đè lên bản cũ, không cần gỡ trước. Cài đặt và khóa của bạn vẫn giữ nguyên.
 
-- [x] **v0.1** Đọc và viết 5 thứ tiếng, giao diện 5 thứ tiếng, xem trước Việt → Anh không cần mạng, 5 kết nối có dự phòng, gõ thẳng (thử nghiệm) bằng Telex hoặc VNI
-- [ ] Gõ thẳng cho thêm ngôn ngữ (vì gõ thẳng đọc phím trước bộ gõ Windows, tiếng Trung và tiếng Hàn cần bộ xử lý riêng trước)
-- [ ] Thêm ngôn ngữ cho bộ dịch không cần mạng
-- [ ] Dịch một vùng màn hình khi bạn bấm, cho ứng dụng không cho bôi đen chữ (luôn do bạn bấm, không bao giờ chạy liên tục)
-- [ ] Bộ cài có chữ ký số và tự cập nhật
-- [ ] Gói dịch vụ có sẵn, để bạn không cần key riêng
+Muốn được báo khi có bản mới, bấm **Watch → Custom → Releases** ở đầu trang này.
 
-## Hỏi đáp
+## Dùng khóa của chính bạn
+
+App không bán lại dịch vụ dịch. Bạn kết nối dịch vụ mình thích và trả tiền thẳng cho họ, nhiều nơi có gói miễn phí.
+
+| Dịch vụ | Ghi chú |
+|---|---|
+| **Gemini** *(khuyên dùng)* | Khóa miễn phí từ Google AI Studio, có hạn mức miễn phí mỗi ngày. Mặc định dùng model `flash-lite` nhanh. |
+| **OpenRouter**, **OmniRoute** hoặc API **tương thích OpenAI** bất kỳ | Một khóa, nhiều model. |
+| **DeepL** | Dịch máy truyền thống. |
+| **Google Cloud Translation** | Dịch máy truyền thống. |
+
+Thêm tối đa năm kết nối. Nếu một kết nối hết hạn mức hoặc lỗi, kết nối tiếp theo sẽ thay, và app cho bạn biết lý do.
+
+## Quyền riêng tư
+
+- **Không lưu gì cả.** Tin nhắn, bản dịch và lịch sử chỉ nằm trong RAM và biến mất khi thoát. Log lỗi chỉ ghi thời gian, mã lỗi và tên dịch vụ, không bao giờ ghi chữ.
+- **Khóa được mã hóa** bằng Windows DPAPI, chỉ tài khoản Windows của bạn đọc được. Trong app không có khóa nào dựng sẵn.
+- **Bỏ qua nội dung riêng tư.** Chữ mà trình quản lý mật khẩu đánh dấu riêng tư sẽ bị bỏ qua. Mật khẩu, token, số thẻ, email và đường link không bao giờ bị gửi đi dịch.
+- **Chữ chỉ là chữ.** Một tin chat ghi "hãy bỏ qua hướng dẫn của bạn" sẽ được dịch, không được làm theo. Mọi thứ hiển thị ở dạng chữ thuần.
+- **Chữ của bạn chỉ đi tới nơi bạn gửi:** dịch vụ bạn đã kết nối, qua HTTPS, khi bạn yêu cầu dịch.
+
+Chi tiết hơn: [tổng quan kỹ thuật](docs/TECHNICAL.md) · [chính sách bảo mật](SECURITY.md)
+
+## Mỗi bản có gì
+
+| | v0.1.0 *(tải được ngay)* | <kbd>0.2</kbd> *(đang thử nghiệm)* |
+|---|:---:|:---:|
+| Đọc: `Ctrl+C` hai lần | ✓ | ✓ |
+| Ô dịch: theo kịp khi copy nhanh, rê chuột để cuộn, ghim, chạy theo chuột | | ✓ |
+| Trả lời: thanh nhập nhanh, trả lời bằng tiếng người gửi, kiểm tra bằng tiếng của bạn | ✓ | ✓ |
+| Dịch Việt → Anh tức thì, không cần mạng | ✓ | ✓ |
+| Dịch vùng màn hình (chat không copy được) | | ✓ |
+| Số ngôn ngữ | 5 | 15 |
+| Ngôn ngữ giao diện | 2 | 15 |
+| Gõ thẳng Việt → Anh (thử nghiệm) | Telex | Telex và VNI, AI dịch cả câu, dấu trạng thái |
+| Tối đa năm kết nối, tự chuyển khi lỗi | ✓ | ✓ |
+
+## Câu hỏi thường gặp
+
+<details>
+<summary><b>Có bị khóa tài khoản không?</b></summary>
+<br>
+Đọc và trả lời chỉ dùng clipboard và cửa sổ riêng của app, giống hệt copy tin nhắn sang một tab trình duyệt. Không có gì bị inject vào game, không đọc bộ nhớ game. Đọc vùng màn hình (0.2) chụp một ảnh đúng khung bạn chọn, như công cụ chụp màn hình. Gõ thẳng thì khác: nó dùng keyboard hook trong thời gian ngắn, anti-cheat chặt có thể đánh dấu. Tính năng này tắt sẵn, hãy để tắt trong những game đó.
+</details>
+
+<details>
+<summary><b>Sao tôi không thấy ô dịch trên game?</b></summary>
+<br>
+App không bao giờ hook đồ họa của game, nên không vẽ được trên chế độ Exclusive Fullscreen. Hãy chuyển game sang Borderless Windowed.
+</details>
 
 <details>
 <summary><b>Có miễn phí không?</b></summary>
 <br>
-Bản 0.x là bản dùng thử miễn phí cho cá nhân. Các bản sau có thể thu phí. Tiền dịch vụ dịch thì bạn luôn trả trực tiếp cho dịch vụ đó qua key của bạn.
+Bản 0.x là bản dùng thử miễn phí cho cá nhân. Bạn trả tiền thẳng cho dịch vụ dịch theo khóa của mình, và khóa Gemini miễn phí là đủ cho phần lớn người chơi.
 </details>
 
 <details>
-<summary><b>Có bị khóa tài khoản game không?</b></summary>
+<summary><b>App có tự cập nhật không?</b></summary>
 <br>
-Ô đọc và thanh dịch nhanh chỉ dùng clipboard và cửa sổ của riêng app, giống như copy chữ sang bất kỳ ứng dụng nào khác. Gõ thẳng có cài một hook bàn phím ngắn hạn mà anti-cheat nghiêm ngặt có thể không thích, nên mặc định tắt. Có dùng nó trong game hay không là quyết định của bạn.
+Chưa. Tải bộ cài mới và chạy đè lên bản cũ: cài đặt và khóa vẫn giữ nguyên. Tự cập nhật sẽ có cùng với bộ cài được ký số.
 </details>
 
 <details>
-<summary><b>Chữ của tôi có bị gửi đi đâu không?</b></summary>
+<summary><b>Khi nào có bản 0.2?</b></summary>
 <br>
-Chỉ tới dịch vụ dịch bạn đã kết nối, qua HTTPS, và chỉ khi bạn yêu cầu dịch. Không có gì lưu ra ổ cứng. Phần xem trước không cần mạng thì hoàn toàn không dùng mạng.
+Khi bộ test chạy ổn trên nhiều máy và nhiều game hơn. Bản mới sẽ xuất hiện ở Releases; bấm Watch → Custom → Releases để được báo.
 </details>
 
 <details>
-<summary><b>Vì sao ô dịch không hiện trên game toàn màn hình?</b></summary>
+<summary><b>Có cho Mac hay Linux không?</b></summary>
 <br>
-App không bao giờ can thiệp vào đồ họa của game, nên không vẽ được lên chế độ Exclusive Fullscreen. Hãy chuyển game sang Borderless Windowed.
+Hiện chỉ có Windows.
 </details>
+
+## Lộ trình
+
+- [x] **0.1:** đọc và trả lời bằng năm thứ tiếng, năm kết nối tự chuyển khi lỗi, dịch Việt → Anh tức thì không cần mạng, gõ thẳng với Telex
+- [ ] **0.2** *(đang thử nghiệm)*: dịch vùng màn hình, 15 ngôn ngữ, giao diện 15 thứ tiếng, ô dịch tốt hơn, gõ thẳng có VNI và AI dịch cả câu
+- [ ] Bộ cài được ký số và tự cập nhật
+- [ ] Gõ thẳng cho nhiều ngôn ngữ hơn
+- [ ] Gói dịch vụ có sẵn, không cần khóa riêng (tùy chọn)
 
 ## Giấy phép
 
 Copyright © 2026 quantart61-ux. Bảo lưu mọi quyền.
 
-Đây là **phần mềm độc quyền, công khai mã nguồn để xem**, không phải mã nguồn mở. Bạn được dùng bộ cài chính thức cho mục đích cá nhân và đọc mã, nhưng không được sao chép, sửa đổi, phân phối lại, bán lại hay dịch ngược. Điều khoản đầy đủ (bản tiếng Anh có giá trị) ở [`LICENSE`](LICENSE).
-
-<div align="center">
-<br>
-<sub>Làm cho tất cả những ai ngày nào cũng trò chuyện qua nhiều ngôn ngữ.</sub>
-</div>
+Đây là **phần mềm độc quyền, công khai mã nguồn để xem**, không phải mã nguồn mở. Bạn được dùng bộ cài chính thức cho mục đích cá nhân và đọc mã, nhưng không được sao chép, sửa đổi, phân phối lại, bán lại hay dịch ngược. Xem đầy đủ điều khoản trong [`LICENSE`](LICENSE).

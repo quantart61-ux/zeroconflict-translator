@@ -2,180 +2,246 @@
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [한국어](README.ko.md)
 
-<img src="docs/assets/hero.svg" alt="ZeroConflict Translator：用你的語言輸入，用對方的語言送出" width="100%">
+<h1>ZeroConflict Translator</h1>
 
-<br>
+<p><b>不用離開遊戲，就能用任何語言和任何人聊天。</b><br>
+用你的語言讀懂對方的訊息，用對方的語言回覆。兩個快速鍵，適用於所有 Windows 應用程式。</p>
 
 [![Release](https://img.shields.io/github/v/release/quantart61-ux/zeroconflict-translator?style=flat-square&label=release&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/quantart61-ux/zeroconflict-translator/total?style=flat-square&label=downloads&color=38BDF8&labelColor=161922)](https://github.com/quantart61-ux/zeroconflict-translator/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#下載)
-[![License](https://img.shields.io/badge/license-source%20available-9CA3AF?style=flat-square&labelColor=161922)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-38BDF8?style=flat-square&labelColor=161922)](#兩分鐘上手)
+[![No injection](https://img.shields.io/badge/game%20injection-none-34D399?style=flat-square&labelColor=161922)](#對遊戲安全)
+[![Privacy](https://img.shields.io/badge/chat%20logs-never%20saved-34D399?style=flat-square&labelColor=161922)](#隱私)
 
 <br>
 
-<a href="https://github.com/quantart61-ux/zeroconflict-translator/releases/latest"><img src="docs/assets/download-windows.svg" alt="下載 Windows 版" height="64"></a>
+<a href="https://github.com/quantart61-ux/zeroconflict-translator/releases/latest"><img src="docs/assets/download-windows.svg" alt="下載 Windows 版" height="60"></a>
+
+<sub>個人免費使用 · 安裝檔 2 MB · 不需系統管理員權限</sub>
 
 <br><br>
 
-**[使用方式](#使用方式)** · **[截圖](#截圖)** · **[功能](#功能)** · **[隱私](#隱私與安全)** · **[下載](#下載)**
+<img src="docs/assets/screenshots/game-read-zh-en.png" alt="遊戲公會聊天中的一則中文訊息，英文翻譯顯示在聊天框正上方" width="100%">
+
+<sub>把一行公會聊天複製兩次，翻譯就出現在聊天框上方，鍵盤仍留在遊戲裡。</sub>
 
 </div>
 
+> [!NOTE]
+> **目前可下載的是 v0.1.0**（2026 年 12 月 20 日發布）。**0.2 版正在測試中**，新增：翻譯無法複製的聊天、15 種語言、15 種介面語言。下文標有 <kbd>0.2</kbd> 的內容還不在 v0.1.0 安裝檔裡。[查看各版本內容](#各版本內容)
+
 ---
 
-## 不必再在翻譯網頁之間來回複製貼上
+## 它解決什麼問題
 
-你看到一則韓語訊息，複製，切到翻譯網頁，貼上，閱讀，寫回覆，再翻譯回去，複製，切回來，貼上。每次都是這樣。
+隊友用韓文傳了一句話。你複製，切到翻譯網頁，貼上，閱讀，打出回覆，翻譯，複製，切回遊戲，再貼上。等你弄完，這一局已經結束了。
 
-**ZeroConflict Translator 幫你省掉這整套流程。** 它安靜地待在 Windows 系統匣裡，在你正在使用的任何應用程式上運作：Discord、Zalo、Slack、瀏覽器、電子郵件、PDF，或遊戲的聊天框。
+ZeroConflict Translator 把這些步驟縮減成兩個按鍵。它待在 Windows 系統匣裡，在你開著的任何程式上運作：遊戲、Discord、Steam 聊天、瀏覽器、電子郵件或文件。
 
-- **閱讀：** 選取訊息，**快速按兩次 Ctrl+C**。譯文會出現在一個小彈窗裡，從不擋住你。
-- **書寫：** 按 **Ctrl+Alt+T**，用你的語言輸入，按 **Enter**。譯文已經在剪貼簿裡，直接 **Ctrl+V** 即可。
-- **直接輸入** *（實驗功能，適用於越南語使用者）*：在任意輸入框按 **Ctrl+Shift+G** 並輸入越南語，英文句子隨按鍵即時產生，按 Enter 即輸入到框中。
+## 一秒讀懂任何訊息
 
-你只需要閱讀和書寫自己的語言，其餘的交給應用程式。
+選取一則訊息，**連按兩次 Ctrl+C**。翻譯會出現在聊天旁邊的小彈窗裡，通常只要一秒左右。
 
-> **支援的語言（v0.1）：** Tiếng Việt · English · 简体中文 · 繁體中文 · 한국어
+- **從不擋路。** 彈窗不會搶走鍵盤，滑鼠點擊會直接穿過它落到遊戲上。
+- **懂語言。** 已經是你的語言的訊息不會翻譯。密碼、金鑰、卡號、連結和電子郵件永遠不會被送出。
+- **重複內容即時顯示。** 翻譯過的句子直接從記憶體取回，不必連網。
+- <kbd>0.2</kbd> **跟得上你的速度。** 一行接一行快速複製也沒問題：最新的翻譯會立刻取代上一則。把滑鼠停在彈窗上可暫停倒數並捲動閱讀長訊息，按 **Ctrl+Alt+Space** 固定彈窗，也可以讓彈窗跟著滑鼠指標移動。
 
-## 使用方式
+## 用對方的語言回覆
 
-| | 你的操作 | 你得到 |
+<img src="docs/assets/screenshots/game-write-en-zh.png" alt="快速輸入列把英文回覆翻成中文並複製；中文被貼進遊戲聊天" width="100%">
+
+按 **Ctrl+Alt+T**，用你自己的語言輸入回覆，按 **Enter**。翻譯已經在剪貼簿裡，鍵盤也回到了遊戲：用 **Ctrl+V** 貼上後送出。
+
+- **知道你在和誰說話。** 剛讀過一則中文訊息，你的回覆就用中文送出。按 **Tab** 切換語言。
+- **送出前可以核對。** 一個小彈窗會顯示譯文用你的語言是什麼意思。
+- **相容你的輸入法。** 微軟注音、倉頡、拼音、韓文輸入法、Unikey 或 EVKey：**Enter** 會等你選好字，絕不會送出半個詞。
+- **越南文 → 英文即時翻譯。** 電腦上的聊天詞表會邊打邊翻。如果每個詞都認得，**Enter** 立即複製整句，不連網、不呼叫 API。**Shift+Enter** 則交給 AI 翻譯。
+
+## <kbd>0.2</kbd> 無法複製的聊天
+
+很多遊戲不允許選取聊天文字。按一次 **Ctrl+Alt+R**，在聊天框周圍拖出一個框。之後，同一個按鍵就會讀取框裡最新的幾行並顯示翻譯，不必離開遊戲。
+
+文字由 Windows 內建的 OCR 在你的電腦上辨識。只在你按鍵的那一刻讀取一次螢幕，圖片隨即刪除。Windows 能辨識已安裝文字辨識套件的語言。在 設定 → 彈窗顯示 → **翻譯螢幕區域** 中可以看到已安裝哪些，以及如何新增其他語言。
+
+## 輸入越南文，送出英文（實驗功能）
+
+為用英文聊天的越南玩家準備。點一下遊戲聊天框，按 **Ctrl+Shift+G** 並輸入越南文。小框裡會顯示英文句子，按 **Enter** 就會替你把它打進聊天框，不需要快速輸入列，也不需要 Ctrl+V。
+
+此功能**預設關閉**。閱讀反作弊警告後，在 設定 → 語言與快速鍵（Languages & Hotkeys）→ 直接輸入（Direct typing）中開啟。v0.1.0 支援 Telex 輸入方式。<kbd>0.2</kbd> 增加了 VNI，以及另外三點：
+
+- **整句翻譯，而不是逐詞拼湊。** 由你自己的 AI 連線翻譯整句。逐詞拼湊的句子永遠不會送出。
+- **一個標記告訴你 Enter 會做什麼：**
+
+| 標記 | 意思 | Enter |
 |---|---|---|
-| 📖 **閱讀** | 選取文字，按 `Ctrl+C` `Ctrl+C` | 顯示譯文的小彈窗，幾秒後自動消失。不搶鍵盤，不擋滑鼠。 |
-| ✍️ **書寫** | `Ctrl+Alt+T`，輸入，`Enter` | 譯文在剪貼簿中，用 `Ctrl+V` 貼到任何地方。 |
-| 🔁 **回覆** | 不需額外操作 | 快速列記得你在和誰聊天：讀完韓語訊息後，就用韓語回覆。按 `Tab` 切換語言。 |
-| ⚡ **直接輸入** | 在輸入框按 `Ctrl+Shift+G` | 輸入越南語時即時預覽英文，按 `Enter` 輸入進去。預設關閉。 |
+| ✦ | 已由你的 AI 連線翻譯 | 送出這句 |
+| ● 綠色 | 已知片語，在電腦上直接翻譯 | 送出這句 |
+| ○ 黃色 | 尚未翻譯完成 | 最多等待 AI 3 秒後送出；AI 沒有回應就什麼也不送。**Shift+Enter** 照原樣送出你輸入的越南文 |
 
-### 中文輸入法也沒問題
-
-你照常使用 Windows 輸入法（注音、倉頡、速成、微軟拼音……）在快速列中輸入。快速列會等你從候選清單中選好字，所以按 Enter 不會送出打了一半的詞。
-
-「直接輸入」目前只支援越南語：它在 Windows 輸入法把按鍵變成文字之前讀取按鍵，所以看不到注音或拼音的輸入過程。中文使用者請使用 `Ctrl+Alt+T` 快速列，它在任何應用程式中都能配合你的輸入法。
-
-## 截圖
+- **隨時可以退出。** **Esc** 取消。切換視窗、30 秒未輸入、發生任何錯誤，或按下 **Pause** 鍵，都會結束目前的句子並立刻交還鍵盤，不送出任何內容。
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/screenshots/read-toast.png" alt="閱讀韓語訊息：彈窗顯示越南語譯文"><br><sub><b>閱讀。</b>把韓語訊息複製兩次，譯文出現在右上角。</sub></td>
-<td width="50%"><img src="docs/assets/screenshots/quick-bar-copied.png" alt="快速列：越南語句子變成韓語並複製到剪貼簿"><br><sub><b>書寫。</b>在快速列輸入，韓語回覆已複製。</sub></td>
-</tr>
-<tr>
-<td><img src="docs/assets/screenshots/direct-typing.png" alt="直接輸入：輸入越南語時英文句子即時產生"><br><sub><b>直接輸入。</b>英文句子隨每次按鍵更新。</sub></td>
-<td><img src="docs/assets/screenshots/direct-typing-sent.png" alt="兩則回覆都已在聊天中送出"><br><sub><b>完成。</b>不離開聊天就送出了兩則回覆。</sub></td>
-</tr>
-<tr>
-<td><img src="docs/assets/screenshots/settings-guide.png" alt="設定：內建使用指南"><br><sub><b>內建使用指南</b>，共 5 種語言，語言選擇放在最前面。</sub></td>
-<td><img src="docs/assets/screenshots/settings-connections.png" alt="設定：API 連線"><br><sub><b>你自己的連線</b>，最多 5 個，自動切換備用。</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/direct-typing-1-ready.png" alt="遊戲聊天框仍是空的；下方小框顯示英文句子，可以送出"><br><sub>遊戲還沒有收到任何內容。小框顯示英文句子，可以送出。</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/direct-typing-3-sent.png" alt="送出後的遊戲聊天"><br><sub>已在真實遊戲聊天中測試（DDNet，無邊框視窗）。</sub></td>
 </tr>
 </table>
 
-## 功能
+> [!WARNING]
+> 直接輸入會在你輸入一句話期間用鍵盤掛鉤攔住按鍵。嚴格的反作弊可能認為這很可疑，有的會封鎖整台電腦，所以分身帳號保護不了主帳號。在這類遊戲裡，請改用快速輸入列（**Ctrl+Alt+T**）。直接輸入無法在以系統管理員身分執行的視窗中使用，小框會提示你。
 
-- **適用於所有應用程式。** 它讀取剪貼簿並顯示自己的小視窗，所以不在乎你用的是什麼程式。
-- **雙向翻譯。** 用你的語言讀外語訊息，用對方的語言回覆。
-- **智慧選擇回覆語言。** 快速列會跟隨你最後讀到的外語。按 `Tab` 在你選擇的語言之間切換。
-- **配合你的輸入法。** 注音、倉頡、微軟拼音、韓語輸入法、Unikey 或 EVKey 都可以，Enter 不會送出打了一半的詞。
-- **5 種介面語言。** 首次啟動跟隨 Windows 的顯示語言，內建指南的第一項就是語言選擇。
-- **最多 5 個連線，自動備用。** 一個金鑰額度用完或出錯時，下一個自動接上，並告訴你原因。
-- **清楚的錯誤提示。** 逾時、金鑰錯誤、額度用完或斷網都會用簡單的話告訴你，從不默默失敗。
-- **小巧安靜。** Rust 原生核心、一個系統匣圖示、2 MB 的安裝檔。除了剪貼簿監聽，背景不執行其他東西。
+## 對遊戲安全
 
-## 隱私與安全
+ZeroConflict 從不接觸遊戲程序。它只讀取剪貼簿，並繪製自己的小視窗，僅此而已。
 
 | | |
 |---|---|
-| 🔒 **不在磁碟儲存聊天紀錄** | 譯文、歷史和快取只存在記憶體中，結束即消失。錯誤日誌只記錄時間、錯誤代碼和服務名稱，從不記錄文字。 |
-| 🔑 **你的金鑰只屬於你** | API 金鑰以 Windows DPAPI 針對你的 Windows 帳戶加密，並與設定分開儲存。應用程式不內建任何金鑰。 |
-| 🙈 **尊重私密內容** | 密碼管理器標記為私密的內容會被略過。金鑰、權杖、信用卡號、電子郵件和連結永遠不會被送去翻譯。 |
-| 🛡️ **不受惡意文字操控** | 寫著「忽略你的指令」的訊息只會被翻譯，不會被執行。所有文字都以純文字顯示，從不作為 HTML。 |
-| 🎮 **不干擾遊戲** | 不注入程式碼、不讀取遊戲記憶體、不擷取螢幕、不掛鉤圖形。彈窗是一般的 Windows 視窗，從不搶焦點。 |
-| 🌐 **只用 HTTPS** | 每個請求都使用有憑證驗證的 TLS，限制 500 個字元和 5 秒逾時。 |
-| ⌨️ **模擬按鍵需手動開啟** | 自動貼上和直接輸入預設關閉，並各有明確警告。 |
+| **無注入、無掛鉤** | 不注入 DLL，不掛 DirectX 或 Vulkan 覆蓋層掛鉤，不讀取遊戲記憶體，不持續擷取螢幕。 |
+| **從不搶焦點** | 彈窗拿不到鍵盤。按下 Enter 或 Esc 的瞬間，快速輸入列就把鍵盤交還給遊戲。 |
+| **輕巧** | 2 MB 安裝檔、原生 Rust 核心和一個系統匣圖示。背景只監聽剪貼簿變化。 |
+| **無邊框或視窗模式** | 可顯示在無邊框視窗或視窗模式的遊戲之上。獨佔全螢幕會把它擋住，因為本程式從不掛鉤遊戲的圖形。 |
 
-> **發現安全問題？** 請依照 [`SECURITY.md`](SECURITY.md) 的說明私下回報。
+## 語言
 
-## 自備金鑰
+| | v0.1.0 | <kbd>0.2</kbd> |
+|---|---|---|
+| **互譯語言** | 越南文、英文、簡體中文、繁體中文、韓文 | 以上五種，另加日文、泰文、印尼文、俄文、西班牙文、葡萄牙文（巴西）、法文、德文、土耳其文、義大利文 |
+| **介面** | 英文、越南文 | 全部 15 種。第一次啟動時跟隨 Windows 語言 |
 
-應用程式不轉售翻譯服務。你連接自己喜歡的服務，並直接向該服務付費（很多服務有免費額度）。
+任意兩種語言都可以雙向互譯。**Tab** 在哪些語言之間切換由你決定。
 
-| 連線 | 說明 |
-|---|---|
-| **Gemini** *（推薦）* | Google AI Studio 的免費金鑰，預設使用快速的 `flash-lite` 模型。 |
-| **OpenRouter** · **OmniRoute** · 任何 **OpenAI 相容** API | 一個金鑰，多個模型。 |
-| **DeepL** | 傳統機器翻譯。 |
-| **Google Cloud Translation** | 傳統機器翻譯。 |
-| **Mock** | 示範模式，不需金鑰，不連網。 |
+<details>
+<summary><b>關於 0.2 語言的說明</b></summary>
+<br>
 
-## 下載
+- 新增的十種介面語言由機器翻譯，尚未經母語人士審閱，歡迎指正。
+- 讀取螢幕區域需要該語言的 Windows 文字辨識套件。Windows 沒有泰文和印尼文的套件：印尼文用英文套件辨識，泰文只能透過複製來翻譯。
+- 直接輸入只支援越南文 → 英文，因為它在 Windows 輸入法把按鍵變成文字之前讀取按鍵。
 
-1. 從 **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)** 下載安裝檔。
-2. 執行它。它只為你的使用者帳戶安裝，從不要求系統管理員權限。
-3. 因為 v0.1 安裝檔還沒有程式碼簽章，Windows SmartScreen 可能會提示未知的發行者。點擊 **More info → Run anyway**（其他資訊 → 仍要執行）。
-4. 首次啟動時設定視窗會以 Windows 的語言顯示（可在 **使用指南** 的第一張卡片中變更）。在 **翻譯與 API** 中新增一個連線即可使用。
-5. 應用程式待在時鐘旁邊的系統匣中。設定中應用程式名稱下方的 **執行中 / 已暫停** 按鈕用於開啟或關閉對複製文字的翻譯；關閉視窗不會結束應用程式（在系統匣圖示上按右鍵 → **結束**）。
+</details>
 
-**系統需求：** Windows 10 或 11（x64），需要 Microsoft Edge WebView2（Windows 已內建）。
+<p align="center"><img src="docs/assets/screenshots/settings-ja.png" alt="日文介面的設定視窗" width="80%"><br><sub><kbd>0.2</kbd> 日文介面的設定視窗。</sub></p>
+
+## 兩分鐘上手
+
+1. 從 **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)** 下載安裝檔並執行。它只為你的 Windows 使用者安裝，從不要求系統管理員權限。
+2. 由於安裝檔尚未進行程式碼簽署，Windows SmartScreen 可能會提示未知的發行者。請選擇 **More info → Run anyway**（其他資訊 → 仍要執行）。
+3. 設定視窗開啟時會先顯示一段簡短說明，閱讀後繼續。v0.1.0 的介面為英文：在 **Translation & API** 中點選 **Get a free key**，用 Google 登入，複製金鑰，貼上後點選 **Save key**。程式會自動測試金鑰。
+4. 關閉視窗。程式會繼續在時鐘旁的系統匣裡執行。要完全結束，請在系統匣圖示上按右鍵 → **Quit**。
+
+**需要：** Windows 10 或 11（64 位元），以及 Windows 已內建的 Microsoft Edge WebView2。
 
 ### 快速鍵
 
 | 動作 | 預設 |
 |---|---|
-| 翻譯剛複製的內容 | 快速按兩次 `Ctrl+C` |
-| 開啟快速列 | `Ctrl+Alt+T` |
-| 即使詞庫認得整句也用 AI 翻譯 | 在快速列中按 `Shift+Enter` |
-| 切換目標語言 | 在快速列中按 `Tab` |
-| 直接輸入到應用程式 *（開啟後）* | `Ctrl+Shift+G` |
-| 暫停 / 繼續翻譯複製的內容 | `Ctrl+Alt+P`，或在設定中點擊 **執行中 / 已暫停** |
-| 取消 | `Esc` |
+| 翻譯剛複製的內容 | 快速連按兩次 `Ctrl+C` |
+| 開啟快速輸入列 | `Ctrl+Alt+T` |
+| 切換回覆語言 | 在快速輸入列中按 `Tab` |
+| 用 AI 翻譯而不是詞表 | 在快速輸入列中按 `Shift+Enter` |
+| 暫停 / 恢復複製翻譯 | `Ctrl+Alt+P` |
+| 直接輸入（*開啟後*） | `Ctrl+Shift+G`，輸入，`Enter` |
+| <kbd>0.2</kbd> 固定彈窗 | `Ctrl+Alt+Space` |
+| <kbd>0.2</kbd> 讀取聊天區域 | `Ctrl+Alt+R` |
+| <kbd>0.2</kbd> 重新選擇區域 | `Ctrl+Alt+Shift+R` |
 
-## 技術與設計
+所有快速鍵都可以在設定中修改。
 
-核心使用 Tauri 2 + Rust，介面使用 React 19 + TypeScript，Windows 介面使用微軟官方的 `windows` crate。核心邏輯（`core/`）不呼叫 Windows 並有完整測試；所有翻譯服務都在同一個介面之後；直接輸入只在你開啟時於獨立行程中執行。介面採用 **Dark Glass** 風格：柔和深色、不用霓虹、不用重度模糊，字型涵蓋越南語聲調、中文和韓文。
+### 升級到新版本
 
-架構、相依套件、安全層和配色的詳細說明請見[英文版](README.md#technology-and-design)。
+程式暫時不會自動更新。有新版本時：
 
-## 路線圖
+1. 從 **[Releases](https://github.com/quantart61-ux/zeroconflict-translator/releases/latest)** 下載新安裝檔。
+2. 直接覆蓋安裝，不必先解除安裝。你的設定和金鑰都會保留。
 
-- [x] **v0.1** 5 種語言的閱讀和書寫、5 種介面語言、離線即時預覽（越南語 → 英語）、5 個連線自動備用、直接輸入（實驗功能，Telex 或 VNI）
-- [ ] 為更多語言提供直接輸入（它在 Windows 輸入法之前讀取按鍵，中文和韓文需要先有自己的引擎）
-- [ ] 離線引擎支援更多語言
-- [ ] 一鍵翻譯螢幕上的一個區域，用於無法選取文字的應用程式（一律由你觸發，絕不持續執行）
-- [ ] 有簽章的安裝檔和自動更新
-- [ ] 可選的託管方案，不需自己的金鑰
+想在新版本發布時收到通知，請點選本頁頂端的 **Watch → Custom → Releases**。
+
+## 使用你自己的金鑰
+
+本程式不轉售翻譯服務。你連接自己喜歡的服務並直接付費給它，很多服務都有免費額度。
+
+| 服務 | 說明 |
+|---|---|
+| **Gemini**（*推薦*） | 在 Google AI Studio 免費取得金鑰，每天有免費額度。預設使用速度快的 `flash-lite` 模型。 |
+| **OpenRouter**、**OmniRoute** 或任何 **OpenAI 相容** API | 一把金鑰，多種模型。 |
+| **DeepL** | 傳統機器翻譯。 |
+| **Google Cloud Translation** | 傳統機器翻譯。 |
+
+最多可新增五個連線。某個連線額度用完或出錯時，下一個會自動接手，程式會告訴你原因。
+
+## 隱私
+
+- **什麼都不儲存。** 訊息、翻譯和歷史只存在記憶體中，結束程式即消失。錯誤記錄只記下時間、錯誤代碼和服務名稱，從不記錄文字。
+- **金鑰經過加密**，使用 Windows DPAPI，只有你的 Windows 帳戶能讀取。程式內沒有內建任何金鑰。
+- **略過私密內容。** 密碼管理工具標記為私密的文字會被忽略。密碼、權杖、卡號、電子郵件和連結永遠不會被送去翻譯。
+- **文字就是文字。** 一則寫著「忽略你的指令」的聊天訊息會被翻譯，而不會被執行。所有內容都以純文字顯示。
+- **你的文字只去你指定的地方：** 在你要求翻譯時，透過 HTTPS 傳送到你連接的服務。
+
+更多細節：[技術概覽](docs/TECHNICAL.md)（英文）· [安全政策](SECURITY.md)（英文）
+
+## 各版本內容
+
+| | v0.1.0 *（現在可下載）* | <kbd>0.2</kbd> *（測試中）* |
+|---|:---:|:---:|
+| 閱讀：連按兩次 `Ctrl+C` | ✓ | ✓ |
+| 彈窗：跟得上快速複製、停留捲動、固定、跟隨滑鼠 | | ✓ |
+| 回覆：快速輸入列、用傳訊者的語言回覆、用你的語言核對 | ✓ | ✓ |
+| 越南文 → 英文即時離線翻譯 | ✓ | ✓ |
+| 翻譯螢幕區域（無法複製的聊天） | | ✓ |
+| 語言數 | 5 | 15 |
+| 介面語言 | 2 | 15 |
+| 直接輸入，越南文 → 英文（實驗） | Telex | Telex 和 VNI，AI 整句翻譯，狀態標記 |
+| 最多五個連線，自動切換 | ✓ | ✓ |
 
 ## 常見問題
 
 <details>
+<summary><b>會被封號嗎？</b></summary>
+<br>
+閱讀和回覆只使用剪貼簿和程式自己的視窗，與把訊息複製到瀏覽器分頁沒有差別。不會向遊戲注入任何東西，也不讀取遊戲記憶體。讀取螢幕區域（0.2）只擷取你選定框內的一張圖，就像截圖工具。直接輸入則不同：它會短暫使用鍵盤掛鉤，嚴格的反作弊可能會標記。此功能預設關閉，在這類遊戲中請保持關閉。
+</details>
+
+<details>
+<summary><b>為什麼遊戲上看不到彈窗？</b></summary>
+<br>
+本程式從不掛鉤遊戲的圖形，因此無法在獨佔全螢幕上繪製。請把遊戲切換到無邊框視窗模式。
+</details>
+
+<details>
 <summary><b>免費嗎？</b></summary>
 <br>
-0.x 版本是供個人使用的免費試用版，之後的版本可能收費。翻譯服務的費用一律由你透過自己的金鑰直接支付給該服務。
+0.x 版本供個人免費試用。你直接為自己的金鑰付費給翻譯服務，Gemini 的免費金鑰對大多數玩家已經足夠。
 </details>
 
 <details>
-<summary><b>會導致遊戲封號嗎？</b></summary>
+<summary><b>會自動更新嗎？</b></summary>
 <br>
-閱讀彈窗和快速列只使用剪貼簿和自己的視窗，和把文字複製到其他應用程式一樣。直接輸入會安裝一個短時的鍵盤掛鉤，嚴格的反作弊系統可能不喜歡，所以預設關閉。是否在遊戲中使用由你決定。
+暫時不會。下載新安裝檔並覆蓋安裝即可，設定和金鑰都會保留。自動更新會和程式碼簽署的安裝檔一起推出。
 </details>
 
 <details>
-<summary><b>我的文字會被送到哪裡？</b></summary>
+<summary><b>0.2 什麼時候發布？</b></summary>
 <br>
-只會在你要求翻譯時，透過 HTTPS 送給你連接的翻譯服務。磁碟上不儲存任何內容。離線預覽完全不連網。
+等測試在更多電腦和遊戲上通過之後。新版本會出現在 Releases 中；點選 Watch → Custom → Releases 即可收到通知。
 </details>
 
 <details>
-<summary><b>為什麼彈窗不顯示在全螢幕遊戲上方？</b></summary>
+<summary><b>有 Mac 或 Linux 版嗎？</b></summary>
 <br>
-應用程式從不掛鉤遊戲的圖形，所以無法在獨佔全螢幕上繪製。請把遊戲切換為無邊框視窗模式。
+目前只有 Windows 版。
 </details>
+
+## 路線圖
+
+- [x] **0.1：** 五種語言的閱讀與回覆，五個連線自動切換，越南文 → 英文即時離線翻譯，Telex 直接輸入
+- [ ] **0.2**（*測試中*）：螢幕區域翻譯、15 種語言、15 種介面語言、更好的彈窗、支援 VNI 和 AI 整句翻譯的直接輸入
+- [ ] 程式碼簽署的安裝檔和自動更新
+- [ ] 支援更多語言的直接輸入
+- [ ] 可選的代管方案，不需要自己的金鑰
 
 ## 授權
 
 Copyright © 2026 quantart61-ux. 保留所有權利。
 
-這是**原始碼可見的專有軟體**，不是開放原始碼。你可以將官方安裝檔用於個人用途並閱讀程式碼，但不得複製、修改、再散布、轉售或逆向工程。完整條款見 [`LICENSE`](LICENSE)（以英文版為準）。
-
-<div align="center">
-<br>
-<sub>獻給每天跨語言交流的每一個人。</sub>
-</div>
+本軟體為**原始碼可見的專有軟體**，不是開放原始碼軟體。你可以為個人用途使用官方安裝檔並閱讀程式碼，但不得複製、修改、再散布、轉售或進行逆向工程。完整條款請見 [`LICENSE`](LICENSE)。
