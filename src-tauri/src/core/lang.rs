@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Supported languages: the five of Phase 1, and ten more added 2026-12-22.
-/// The interface itself exists in the first five only (`settings::UiLang`).
+/// The interface has words in all of them (`settings::UiLang`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Lang {
     #[serde(rename = "vi")]

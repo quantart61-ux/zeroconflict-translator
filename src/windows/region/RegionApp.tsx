@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { makeT } from "../../i18n";
+import { useT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import type { RegionOpen } from "../../lib/types";
 
@@ -119,8 +119,9 @@ export function RegionApp() {
     finish(b);
   };
 
+  // Before the early return: hooks run on every render.
+  const t = useT(open?.uiLang ?? "vi");
   if (!open) return <div className="region-root region-root--idle" />;
-  const t = makeT(open.uiLang);
   const shown = box ? norm(box) : null;
   const cur = open.current;
 

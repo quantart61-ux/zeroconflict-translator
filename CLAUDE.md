@@ -5,7 +5,7 @@ Luôn đọc CLAUDE.md, DESIGN.md và SPEC.md trong thư mục dự án trước
 ## Mission
 Build a lightweight, zero-injection, ultra-clean desktop translation overlay for gamers.
 Phase 1 languages: Vietnamese (`vi`), English (`en`), Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Korean (`ko`).
-Added 2026-12-22 (user request "thêm 10 ngôn ngữ phổ biến"): Japanese (`ja`), Thai (`th`), Indonesian (`id`), Russian (`ru`), Spanish (`es`), Brazilian Portuguese (`pt`), French (`fr`), German (`de`), Turkish (`tr`), Italian (`it`). They are off until the user turns them on; the interface stays in the first five.
+Added 2026-12-22 (user request "thêm 10 ngôn ngữ phổ biến"): Japanese (`ja`), Thai (`th`), Indonesian (`id`), Russian (`ru`), Spanish (`es`), Brazilian Portuguese (`pt`), French (`fr`), German (`de`), Turkish (`tr`), Italian (`it`). They are off until the user turns them on. The interface (`ui_lang`) is in all 15 (added the same day, user request "thêm 10 ngôn ngữ" for the interface); a language added later loads only in the window that shows it.
 Priority order: **Safety (zero anti-cheat risk & strong security) > Reliability > Speed > Minimalist Dark Glass Aesthetics > Feature count**.
 
 Read `DESIGN.md` and `SPEC.md` completely before creating files or writing code. They are the single source of truth.

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { ArrowRight, Check, CircleExclamationPoint, Pin, Undo2 } from "lucide-react";
 import { Pill } from "../../components/Pill";
-import { errorMessage, makeT } from "../../i18n";
+import { errorMessage, useT } from "../../i18n";
 import type { Item } from "./ToastApp";
 
 const PROVIDER_TAG: Record<string, string> = {
@@ -22,7 +22,7 @@ interface Props {
 /** One toast card. All dynamic text is rendered as React text nodes (plain text). */
 export function ToastCard({ item, open }: Props) {
   const { toast, leaving, pinned } = item;
-  const t = makeT(toast.uiLang);
+  const t = useT(toast.uiLang);
   const isError = toast.kind === "error";
   const isPending = toast.kind === "pending";
   const text = isError

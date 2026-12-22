@@ -9,7 +9,7 @@ A minimalist, zero-injection desktop translation utility designed for gamers pla
   - `zh-CN` — Simplified Chinese (简体中文)
   - `zh-TW` — Traditional Chinese (繁體中文)
   - `ko` — Korean (한국어)
-- **Added 2026-12-22:** `ja`, `th`, `id`, `ru`, `es`, `pt` (Brazilian), `fr`, `de`, `tr`, `it`. Off by default in `enabled_target_langs`; the interface languages do not change.
+- **Added 2026-12-22:** `ja`, `th`, `id`, `ru`, `es`, `pt` (Brazilian), `fr`, `de`, `tr`, `it`. Off by default in `enabled_target_langs`. The interface (`ui_lang`) is in all 15; the ten later dictionaries load only in a window that uses them.
 - **Primary OS (v1):** Windows 10 / 11 (x64). Architecture isolates `platform/` for future cross-platform expansion.
 - **UI Languages (`i18n`):** `vi` (default) and `en` in `src/i18n/`. All UI text, error messages, tray items, and disclaimer copy come from JSON dictionaries.
 

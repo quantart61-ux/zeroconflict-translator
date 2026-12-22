@@ -580,10 +580,21 @@ Người dùng yêu cầu "thêm 10 ngôn ngữ phổ biến" và "sửa luôn k
 
 - **Danh sách:** Nhật, Thái, Indonesia, Nga, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức, Thổ Nhĩ Kỳ, Ý. Chọn theo cộng đồng chat và game đông người. Chưa thêm tiếng Ả Rập: chữ viết từ phải sang trái cần sửa bố cục popup và bộ lọc ký tự BiDi.
 - **Tắt sẵn:** `Lang::DEFAULT_ENABLED` vẫn là 5 ngôn ngữ cũ, để Tab trong thanh nhập nhanh không phải bấm qua 14 ngôn ngữ. File cài đặt cũ giữ nguyên lựa chọn. Chiều đọc (copy) thì dịch được cả 15 ngôn ngữ mà không cần bật.
-- **Giao diện** vẫn có 5 thứ tiếng (`UiLang`). Máy dùng Windows tiếng Nhật, Pháp… thấy giao diện tiếng Anh, còn "ngôn ngữ của bạn" theo Windows.
+- **Giao diện:** lúc đầu vẫn 5 thứ tiếng; cùng ngày đã thêm đủ 15 (xem mục dưới).
 - **Nhận diện chữ Latin** (`core/latin.rs`): danh sách từ ngắn thường gặp cộng chữ cái riêng. Không thêm thư viện (đã xem `whatlang` và `lingua`), vì chỉ cần trả lời "có phải tiếng của người dùng không", nhãn ngôn ngữ, và trả lời bằng tiếng nào. Bản dịch luôn để dịch vụ tự nhận ngôn ngữ nguồn.
 - **Lỗi cũ lộ ra và đã sửa:** dấu dùng chung (à é ô ã) từng đủ để coi là tiếng Việt, nên câu tiếng Pháp, Bồ, Tây Ban Nha bị bỏ qua, không dịch.
 - **OCR:** `pick_reading` chọn hệ chữ theo điểm như cũ, rồi chọn gói đúng ngôn ngữ trong hệ chữ đó (phồn thể hay giản thể theo chữ riêng, Nhật theo kana, Latin theo từ). Gói của 10 ngôn ngữ mới chỉ được dùng khi người dùng bật ngôn ngữ đó, nên mỗi lần chụp không chậm đi vì những gói không cần.
 - **Clipboard:** số thứ tự được lấy khi clipboard còn mở (`read_text_seq`).
 - **Mã DeepL** lấy từ `openapi.yaml` chính thức của DeepL (đọc 2026-12-22): đích tiếng Bồ là `PT-BR`, nguồn là `PT`.
+- **Dependency:** không thêm gói nào.
+
+## Giao diện 15 ngôn ngữ (2026-12-22)
+
+Người dùng hỏi "còn ngôn ngữ hiển thị thì sao, sao ko thêm vô?", rồi "thêm 10 ngôn ngữ".
+
+- **Một bộ từ điển** `src/i18n/*.json` cho cả giao diện và Rust (khay, lỗi). `UiLang` có 15 giá trị; máy Windows tiếng Nhật, Pháp… mở lần đầu sẽ thấy giao diện tiếng đó.
+- **Bản dịch do máy viết** từ `en.json`, chưa có người bản ngữ đọc lại. Tên phím giữ `Ctrl`, `Shift`, `Alt` như nhãn trong app (kể cả tiếng Đức). Tên tính năng của Windows (Ngôn ngữ và vùng, OCR) dịch theo nghĩa, có thể khác đôi chút với chữ trên Windows tiếng đó.
+- **Nạp khi cần:** 5 từ điển đầu nằm sẵn trong mọi cửa sổ. 10 từ điển sau là file riêng (`import.meta.glob`), chỉ cửa sổ nào dùng mới nạp; trong lúc nạp (vài ms) chữ hiện tiếng Anh. Nhờ vậy gói JS chung chỉ tăng ~2,8 KB thay vì ~320 KB, popup mở nhanh như cũ. Hook `useT` thay cho `makeT` ở 4 cửa sổ; ở bộ chọn vùng, hook được gọi trước lệnh `return` sớm.
+- **Test mới:** `dictionaries_are_translated` (Rust) báo lỗi nếu một từ điển còn trên 6% chuỗi giống hệt tiếng Anh (bắt bản chép chưa dịch); vitest nạp đủ 15 từ điển rồi kiểm tên ngôn ngữ và gợi ý gõ, và kiểm việc nạp khi cần.
+- **Kiểm tra trên app thật:** bản debug mở Cài đặt bằng tiếng Nhật, Thái, Nga, Đức; chữ hiện đủ, phông Nhật/Thái không vỡ.
 - **Dependency:** không thêm gói nào.

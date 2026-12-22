@@ -21,9 +21,47 @@ pub enum UiLang {
     ZhTw,
     #[serde(rename = "ko")]
     Ko,
+    #[serde(rename = "ja")]
+    Ja,
+    #[serde(rename = "th")]
+    Th,
+    #[serde(rename = "id")]
+    Id,
+    #[serde(rename = "ru")]
+    Ru,
+    #[serde(rename = "es")]
+    Es,
+    #[serde(rename = "pt")]
+    Pt,
+    #[serde(rename = "fr")]
+    Fr,
+    #[serde(rename = "de")]
+    De,
+    #[serde(rename = "tr")]
+    Tr,
+    #[serde(rename = "it")]
+    It,
 }
 
 impl UiLang {
+    pub const ALL: [UiLang; 15] = [
+        UiLang::Vi,
+        UiLang::En,
+        UiLang::ZhCn,
+        UiLang::ZhTw,
+        UiLang::Ko,
+        UiLang::Ja,
+        UiLang::Th,
+        UiLang::Id,
+        UiLang::Ru,
+        UiLang::Es,
+        UiLang::Pt,
+        UiLang::Fr,
+        UiLang::De,
+        UiLang::Tr,
+        UiLang::It,
+    ];
+
     pub fn from_lang(l: Lang) -> UiLang {
         match l {
             Lang::Vi => UiLang::Vi,
@@ -31,8 +69,16 @@ impl UiLang {
             Lang::ZhCn => UiLang::ZhCn,
             Lang::ZhTw => UiLang::ZhTw,
             Lang::Ko => UiLang::Ko,
-            // The interface has no words in these yet.
-            Lang::Ja | Lang::Th | Lang::Id | Lang::Ru | Lang::Es | Lang::Pt | Lang::Fr | Lang::De | Lang::Tr | Lang::It => UiLang::En,
+            Lang::Ja => UiLang::Ja,
+            Lang::Th => UiLang::Th,
+            Lang::Id => UiLang::Id,
+            Lang::Ru => UiLang::Ru,
+            Lang::Es => UiLang::Es,
+            Lang::Pt => UiLang::Pt,
+            Lang::Fr => UiLang::Fr,
+            Lang::De => UiLang::De,
+            Lang::Tr => UiLang::Tr,
+            Lang::It => UiLang::It,
         }
     }
 }
@@ -610,7 +656,7 @@ mod tests {
         assert_eq!(lang_from_langid(0x0411), Some(Lang::Ja));
         assert_eq!(lang_from_langid(0x0401), None); // Arabic
         let ja = Settings::default().first_run(Some(Lang::Ja));
-        assert_eq!((ja.ui_lang, ja.native_lang, ja.target_lang), (UiLang::En, Lang::Ja, Lang::En));
+        assert_eq!((ja.ui_lang, ja.native_lang, ja.target_lang), (UiLang::Ja, Lang::Ja, Lang::En));
         let ko = Settings::default().first_run(Some(Lang::Ko));
         assert_eq!((ko.ui_lang, ko.native_lang, ko.target_lang), (UiLang::Ko, Lang::Ko, Lang::En));
         let en = Settings::default().first_run(Some(Lang::En));

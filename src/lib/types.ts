@@ -1,15 +1,23 @@
 // Mirrors of the Rust IPC types (serde names).
 
-/** Language of the app's own words (mirrors Rust `UiLang`). */
-export type UiLang = "vi" | "en" | "zh-CN" | "zh-TW" | "ko";
 /** Languages translated between (mirrors Rust `Lang`). */
-export type Lang = UiLang | "ja" | "th" | "id" | "ru" | "es" | "pt" | "fr" | "de" | "tr" | "it";
+export type Lang =
+  | "vi" | "en" | "zh-CN" | "zh-TW" | "ko" | "ja" | "th" | "id" | "ru" | "es" | "pt" | "fr" | "de" | "tr" | "it";
+/** Language of the app's own words (mirrors Rust `UiLang`): the same fifteen. */
+export type UiLang = Lang;
+/** Interface languages in the order the picker lists them. */
+export const UI_LANGS: UiLang[] = [
+  "vi", "en", "zh-CN", "zh-TW", "ko", "ja", "th", "id", "ru", "es", "pt", "fr", "de", "tr", "it",
+];
 export const ALL_LANGS: Lang[] = [
   "zh-CN", "zh-TW", "ko", "en", "vi", "ja", "th", "id", "ru", "es", "pt", "fr", "de", "tr", "it",
 ];
 
 /** BCP 47 locale for dates and times in each interface language. */
-export const LOCALE: Record<UiLang, string> = { vi: "vi-VN", en: "en-US", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR" };
+export const LOCALE: Record<UiLang, string> = {
+  vi: "vi-VN", en: "en-US", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR", ja: "ja-JP", th: "th-TH",
+  id: "id-ID", ru: "ru-RU", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE", tr: "tr-TR", it: "it-IT",
+};
 
 /** How people type each language (mirrors Rust `Lang::input`). Direct typing
  * reads raw keys below any Windows input method, so it only works where the

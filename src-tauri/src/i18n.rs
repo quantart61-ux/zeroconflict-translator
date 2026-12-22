@@ -5,16 +5,29 @@ use crate::core::settings::UiLang;
 use serde_json::Value;
 use std::sync::LazyLock;
 
-static VI: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/vi.json")).expect("valid vi.json"));
-static EN: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/en.json")).expect("valid en.json"));
-static ZH_CN: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/zh-CN.json")).expect("valid zh-CN.json"));
-static ZH_TW: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/zh-TW.json")).expect("valid zh-TW.json"));
-static KO: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../src/i18n/ko.json")).expect("valid ko.json"));
+macro_rules! dictionary {
+    ($name:ident, $file:literal) => {
+        static $name: LazyLock<Value> = LazyLock::new(|| {
+            serde_json::from_str(include_str!(concat!("../../src/i18n/", $file, ".json"))).expect($file)
+        });
+    };
+}
+
+dictionary!(VI, "vi");
+dictionary!(EN, "en");
+dictionary!(ZH_CN, "zh-CN");
+dictionary!(ZH_TW, "zh-TW");
+dictionary!(KO, "ko");
+dictionary!(JA, "ja");
+dictionary!(TH, "th");
+dictionary!(ID, "id");
+dictionary!(RU, "ru");
+dictionary!(ES, "es");
+dictionary!(PT, "pt");
+dictionary!(FR, "fr");
+dictionary!(DE, "de");
+dictionary!(TR, "tr");
+dictionary!(IT, "it");
 
 fn dict(lang: UiLang) -> &'static Value {
     match lang {
@@ -23,6 +36,16 @@ fn dict(lang: UiLang) -> &'static Value {
         UiLang::ZhCn => &ZH_CN,
         UiLang::ZhTw => &ZH_TW,
         UiLang::Ko => &KO,
+        UiLang::Ja => &JA,
+        UiLang::Th => &TH,
+        UiLang::Id => &ID,
+        UiLang::Ru => &RU,
+        UiLang::Es => &ES,
+        UiLang::Pt => &PT,
+        UiLang::Fr => &FR,
+        UiLang::De => &DE,
+        UiLang::Tr => &TR,
+        UiLang::It => &IT,
     }
 }
 
@@ -103,7 +126,7 @@ mod tests {
         let mut want = Vec::new();
         keys(&VI, "", &mut want);
         want.sort();
-        for lang in [UiLang::En, UiLang::ZhCn, UiLang::ZhTw, UiLang::Ko] {
+        for lang in UiLang::ALL.into_iter().skip(1) {
             let mut got = Vec::new();
             keys(dict(lang), "", &mut got);
             got.sort();
@@ -113,6 +136,18 @@ mod tests {
                 assert!(!b.trim().is_empty(), "{lang:?} {k} is empty");
                 assert_eq!(placeholders(&a), placeholders(&b), "{lang:?} {k} placeholders");
             }
+        }
+    }
+
+    /// A dictionary that is mostly English copied over was never translated.
+    /// Only product names, codes and model names may stay the same.
+    #[test]
+    fn dictionaries_are_translated() {
+        let mut all = Vec::new();
+        keys(&VI, "", &mut all);
+        for lang in UiLang::ALL.into_iter().filter(|l| *l != UiLang::En) {
+            let same: Vec<&String> = all.iter().filter(|k| !k.starts_with("langs.") && t(lang, k) == t(UiLang::En, k)).collect();
+            assert!(same.len() * 100 < all.len() * 6, "{lang:?}: {} strings still English: {same:?}", same.len());
         }
     }
 
